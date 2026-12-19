@@ -23,9 +23,6 @@ public static partial class ProfileValidator
     [GeneratedRegex(@"^#[0-9a-fA-F]{6}$")]
     private static partial Regex ColorRegex();
 
-    [GeneratedRegex(@"^(sliders|faders|rollers|knobs)\.\d{1,2}$|^dial(\.\d{1,2})?$")]
-    private static partial Regex OtherControlRegex();
-
     /// <summary>Parses <c>keys.N</c>, <c>keys.N:hold</c> or <c>keys.N:double</c>; <c>null</c> when it is not a valid key id.</summary>
     public static (int Index, KeyGesture Gesture)? ParseControl(string? control)
     {
@@ -70,16 +67,26 @@ public static partial class ProfileValidator
                 continue;
             }
 
-            if (ParseKeyIndex(c.Control) is null)
+            var other = ParseOtherControl(c.Control);
+            if (ParseKeyIndex(c.Control) is null && other is null)
             {
-                result.Errors.Add(OtherControlRegex().IsMatch(c.Control)
-                    ? $"{at}.control '{c.Control}' is not supported yet (the API currently edits keys.0 … keys.{KeyCount - 1})."
-                    : $"{at}.control '{c.Control}' is not a valid control id (expected keys.0 … keys.{KeyCount - 1}).");
+                result.Errors.Add($"{at}.control '{c.Control}' is not a valid control id (keys.0 … keys.{KeyCount - 1}, faders.0 … faders.{FaderCount - 1}, " +
+                                  $"rollers.0, rollers.1, knobs.0 … knobs.{KnobCount - 1}, dial; knobs and the dial also take :press, :hold and :double).");
+                continue;
             }
-            else if (!seen.Add(c.Control))
-            {
+
+            // two spellings of one control (sliders/faders, dial/dial.0) are still one control
+            if (!seen.Add(other?.ToString() ?? c.Control))
                 result.Errors.Add($"{at}.control '{c.Control}' appears more than once.");
+
+            if (other is { } target)
+            {
+                ValidateOther(c, target, at, limits, result);
+                continue;
             }
+
+            if (!string.IsNullOrEmpty(c.Color) || c.Brightness != null)
+                result.Errors.Add($"{at}: 'color' and 'brightness' are for faders, knobs and the dial; a key takes backgroundColorHex and textColorHex.");
 
             if (c.Page is { } page && (page < 1 || page > Math.Max(1, pageCount)))
                 result.Errors.Add($"{at}.page {page} does not exist (the profile has {Math.Max(1, pageCount)} page(s), numbered from 1).");
@@ -229,6 +236,12 @@ public static partial class ProfileValidator
 
         foreach (var change in changes)
         {
+            if (ParseOtherControl(change.Control) is { } target)
+            {
+                ApplyOther(profile, target, change);
+                continue;
+            }
+
             var (index, gesture) = ParseControl(change.Control)!.Value;
 
             // The profile keeps page 1 twice (top-level Keys and Pages[0].Keys); both must change together.

@@ -334,7 +334,9 @@ public partial class CanvasViewModel
                 if (s.Index >= 0 && s.Index < Sliders.Count)
                 {
                     var targetSlider = Sliders[s.Index];
-                    targetSlider.SelectedTarget = s.DisplayTarget;
+                    // The saved type decides. Only a file without one is read from the name on screen, as before.
+                    if (s.TargetType != AudioTargetType.None) targetSlider.SetTarget(s.TargetType, s.TargetProcessName ?? "", s.DisplayTarget);
+                    else targetSlider.SelectedTarget = s.DisplayTarget;
                     targetSlider.ColorHex = string.IsNullOrEmpty(s.ColorHex) ? "#38BDF8" : s.ColorHex;
                     targetSlider.Brightness = (byte)Math.Clamp(s.Brightness, 0, 100);
                     targetSlider.LedFollowsValue = s.LedFollowsValue;

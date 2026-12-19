@@ -175,23 +175,25 @@ public sealed partial class McpServer
                     ["background"] = Str("#rrggbb"),
                     ["text_color"] = Str("#rrggbb")
                 })),
-            ("set_control", Schema("Change one key. A change without 'action' only changes how the key looks and keeps what it does. All or nothing: a refused change says why.",
+            ("set_control", Schema("Change one control: a key, a fader, a roller, a knob or the dial. A change without 'action' only changes how it looks and keeps what it does. All or nothing: a refused change says why.",
                 new JsonObject
                 {
-                    ["control"] = Str("keys.0 … keys.14 (0 = top left), optionally ':hold' or ':double' for the hold / double-press binding."),
-                    ["action"] = Str("A DeckActionType name from list_actions."),
-                    ["parameter"] = Str("The action's parameter (a hotkey like 'Ctrl+Shift+M', a URL, a path)."),
+                    ["control"] = Str("keys.0 … keys.14 (0 = top left), optionally ':hold' or ':double'; faders.0 … faders.4; rollers.0, rollers.1; knobs.0 … knobs.2 and dial (their click: ':press', ':hold', ':double')."),
+                    ["action"] = Str("Keys and clicks: a DeckActionType name from list_actions. Faders: a target. Roller, knob and dial turns: a turn job. See design_guide."),
+                    ["parameter"] = Str("The action's parameter (a hotkey like 'Ctrl+Shift+M', a URL, a path, a process name)."),
                     ["title"] = Str("Label, up to 12 characters fit the LCD."),
                     ["subtitle"] = Str("Second line."),
                     ["background"] = Str("#rrggbb"),
                     ["text_color"] = Str("#rrggbb"),
+                    ["color"] = Str("#rrggbb light of a fader, knob or the dial."),
+                    ["brightness"] = new JsonObject { ["type"] = "integer", ["description"] = "0–100, fader, knob or dial (dial from 1)." },
                     ["page"] = new JsonObject { ["type"] = "integer", ["description"] = "Page of the profile, from 1." },
                     ["profile"] = Profile()
                 }, "control")),
-            ("clear_control", Schema("Empty a key (or remove its hold / double binding).",
+            ("clear_control", Schema("Empty a control (a key, a fader, a turn job or one click binding).",
                 new JsonObject
                 {
-                    ["control"] = Str("keys.N, optionally ':hold' or ':double'."),
+                    ["control"] = Str("The control id, as in set_control."),
                     ["page"] = new JsonObject { ["type"] = "integer", ["description"] = "Page of the profile, from 1." },
                     ["profile"] = Profile()
                 }, "control")),
@@ -293,6 +295,8 @@ public sealed partial class McpServer
                     Subtitle = clear ? null : Text(a, "subtitle"),
                     BackgroundColorHex = clear ? null : Text(a, "background"),
                     TextColorHex = clear ? null : Text(a, "text_color"),
+                    Color = clear ? null : Text(a, "color"),
+                    Brightness = !clear && a["brightness"] is JsonValue b && b.TryGetValue<int>(out int level) ? level : null,
                     Page = a["page"] is JsonValue v && v.TryGetValue<int>(out int page) ? page : null
                 };
 

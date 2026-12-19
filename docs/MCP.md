@@ -37,7 +37,7 @@ Claude Desktop (`claude_desktop_config.json`; keep a copy of the file first):
 | `add_page`, `delete_page` | Up to 20 pages. Page 1 is never removed; without "more power" only an empty page can be. A backup is taken first. |
 | `list_apps` | Installed programs and games (`games_only` for games), for keys that open them. |
 | `preview_key` | The picture of a key as the deck would show it (72×72 PNG), without saving anything. Same fields and the same checks as `set_control`. |
-| `set_control`, `clear_control` | Change or empty a key (`keys.0` … `keys.14`, optional `:hold` / `:double`, optional `page`). All or nothing; the app takes a backup first. |
+| `set_control`, `clear_control` | Change or empty a key (`keys.0` … `keys.14`, optional `:hold` / `:double`, optional `page`), a fader (`faders.0`–`4`), a roller, a knob or the dial (turn job; click as `:press` / `:hold` / `:double`; `color`, `brightness`). All or nothing; the app takes a backup first. |
 | `set_lights` | `profile`, `off`, `color` or `rainbow`, until another profile is applied. |
 | `read_controls` | The fader positions (0–100) and the keys held right now. |
 | `notify` | A short message on the dial (1–60 s); the base's edge breathes in the colour. |

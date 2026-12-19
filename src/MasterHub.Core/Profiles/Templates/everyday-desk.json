@@ -110,5 +110,20 @@
       "title": "TASKS",
       "background": "#2A2A3A"
     }
+  ],
+  "controls": [
+    { "control": "faders.0", "action": "MasterPlayback" },
+    { "control": "faders.1", "action": "MasterRecording" },
+    { "control": "faders.2", "action": "ForegroundApp" },
+    { "control": "faders.3", "action": "EverythingElse" },
+    { "control": "knobs.0", "action": "MasterVolume" },
+    { "control": "knobs.0:press", "action": "MasterMute" },
+    { "control": "knobs.1", "action": "MediaTrack" },
+    { "control": "knobs.1:press", "action": "MediaPlayPause" },
+    { "control": "knobs.2", "action": "ScrollVertical" },
+    { "control": "rollers.0", "action": "ScrollVertical" },
+    { "control": "rollers.1", "action": "MasterVolume" },
+    { "control": "dial", "action": "MasterVolume" },
+    { "control": "dial:press", "action": "MediaPlayPause" }
   ]
 }

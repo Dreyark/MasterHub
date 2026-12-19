@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MasterHub.Core.Actions;
+using MasterHub.Core.Api;
 using MasterHub.Core.SystemControl;
 
 namespace MasterHub.Core.Profiles.Templates;
@@ -42,6 +43,9 @@ public sealed class ProfileTemplate
     public string LedColor { get; set; } = "";
 
     public List<TemplateKey> Keys { get; set; } = new();
+
+    /// <summary>Faders, rollers, knobs and the dial, written as in the local API. A module that is not there ignores its part.</summary>
+    public List<ControlChange> Controls { get; set; } = new();
 
     public string NameFor(string language) => Pick(Name, language, Id);
     public string DescriptionFor(string language) => Pick(Description, language, "");
@@ -141,6 +145,13 @@ public sealed class ProfileTemplateService : IProfileTemplateService
             if (k.HoldMs != 0 && (k.HoldMs < HotkeySender.MinHoldMs || k.HoldMs > HotkeySender.MaxHoldMs)) problems.Add($"{at}: hold time out of range");
         }
 
+        if (t.Controls.Count > 0)
+        {
+            foreach (var c in t.Controls.Where(c => ProfileValidator.ParseOtherControl(c.Control) == null))
+                problems.Add($"control '{c.Control}' is not a fader, roller, knob or dial");
+            problems.AddRange(ProfileValidator.Validate(t.Controls).Errors);
+        }
+
         if (!string.IsNullOrEmpty(t.LedColor) && !System.Text.RegularExpressions.Regex.IsMatch(t.LedColor, "^#[0-9a-fA-F]{6}$"))
             problems.Add("ledColor is not #rrggbb");
         foreach (string exe in t.Exes)
@@ -155,6 +166,18 @@ public sealed class ProfileTemplateService : IProfileTemplateService
         _profiles.SaveProfile(profile);
         return profile;
     }
+
+    /// <summary>A control with a light gets the profile's colour, unless the template names its own.</summary>
+    private static ControlChange Lit(ControlChange c, string ledColor) => new()
+    {
+        Control = c.Control,
+        Action = c.Action,
+        Parameter = c.Parameter,
+        Brightness = c.Brightness,
+        Color = !string.IsNullOrEmpty(c.Color) || ledColor.Length == 0 || ProfileValidator.ParseOtherControl(c.Control) is not { HasLed: true }
+            ? c.Color
+            : ledColor
+    };
 
     public ProfileModel Build(ProfileTemplate template, string? name = null, bool linkApps = false)
     {
@@ -182,6 +205,8 @@ public sealed class ProfileTemplateService : IProfileTemplateService
         profile.Pages[0].Keys = profile.Keys.Select(k => k).ToList();
 
         if (!string.IsNullOrEmpty(template.LedColor)) { profile.LedColorHex = template.LedColor; profile.BaseBrightness = 100; }
+
+        if (template.Controls.Count > 0) ProfileValidator.Apply(profile, template.Controls.Select(c => Lit(c, template.LedColor)).ToList());
 
         if (linkApps)
         {

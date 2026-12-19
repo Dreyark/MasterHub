@@ -5,6 +5,8 @@ All notable changes to MasterHub. Format: [Keep a Changelog](https://keepachange
 ## [Unreleased]
 
 ### Added
+- Ready-made profiles also set up the faders, rollers, knobs and the dial.
+- The local API and the MCP tools `set_control` / `clear_control` also change faders, rollers, knobs and the dial.
 - Messages on the dial, from your own scripts and assistants: a short notification (the base's edge breathes in its colour), a status that stays until cleared, and a question whose 1–5 answers appear on the bottom row of keys. While a question is open the keys answer it instead of doing their job, and a press of the dial dismisses it. New routes `POST /api/notify`, `POST /api/status`, `POST /api/ask` + `GET /api/ask/{id}`. On a deck without a dial they are shown on the keys: a notification across the whole deck, a status on the top row, a question above its answers; a press on such a key closes it. A short text (up to 12 letters) is spread over the keys in big letters; a longer one is cut at its spaces only.
 - `masterhub-cli notify`, `status-set` and `ask` (which prints the chosen answer).
 - MCP tools `read_controls` (fader positions and held keys), `notify`, `show_status` and `ask_physical`, and `masterhub-cli --mcp-deck`: a server with only the tools that talk to the deck.
@@ -29,6 +31,7 @@ All notable changes to MasterHub. Format: [Keep a Changelog](https://keepachange
 - Per-app volume actions no longer look up and hold every audio session's process on each step.
 - Shorter input reports from the deck are no longer read with leftover bytes of the previous one.
 - Rollers showed an internal name for some turn jobs.
+- A fader set to "Program on top", "Everything else" or a Home Assistant light stopped working after its profile was loaded again.
 - Ready-made profiles had no Spanish, French or Japanese names and descriptions.
 - Some hidden failures (profile and settings loading, plugin folder scan) are now written to the log.
 

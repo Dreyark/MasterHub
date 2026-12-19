@@ -21,6 +21,13 @@ internal static class DesignGuide
         - Keep contrast: a light background needs dark text. Prefer a few calm colours and one accent over every key in a different colour.
         - **Orange means "needs your attention", red means "live or muted", green means "ready".** Do not use them for decoration.
 
+        ## Faders, rollers, knobs and the dial
+        `set_control` and `clear_control` change these too. They belong to the whole profile (no `page`, no title).
+        - `faders.0` … `faders.4`: `action` is a target (`MasterPlayback`, `MasterRecording`, `ForegroundApp`, `EverythingElse`, `Process` with the process name as `parameter`, `HomeAssistantLight` with the entity id).
+        - `rollers.0`, `rollers.1`, `knobs.0` … `knobs.2`, `dial`: `action` is a turn job (`MasterVolume`, `ScrollVertical`, `ScrollHorizontal`, `MediaTrack`, `DeckBrightness`, `ForegroundAppVolume`, `MediaSeek`, `TimerMinutes`, …; `Modes` takes 2–4 of them as `parameter`).
+        - `knobs.N:press`, `:hold`, `:double` and `dial:press`, `:hold`, `:double` are the click: `action` is an action as for a key.
+        - `color` and `brightness` (0–100) light a fader or a knob and colour the dial. The rollers have no lights.
+
         ## Profiles and pages
         - `create_profile` makes an empty profile; `add_page` adds 15 more keys to one (`set_control` with `page`).
         - `delete_page` only removes a page with nothing on it.
@@ -30,7 +37,7 @@ internal static class DesignGuide
         These rules are enforced by the app, not by this text. A refused change tells you why:
         - No action that calls an arbitrary service (`HomeAssistantCallService`): use `HomeAssistantToggle`, `HomeAssistantTurnOn` or `HomeAssistantTurnOff` with an entity id.
         - No scripts, installers or shells (`.bat`, `.ps1`, `.vbs`, `cmd`, `powershell` …) as the target of `OpenApplication` or `OpenFile`.
-        - Anything that closes, quits, deletes or shuts down (`SystemShutdown`, `SystemRestart`, `SystemSleep`, `CloseApplication`, shortcuts such as Alt+F4 or Ctrl+W) is accepted **only on a hold**: use the control id `keys.N:hold`.
+        - Anything that closes, quits, deletes or shuts down (`SystemShutdown`, `SystemRestart`, `SystemSleep`, `CloseApplication`, shortcuts such as Alt+F4 or Ctrl+W) is accepted **only on a hold**: use the control id `keys.N:hold` (or `knobs.N:hold`, `dial:hold`).
 
         ## Working method
         1. `list_profiles`, then `get_profile` to see what is there. Do not replace what the user built.

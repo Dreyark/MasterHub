@@ -86,6 +86,24 @@ public sealed class TemplatesAndHotkeysTests : IDisposable
     }
 
     [Fact]
+    public void BuiltInTemplates_AlsoFillTheOtherModules()
+    {
+        var service = new ProfileTemplateService(new ProfileService(_dir, new Plain()));
+        foreach (var template in service.GetAll())
+        {
+            Assert.Empty(ProfileTemplateService.Validate(template));
+            var profile = service.Build(template);
+
+            Assert.Equal(MasterHub.Core.Audio.AudioTargetType.MasterPlayback, profile.Sliders.Single(s => s.Index == 0).TargetType);
+            var knob = profile.Knobs.Single(k => k.Index == 0);
+            Assert.Equal((RollerActionType.MasterVolume, DeckActionType.MasterMute), (knob.RotateAction, knob.PressAction));
+            Assert.Equal((template.LedColor, 100), (knob.ColorHex, knob.Brightness));
+            Assert.NotEqual(RollerActionType.None, profile.Dial.RotateAction);
+            Assert.All(profile.Rollers, r => Assert.Equal(0, r.Brightness));      // the rollers have no lights
+        }
+    }
+
+    [Fact]
     public void Instantiate_CreatesARealProfile_WithoutLinkingAppsUnlessAsked()
     {
         var profiles = new ProfileService(_dir, new Plain());

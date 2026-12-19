@@ -117,5 +117,14 @@
       "title": "CPU",
       "background": "#2A2A3A"
     }
+  ],
+  "controls": [
+    { "control": "faders.0", "action": "MasterPlayback" },
+    { "control": "knobs.0", "action": "MasterVolume" },
+    { "control": "knobs.0:press", "action": "MasterMute" },
+    { "control": "rollers.0", "action": "ScrollVertical" },
+    { "control": "rollers.1", "action": "MasterVolume" },
+    { "control": "dial", "action": "MasterVolume" },
+    { "control": "dial:press", "action": "MediaPlayPause" }
   ]
 }

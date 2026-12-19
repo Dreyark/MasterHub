@@ -25,6 +25,7 @@ public sealed partial class LocalApiServer
         // The same checks as a write, so a preview never shows something that could not be saved.
         var validation = ProfileValidator.Validate(new List<ControlChange> { change }, 1, assistant);
         if (change.Clear) validation.Errors.Add("controls[0]: a preview shows a key; 'clear' has nothing to draw.");
+        if (ProfileValidator.ParseOtherControl(change.Control) != null) validation.Errors.Add("controls[0].control: a preview shows a key (keys.N).");
         if (!validation.IsValid)
             return (422, new { error = "validation failed – nothing was drawn", errors = validation.Errors, warnings = validation.Warnings });
 

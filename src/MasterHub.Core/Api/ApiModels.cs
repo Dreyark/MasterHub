@@ -61,10 +61,10 @@ public sealed class LightsRequest
     public string? Color { get; set; }
 }
 
-/// <summary>One requested change of one control (v1: keys).</summary>
+/// <summary>One requested change of one control: a key, a fader, a roller, a knob or the dial.</summary>
 public sealed class ControlChange
 {
-    /// <summary>Control id, e.g. <c>keys.3</c> (0-based).</summary>
+    /// <summary>Control id (0-based): <c>keys.3</c>, <c>faders.0</c>, <c>knobs.1:press</c>, <c>dial</c>.</summary>
     public string Control { get; set; } = "";
 
     /// <summary>Remove the binding (reset the key to empty).</summary>
@@ -78,6 +78,12 @@ public sealed class ControlChange
     public string? Subtitle { get; set; }
     public string? BackgroundColorHex { get; set; }
     public string? TextColorHex { get; set; }
+
+    /// <summary>LED colour of a fader, knob or the dial (<c>#rrggbb</c>).</summary>
+    public string? Color { get; set; }
+
+    /// <summary>LED or backlight level 0–100 of a fader, knob or the dial (the dial: 1–100).</summary>
+    public int? Brightness { get; set; }
 
     /// <summary>1-based page of the profile the key is on; <c>null</c> = page 1.</summary>
     public int? Page { get; set; }

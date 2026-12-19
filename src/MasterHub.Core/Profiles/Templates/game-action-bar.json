@@ -134,5 +134,19 @@
       "title": "MUTE",
       "background": "#1F3A2E"
     }
+  ],
+  "controls": [
+    { "control": "faders.0", "action": "MasterPlayback" },
+    { "control": "faders.1", "action": "ForegroundApp" },
+    { "control": "faders.2", "action": "Process", "parameter": "Discord" },
+    { "control": "faders.3", "action": "MasterRecording" },
+    { "control": "knobs.0", "action": "MasterVolume" },
+    { "control": "knobs.0:press", "action": "MasterMute" },
+    { "control": "knobs.1", "action": "ForegroundAppVolume" },
+    { "control": "knobs.1:press", "action": "MicMute" },
+    { "control": "rollers.0", "action": "ScrollVertical" },
+    { "control": "rollers.1", "action": "MasterVolume" },
+    { "control": "dial", "action": "ForegroundAppVolume" },
+    { "control": "dial:press", "action": "MasterMute" }
   ]
 }

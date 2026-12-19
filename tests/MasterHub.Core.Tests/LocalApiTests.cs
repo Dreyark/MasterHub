@@ -238,7 +238,7 @@ public sealed class LocalApiTests : IDisposable
             """{"control":"keys.1","action":"NoSuchAction"}""",                    // bad action
             """{"control":"keys.2","action":"Hotkey","parameter":"Ctrl+"}""",      // bad hotkey
             """{"control":"keys.5","action":"MediaNext","backgroundColorHex":"red"}""", // bad colour
-            """{"control":"sliders.0","action":"MediaNext"}""",                    // not supported yet
+            """{"control":"sliders.0","action":"MediaNext"}""",                    // no fader target
             """{"control":"keys.0","action":"MediaStop"}""")));                    // duplicate
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, status);
@@ -246,6 +246,70 @@ public sealed class LocalApiTests : IDisposable
         Assert.Equal(before, JsonSerializer.Serialize(_profiles.GetAllProfiles().Single().Keys)); // nothing changed
         Assert.DoesNotContain(_profiles.Backups.List(), b => b.Reason == "before-replace");
         Assert.Empty(_host.Changed);
+    }
+
+    [Fact]
+    public async Task Faders_Rollers_Knobs_AndTheDial_CanBeSetAndCleared()
+    {
+        var (status, body) = await Send(Request(HttpMethod.Post, "/api/profiles/default/controls", ControlsJson(
+            """{"control":"faders.1","action":"Process","parameter":"Spotify","color":"#112233"}""",
+            """{"control":"rollers.0","action":"ScrollVertical"}""",
+            """{"control":"knobs.0","action":"Modes","parameter":"MasterVolume, MediaTrack","brightness":40}""",
+            """{"control":"knobs.0:press","action":"MasterMute"}""",
+            """{"control":"knobs.0:hold","action":"MicMute"}""",
+            """{"control":"dial","action":"MasterVolume","color":"#445566"}""",
+            """{"control":"dial:double","action":"MediaPlayPause"}""")));
+        Assert.True(status == HttpStatusCode.OK, body.ToString());
+
+        var profile = _profiles.GetAllProfiles().Single();
+        var fader = profile.Sliders.Single(s => s.Index == 1);
+        Assert.Equal(MasterHub.Core.Audio.AudioTargetType.Process, fader.TargetType);
+        Assert.Equal("Spotify", fader.TargetProcessName);
+        Assert.Equal(("#112233", 100), (fader.ColorHex, fader.Brightness));          // a colour lights a dark LED
+        Assert.Equal(RollerActionType.ScrollVertical, profile.Rollers.Single(r => r.Index == 0).Action);
+        var knob = profile.Knobs.Single(k => k.Index == 0);
+        Assert.Equal((RollerActionType.Modes, "MasterVolume, MediaTrack", 40), (knob.RotateAction, knob.RotateModes, knob.Brightness));
+        Assert.Equal(DeckActionType.MasterMute, knob.PressAction);
+        Assert.Equal(DeckActionType.MicMute, knob.Gestures!.Hold!.Action);
+        Assert.Equal((RollerActionType.MasterVolume, "#445566"), (profile.Dial.RotateAction, profile.Dial.ColorHex));
+        Assert.Equal(DeckActionType.MediaPlayPause, profile.Dial.Gestures!.Double!.Action);
+
+        var (cleared, _) = await Send(Request(HttpMethod.Post, "/api/profiles/default/controls", ControlsJson(
+            """{"control":"faders.1","clear":true}""", """{"control":"knobs.0:hold","clear":true}""", """{"control":"knobs.0","clear":true}""")));
+        Assert.Equal(HttpStatusCode.OK, cleared);
+        profile = _profiles.GetAllProfiles().Single();
+        Assert.Equal(MasterHub.Core.Audio.AudioTargetType.None, profile.Sliders.Single(s => s.Index == 1).TargetType);
+        knob = profile.Knobs.Single(k => k.Index == 0);
+        Assert.Equal(RollerActionType.None, knob.RotateAction);
+        Assert.Null(knob.Gestures);
+        Assert.Equal(DeckActionType.MasterMute, knob.PressAction);                  // only what was named is cleared
+    }
+
+    [Theory]
+    [InlineData("""{"control":"faders.5","action":"MasterPlayback"}""")]
+    [InlineData("""{"control":"faders.0:press","action":"MediaNext"}""")]
+    [InlineData("""{"control":"faders.0","action":"Process"}""")]
+    [InlineData("""{"control":"rollers.0","action":"MasterVolume","color":"#112233"}""")]
+    [InlineData("""{"control":"knobs.0","action":"Modes","parameter":"MasterVolume"}""")]
+    [InlineData("""{"control":"knobs.0:press","action":"TimerCountdown"}""")]
+    [InlineData("""{"control":"dial","brightness":0}""")]
+    [InlineData("""{"control":"dial","action":"MasterVolume","page":1}""")]
+    [InlineData("""{"control":"knobs.0","action":"MasterVolume","title":"Vol"}""")]
+    [InlineData("""{"control":"keys.0","action":"MediaNext","color":"#112233"}""")]
+    public async Task WhatAControlCannotDo_IsRefused(string change)
+    {
+        var (status, _) = await Send(Request(HttpMethod.Post, "/api/profiles/default/controls", ControlsJson(change)));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, status);
+    }
+
+    [Fact]
+    public void AnAssistant_PutsShutDownOnlyOnAHold_AlsoOnKnobs()
+    {
+        var press = ProfileValidator.Validate(new List<ControlChange> { new() { Control = "knobs.1:press", Action = "SystemShutdown" } }, limits: new AssistantLimits());
+        Assert.Contains("'knobs.1:hold'", Assert.Single(press.Errors));
+
+        var hold = ProfileValidator.Validate(new List<ControlChange> { new() { Control = "knobs.1:hold", Action = "SystemShutdown" } }, limits: new AssistantLimits());
+        Assert.True(hold.IsValid);
     }
 
     [Fact]
