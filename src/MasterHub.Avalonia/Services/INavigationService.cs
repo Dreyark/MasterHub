@@ -12,7 +12,8 @@ public enum NavigationPage
     ActionStore,
     Macros,
     Settings,
-    Logs
+    Logs,
+    Diagnostics
 }
 
 /// <summary>

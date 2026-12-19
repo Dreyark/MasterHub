@@ -161,6 +161,9 @@ public sealed class DeckTimer
     /// <summary>A timer someone started and not yet put back to its initial state.</summary>
     public bool IsIdle => !_started && !_finished;
 
+    /// <summary>A knob changed the length of an unstarted countdown: that length stays until a reset or an edit of the key's time.</summary>
+    public bool IsAdjusted { get; private set; }
+
     // ── state ───────────────────────────────────────────────────────────────────────────────
 
     private void ResetState()
@@ -170,6 +173,7 @@ public sealed class DeckTimer
         _finished = false;
         _workDone = 0;
         _phase = PomodoroPhase.Work;
+        IsAdjusted = false;
         _laps.Clear();
         _total = Kind switch
         {
@@ -355,7 +359,11 @@ public sealed class DeckTimer
         length += TimeSpan.FromMinutes(detents);
         length = Min(Max(length, TimeSpan.FromSeconds(10)), TimeSpan.FromSeconds(TimerSettings.MaxSeconds));
 
-        if (!_started) _total = length;
+        if (!_started)
+        {
+            _total = length;
+            IsAdjusted = true;
+        }
         _stored = length;
         return true;
     }
@@ -363,8 +371,10 @@ public sealed class DeckTimer
     /// <summary>The key was edited. A timer nobody started follows the new settings at once; a running one keeps its progress.</summary>
     public void Reconfigure(TimerSettings settings)
     {
-        _settings = (settings ?? new TimerSettings()).Clone().Normalize();
-        if (IsIdle) ResetState();
+        var next = (settings ?? new TimerSettings()).Clone().Normalize();
+        bool keepKnobLength = IsAdjusted && next.TotalSeconds == _settings.TotalSeconds;
+        _settings = next;
+        if (IsIdle && !keepKnobLength) ResetState();
     }
 
     // ── what to draw ────────────────────────────────────────────────────────────────────────

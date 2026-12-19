@@ -139,7 +139,9 @@ public class StartupAndNetworkLogTests
             AppLog.Written -= listener;
         }
 
-        Assert.Equal(new[] { "[Autostart] on – entry up to date" }, heard);
+        // Other tests write to the same static log while this one runs: only this test's lines are looked at.
+        Assert.Single(heard, t => t == "[Autostart] on – entry up to date");
+        Assert.DoesNotContain(heard, string.IsNullOrWhiteSpace);
         Assert.Contains(AppLog.Recent(), l => l.Text.StartsWith("[Autostart]"));
     }
 }

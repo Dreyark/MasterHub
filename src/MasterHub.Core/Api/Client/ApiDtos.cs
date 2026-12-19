@@ -21,6 +21,9 @@ public sealed record ApiState(string ActiveProfileId, List<ApiProfile> Profiles,
 public sealed record ApiDevice(string Name, string Serial, bool Connected);
 
 /// <summary>Answer of <c>GET /api/modules</c>.</summary>
+/// <summary><c>GET /api/controls</c>: the last known fader positions (0..100), which keys are held, and whether the deck sleeps.</summary>
+public sealed record ApiControls(List<int> Faders, List<bool> KeysPressed, bool Standby);
+
 public sealed record ApiModules(bool Keys, bool Faders, bool Rollers, bool Knobs, bool Dial, bool BaseStation, List<ApiDevice> Devices)
 {
     /// <summary>The module kinds that are connected, in the order the CLI prints them.</summary>

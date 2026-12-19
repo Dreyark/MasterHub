@@ -8,11 +8,18 @@
   "name": {
     "en": "OBS streaming",
     "pl": "Streaming w OBS",
-    "de": "OBS-Streaming"
+    "de": "OBS-Streaming",
+    "es": "Directos con OBS",
+    "fr": "Diffusion avec OBS",
+    "ja": "OBS 配信"
   },
   "description": {
     "en": "Go live, record, switch scenes, replay buffer, studio mode and Twitch clips. Rename the three scene keys to your own scenes.",
-    "pl": "Start transmisji, nagrywanie, sceny, bufor powtórek, tryb studia i klipy Twitch. Zmień nazwy trzech klawiszy scen na własne sceny."
+    "pl": "Start transmisji, nagrywanie, sceny, bufor powtórek, tryb studia i klipy Twitch. Zmień nazwy trzech klawiszy scen na własne sceny.",
+    "es": "Emitir, grabar, cambiar escenas, búfer de repetición, modo estudio y clips de Twitch. Cambia el nombre de las tres teclas de escena por tus escenas.",
+    "fr": "Passer en direct, enregistrer, changer de scène, tampon de relecture, mode studio et clips Twitch. Renommez les trois touches de scène avec vos scènes.",
+    "ja": "配信開始、録画、シーン切替、リプレイバッファ、スタジオモード、Twitch クリップ。3つのシーンキーは自分のシーン名に変更してください。",
+    "de": "Live gehen, aufnehmen, Szenen wechseln, Replay-Puffer, Studiomodus und Twitch-Clips. Benenne die drei Szenentasten nach deinen Szenen um."
   },
   "keys": [
     {

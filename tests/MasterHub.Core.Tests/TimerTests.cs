@@ -541,6 +541,21 @@ public class TimerServiceTests
     }
 
     [Fact]
+    public void Adjust_AddsUp_AndSurvivesAPageChange_ButNotAnEditOfTheKey()
+    {
+        var (service, _) = Create();
+        var five = new TimerSettings { TotalSeconds = 300 };
+
+        Assert.True(service.Adjust(Key(), TimerKind.Countdown, five, 1));
+        Assert.True(service.Adjust(Key(), TimerKind.Countdown, five, 1));
+        service.Reconfigure(Key(), TimerKind.Countdown, five);                 // the page was drawn again
+        Assert.Equal("07:00", service.Snapshot(Key(), TimerKind.Countdown, five).Text);
+
+        service.Reconfigure(Key(), TimerKind.Countdown, new TimerSettings { TotalSeconds = 60 });
+        Assert.Equal("01:00", service.Snapshot(Key(), TimerKind.Countdown, new TimerSettings { TotalSeconds = 60 }).Text);
+    }
+
+    [Fact]
     public void Adjust_ChangesAnUnstartedCountdown_AndLeavesNothingBehindWhenItFails()
     {
         var (service, _) = Create();

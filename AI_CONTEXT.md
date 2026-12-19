@@ -99,7 +99,7 @@ d:\MasterHub\
     │   ├── Razer\                         # IRazerService, RazerService (Universal 90-byte HID mouse driver)
     │   ├── Rendering\                     # ButtonImageRenderer (Feedback: failure corner T-07, hold bar T-03), KeyFrame (key shape: picture = full LCD, colour/text = rounded card; glyph fallback for CJK in Text.cs), WindowsAppIconExtractor, SvgRasterizer, AnimatedKeyRenderer; Icons\ = IconLibrary (Lucide, gz resource, T-21a), IconFiles (tinted SVG → media store)
     │   ├── Notices\                       # NoticeCenter: banners in the window (T-34 #8)
-    │   ├── Diagnostics\                   # AppLog (ring buffer for the Logs page), OutboundCallCounter (calls per host, T-34 #5)
+    │   ├── Diagnostics\                   # AppLog (ring buffer for the Logs page), OutboundCallCounter (calls per host, T-34 #5); T-29: ModuleTest + ModuleHolds, DiagnosticsService (hardware journal, report), ReportRedactor, SystemChecks (shared with `doctor`)
     │   ├── Profiles\Check\                # ProfileCheck + SystemProfileCheckEnvironment: what a profile points at that this PC lacks (T-34 #9)
     │   ├── Security\                      # ISecretProtectionService, SecretProtectionService (Windows DPAPI)
     │   ├── SystemControl\                 # Windows input simulator, virtual desktops, startup manager

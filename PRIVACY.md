@@ -25,11 +25,19 @@ The app only contacts a service when you use the feature that needs it.
 
 Audio analysis, the assistant (app usage, key press counts) and the local API run only on your PC.
 The log page shows once a minute how many outbound HTTP calls went to which host (host names only, no paths or tokens); the count stays on your PC.
+
+The problem report on the Diagnostics page is made only when you press the button, stays on your PC and is sent nowhere; you copy it yourself. It holds the app and Windows version, the connected modules (serial numbers cut to 4 characters), the results of the self-checks, a few settings switches, the names of installed plugins, the hardware events of the last hour and the end of the log. Names, passwords, tokens, user folders and hosts that are not well-known public services are removed. Profiles, keys and song titles are not part of it.
 "Make a language file" and the profile check work only with files on this PC. The local API listens on `127.0.0.1` and needs the token stored in `%APPDATA%\MasterHub`.
 
 ## Claude Code status
 
 If you add the `masterhub-cli --claude-hook` hooks (see `docs/CLAUDE_CODE_HOOKS.md`), Claude Code tells the app on this PC only the session id, the project folder name, the event and the tool name of a permission. Prompts, tool inputs, messages and paths are never read from the hook input. Nothing leaves your PC, and the state is kept in memory only.
+
+## Microphone use, installed programs, JetKVM certificate
+
+- Only when you choose a "During a call" profile: every few seconds MasterHub looks at which programs are recording your microphone (the same check as "Red during a call"). No audio is captured, nothing is stored or sent.
+- An assistant connected over MCP can ask for the list of installed programs and games (`list_apps`).
+- `jetkvm-certificates.json` in `%APPDATA%\MasterHub` keeps the fingerprint of your JetKVM's certificate.
 
 ## Stored secrets
 

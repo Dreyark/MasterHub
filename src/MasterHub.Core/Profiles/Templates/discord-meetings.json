@@ -11,11 +11,18 @@
   "name": {
     "en": "Discord and meetings",
     "pl": "Discord i spotkania",
-    "de": "Discord und Meetings"
+    "de": "Discord und Meetings",
+    "es": "Discord y reuniones",
+    "fr": "Discord et réunions",
+    "ja": "Discord と会議"
   },
   "description": {
     "en": "Mute, deafen, camera, screen share and push-to-talk for Discord, plus mute, camera, raise hand and leave for Teams.",
-    "pl": "Wyciszenie, ogłuszenie, kamera, udostępnianie ekranu i push-to-talk w Discordzie oraz wyciszenie, kamera, podniesienie ręki i wyjście w Teams."
+    "pl": "Wyciszenie, ogłuszenie, kamera, udostępnianie ekranu i push-to-talk w Discordzie oraz wyciszenie, kamera, podniesienie ręki i wyjście w Teams.",
+    "es": "Silenciar, ensordecer, cámara, compartir pantalla y pulsar para hablar en Discord, más silenciar, cámara, levantar la mano y salir en Teams.",
+    "fr": "Micro, casque, caméra, partage d’écran et push-to-talk pour Discord, plus micro, caméra, lever la main et quitter pour Teams.",
+    "ja": "Discord のミュート、スピーカーミュート、カメラ、画面共有、プッシュトゥトークと、Teams のミュート、カメラ、挙手、退出。",
+    "de": "Stummschalten, Taubschalten, Kamera, Bildschirmfreigabe und Push-to-Talk für Discord sowie Stumm, Kamera, Hand heben und Verlassen für Teams."
   },
   "keys": [
     {

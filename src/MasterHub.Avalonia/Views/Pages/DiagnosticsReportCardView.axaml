@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MasterHub.Avalonia.ViewModels.Pages"
+             xmlns:loc="using:MasterHub.Avalonia.Localization"
+             x:Class="MasterHub.Avalonia.Views.Pages.DiagnosticsReportCardView"
+             x:DataType="vm:DiagnosticsPageViewModel">
+    <Border Classes="glassCard" Padding="18">
+        <StackPanel Spacing="12">
+            <StackPanel Spacing="4">
+                <TextBlock Text="{loc:Loc Diag_ReportTitle}" Classes="h3" />
+                <TextBlock Text="{loc:Loc Diag_ReportDesc}" Classes="caption" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Classes="accentBtn" Content="{loc:Loc Diag_ReportCreate}" Command="{Binding CreateReportCommand}" />
+                <Button Classes="actionBtn" Content="{loc:Loc Diag_ReportCopy}" IsVisible="{Binding HasReport}" Click="OnCopyClick" />
+                <TextBlock Text="{Binding ReportStatus}" Classes="caption" VerticalAlignment="Center" />
+            </StackPanel>
+
+            <TextBox Text="{Binding Report, Mode=OneWay}" IsReadOnly="True" IsVisible="{Binding HasReport}" AcceptsReturn="True"
+                     Height="260" FontFamily="Consolas, Cascadia Code, Courier New" FontSize="11" />
+        </StackPanel>
+    </Border>
+</UserControl>

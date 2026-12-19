@@ -67,6 +67,10 @@ public class MasterHubDeviceService : IMasterHubDeviceService
         _manager.DevicesDiscovered += OnDevicesDiscovered;
     }
 
+    /// <summary>A control of a module under test (T-29) does nothing: pressing it must not launch anything.</summary>
+    private bool Testing(MasterHubModuleType module) =>
+        _manager is MasterHub.Core.Diagnostics.IDiagnosticsHardware hardware && hardware.IsModuleHeld(module);
+
     public void Initialize()
     {
         _manager.Start();
@@ -74,36 +78,43 @@ public class MasterHubDeviceService : IMasterHubDeviceService
 
     private void OnKeyStateChanged(int keyIndex, bool isPressed)
     {
+        if (Testing(MasterHubModuleType.KeyDeck15)) return;
         Dispatcher.UIThread.Post(() => KeyStateChanged?.Invoke(keyIndex, isPressed));
     }
 
     private void OnSliderValueChanged(int sliderIndex, byte rawValue, int percent)
     {
+        if (Testing(MasterHubModuleType.Fader5)) return;
         Dispatcher.UIThread.Post(() => SliderValueChanged?.Invoke(sliderIndex, rawValue, percent));
     }
 
     private void OnRollerRotated(int rollerIndex, int direction)
     {
+        if (Testing(MasterHubModuleType.RollerDial)) return;
         Dispatcher.UIThread.Post(() => RollerRotated?.Invoke(rollerIndex, direction));
     }
 
     private void OnKnobRotated(int knobIndex, int delta)
     {
+        if (Testing(MasterHubModuleType.Knob3)) return;
         Dispatcher.UIThread.Post(() => KnobRotated?.Invoke(knobIndex, delta));
     }
 
     private void OnKnobPressed(int knobIndex, bool isPressed)
     {
+        if (Testing(MasterHubModuleType.Knob3)) return;
         Dispatcher.UIThread.Post(() => KnobPressed?.Invoke(knobIndex, isPressed));
     }
 
     private void OnDialRotated(int delta)
     {
+        if (Testing(MasterHubModuleType.DialDisplay)) return;
         Dispatcher.UIThread.Post(() => DialRotated?.Invoke(delta));
     }
 
     private void OnDialPressed(bool isPressed)
     {
+        if (Testing(MasterHubModuleType.DialDisplay)) return;
         Dispatcher.UIThread.Post(() => DialPressed?.Invoke(isPressed));
     }
 

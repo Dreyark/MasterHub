@@ -34,8 +34,6 @@ public class WindowsSystemControlService : ISystemControlService
     private const uint MOUSEEVENTF_WHEEL = 0x0800;
     private const uint MOUSEEVENTF_HWHEEL = 0x1000;
 
-    private const uint CF_UNICODETEXT = 13;
-    private const uint GMEM_MOVEABLE = 0x0002;
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
@@ -82,30 +80,6 @@ public class WindowsSystemControlService : ISystemControlService
     private static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
     private const uint WM_CLOSE = 0x0010;
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool OpenClipboard(IntPtr hWndNewOwner);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool CloseClipboard();
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool EmptyClipboard();
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern IntPtr SetClipboardData(uint uFormat, IntPtr hMem);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern IntPtr GlobalAlloc(uint uFlags, UIntPtr dwBytes);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern IntPtr GlobalLock(IntPtr hMem);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern IntPtr GlobalUnlock(IntPtr hMem);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern IntPtr GlobalFree(IntPtr hMem);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct INPUT
@@ -312,62 +286,27 @@ public class WindowsSystemControlService : ISystemControlService
         catch { }
     }
 
+    private readonly ClipboardPaste _paste = new(new WindowsClipboard(), SendPasteKeys);
+
     public void PasteText(string text)
     {
         if (string.IsNullOrEmpty(text)) return;
         try
         {
-            // Set text to Windows Clipboard via native Win32 API
-            bool clipboardSet = false;
-            if (OpenClipboard(IntPtr.Zero))
-            {
-                IntPtr hGlobal = IntPtr.Zero;
-                try
-                {
-                    EmptyClipboard();
-                    int byteLength = (text.Length + 1) * 2;
-                    hGlobal = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)byteLength);
-                    if (hGlobal != IntPtr.Zero)
-                    {
-                        IntPtr target = GlobalLock(hGlobal);
-                        if (target != IntPtr.Zero)
-                        {
-                            Marshal.Copy(text.ToCharArray(), 0, target, text.Length);
-                            Marshal.WriteInt16(target, text.Length * 2, 0); // null terminator
-                            GlobalUnlock(hGlobal);
-                            if (SetClipboardData(CF_UNICODETEXT, hGlobal) != IntPtr.Zero)
-                            {
-                                clipboardSet = true;
-                            }
-                        }
-                    }
-                }
-                finally
-                {
-                    CloseClipboard();
-                    if (!clipboardSet && hGlobal != IntPtr.Zero)
-                    {
-                        GlobalFree(hGlobal);
-                    }
-                }
-            }
-
-            if (clipboardSet)
-            {
-                Thread.Sleep(30);
-                // Send Ctrl+V
-                keybd_event(VK_CONTROL, 0, KEYEVENTF_EXTENDEDKEY, UIntPtr.Zero);
-                byte vkV = 0x56;
-                keybd_event(vkV, 0, KEYEVENTF_EXTENDEDKEY, UIntPtr.Zero);
-                keybd_event(vkV, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, UIntPtr.Zero);
-                keybd_event(VK_CONTROL, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, UIntPtr.Zero);
-            }
-            else
-            {
-                SendUnicode(text);   // fallback: type it
-            }
+            // a picture or files on the clipboard could not be put back afterwards, so the text is typed instead
+            if (!_paste.TryPaste(text)) SendUnicode(text);
         }
         catch { }
+    }
+
+    private static void SendPasteKeys()
+    {
+        Thread.Sleep(30);
+        const byte vkV = 0x56;
+        keybd_event(VK_CONTROL, 0, KEYEVENTF_EXTENDEDKEY, UIntPtr.Zero);
+        keybd_event(vkV, 0, KEYEVENTF_EXTENDEDKEY, UIntPtr.Zero);
+        keybd_event(vkV, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, UIntPtr.Zero);
+        keybd_event(VK_CONTROL, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, UIntPtr.Zero);
     }
 
     /// <summary>T-17 c: types the text character by character (Unicode keystrokes); the clipboard is not touched.</summary>

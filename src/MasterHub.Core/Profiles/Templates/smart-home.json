@@ -6,11 +6,18 @@
   "name": {
     "en": "Smart home",
     "pl": "Inteligentny dom",
-    "de": "Smart Home"
+    "de": "Smart Home",
+    "es": "Hogar inteligente",
+    "fr": "Maison connectée",
+    "ja": "スマートホーム"
   },
   "description": {
     "en": "Home Assistant toggles with example entity ids – replace them with your own lights and switches – plus clock, media and lock.",
-    "pl": "Przełączniki Home Assistant z przykładowymi identyfikatorami encji – zastąp je własnymi światłami i przełącznikami – oraz zegar, multimedia i blokada."
+    "pl": "Przełączniki Home Assistant z przykładowymi identyfikatorami encji – zastąp je własnymi światłami i przełącznikami – oraz zegar, multimedia i blokada.",
+    "es": "Interruptores de Home Assistant con identificadores de ejemplo (sustitúyelos por tus luces e interruptores), más reloj, multimedia y bloqueo.",
+    "fr": "Commandes Home Assistant avec des identifiants d’exemple (remplacez-les par vos lumières et interrupteurs), plus horloge, médias et verrouillage.",
+    "ja": "サンプルのエンティティ ID を使った Home Assistant の切替（自分の照明やスイッチに置き換えてください）と、時計、メディア、ロック。",
+    "de": "Home-Assistant-Schalter mit Beispiel-Entity-IDs – ersetze sie durch deine Lampen und Schalter – dazu Uhr, Medien und Sperren."
   },
   "keys": [
     {

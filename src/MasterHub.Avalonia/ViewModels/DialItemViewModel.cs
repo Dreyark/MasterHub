@@ -272,6 +272,8 @@ public partial class DialItemViewModel : ObservableObject, IDisposable
                 RollerActionType.ForegroundAppVolume => loc.GetString("Roller_ForegroundApp", "Volume of the program on top"),
                 RollerActionType.MediaSeek => loc.GetString("Roller_MediaSeek", "Seek (player on top)"),
                 RollerActionType.Modes => loc.GetString("Roller_Modes", "Modes (press switches)"),
+                RollerActionType.TimerMinutes => loc.GetString("Roller_TimerMinutes", "Timer minutes"),
+                RollerActionType.HomeAssistantLightBrightness => loc.GetString("Roller_HomeAssistantLightBrightness"),
                 _ => RotateAction.ToString()
             };
         }

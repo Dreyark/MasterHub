@@ -44,6 +44,42 @@ public class TwitchKickIntegrationTests
     }
 
     [Fact]
+    public async Task Twitch_ShieldMode_IsReadThenSwitched()
+    {
+        var handler = new RecordingHandler(r => (HttpStatusCode.OK, r.Method == HttpMethod.Get ? """{"data":[{"is_active":true}]}""" : "{}"));
+        using var tw = NewTwitch(handler);
+        tw.SetHelixCredentials("client-1", "1111", "oauth:tok");
+
+        Assert.False(await tw.ToggleShieldModeAsync());
+
+        Assert.Equal("PUT", handler.Requests[1].Method.Method);
+        Assert.StartsWith("https://api.twitch.tv/helix/moderation/shield_mode?broadcaster_id=1111&moderator_id=1111", handler.Requests[1].Url);
+        Assert.False(JsonDocument.Parse(handler.Requests[1].Body).RootElement.GetProperty("is_active").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Twitch_TitleAndCategory_GoToTheChannel_AndRefusalsAreReported()
+    {
+        var handler = new RecordingHandler(r =>
+            r.Url.Contains("/games?name=") ? (HttpStatusCode.OK, """{"data":[]}""")
+            : r.Url.Contains("/search/categories") ? (HttpStatusCode.OK, """{"data":[{"id":"509658"}]}""")
+            : r.Body.Contains("forbidden") ? (HttpStatusCode.Unauthorized, "{}")
+            : (HttpStatusCode.NoContent, ""));
+        using var tw = NewTwitch(handler);
+        tw.SetHelixCredentials("client-1", "1111", "oauth:tok");
+
+        Assert.True(await tw.SetStreamTitleAsync(new string('a', 200)));
+        Assert.Equal(140, JsonDocument.Parse(handler.Requests[0].Body).RootElement.GetProperty("title").GetString()!.Length);
+        Assert.Equal("https://api.twitch.tv/helix/channels?broadcaster_id=1111", handler.Requests[0].Url);
+
+        Assert.True(await tw.SetStreamCategoryAsync("just chat"));
+        Assert.Equal("509658", JsonDocument.Parse(handler.Requests[^1].Body).RootElement.GetProperty("game_id").GetString());
+
+        Assert.False(await tw.SetStreamTitleAsync("forbidden"));
+        Assert.False(await tw.SetStreamTitleAsync("  "));
+    }
+
+    [Fact]
     public async Task Twitch_ChatModes_UseHelixPatchWithModeratorId_NotRemovedIrcCommands()
     {
         var handler = new RecordingHandler(_ => (HttpStatusCode.OK, "{}"));

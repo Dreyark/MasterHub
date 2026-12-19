@@ -44,4 +44,7 @@ public interface ISmartProfileService : IDisposable
 
     /// <summary>Ręczne wymuszenie sprawdzenia aktywnego okna.</summary>
     void CheckForegroundWindowNow();
+
+    /// <summary>The profile to use during a call (T-01). Null or empty = the microphone is not watched.</summary>
+    string? CallProfileId { get => null; set { } }
 }

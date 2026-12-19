@@ -159,6 +159,16 @@ public partial class KeyItemViewModel
                 DeckActionType.ObsSceneSwitch => !string.IsNullOrWhiteSpace(ObsSceneName) ? ObsSceneName : (!string.IsNullOrWhiteSpace(ActionParameter) ? ActionParameter : loc.GetString("Deck_Scene", "SCENA")),
                 DeckActionType.ObsStudioModeToggle => "STUDIO",
                 DeckActionType.ObsTriggerTransition => loc.GetString("Deck_Transition", "PRZEJŚCIE"),
+                DeckActionType.ObsPauseRecord => "PAUSE",
+                DeckActionType.ObsScreenshot => "SHOT",
+                DeckActionType.ObsSourceMute => !string.IsNullOrWhiteSpace(ActionParameter) ? (ActionParameter.Length > 8 ? ActionParameter.Substring(0, 8) + ".." : ActionParameter) : "SOURCE",
+                DeckActionType.ObsSourceVisibility => !string.IsNullOrWhiteSpace(ActionParameter) ? (ActionParameter.Length > 8 ? ActionParameter.Substring(0, 8) + ".." : ActionParameter) : "SOURCE",
+                DeckActionType.ObsSceneCollection => !string.IsNullOrWhiteSpace(ActionParameter) ? (ActionParameter.Length > 8 ? ActionParameter.Substring(0, 8) + ".." : ActionParameter) : "SCENES",
+                DeckActionType.ObsProfile => !string.IsNullOrWhiteSpace(ActionParameter) ? (ActionParameter.Length > 8 ? ActionParameter.Substring(0, 8) + ".." : ActionParameter) : "PROFILE",
+                DeckActionType.ObsFilterToggle => !string.IsNullOrWhiteSpace(ActionParameter) ? (ActionParameter.Length > 8 ? ActionParameter.Substring(0, 8) + ".." : ActionParameter) : "FILTER",
+                DeckActionType.TwitchShieldMode => "SHIELD",
+                DeckActionType.TwitchSetTitle => !string.IsNullOrWhiteSpace(ActionParameter) ? (ActionParameter.Length > 8 ? ActionParameter.Substring(0, 8) + ".." : ActionParameter) : "TITLE",
+                DeckActionType.TwitchSetCategory => !string.IsNullOrWhiteSpace(ActionParameter) ? (ActionParameter.Length > 8 ? ActionParameter.Substring(0, 8) + ".." : ActionParameter) : "GAME",
                 DeckActionType.TwitchChatEmoteOnly => "EMOTE",
                 DeckActionType.TwitchChatSlowMode => "SLOW",
                 DeckActionType.TwitchChatSubOnly => "SUBS",
@@ -345,6 +355,16 @@ public partial class KeyItemViewModel
                 DeckActionType.ObsSceneSwitch => loc.GetString("Sub_ObsScene", "Scena OBS"),
                 DeckActionType.ObsStudioModeToggle => IsActiveToggleState ? loc.GetString("Sub_ObsStudioActive", "● STUDIO WŁ") : loc.GetString("Sub_ObsStudio", "Tryb studyjny"),
                 DeckActionType.ObsTriggerTransition => loc.GetString("Sub_ObsTransition", "Wyzwalacz przejścia"),
+                DeckActionType.ObsPauseRecord => loc.GetString("Sub_ObsPauseRecord"),
+                DeckActionType.ObsScreenshot => loc.GetString("Sub_ObsScreenshot"),
+                DeckActionType.ObsSourceMute => loc.GetString("Sub_ObsSourceMute"),
+                DeckActionType.ObsSourceVisibility => loc.GetString("Sub_ObsSourceVisibility"),
+                DeckActionType.ObsSceneCollection => loc.GetString("Sub_ObsSceneCollection"),
+                DeckActionType.ObsProfile => loc.GetString("Sub_ObsProfile"),
+                DeckActionType.ObsFilterToggle => loc.GetString("Sub_ObsFilterToggle"),
+                DeckActionType.TwitchShieldMode => IsActiveToggleState && AssignedAction == DeckActionType.TwitchShieldMode ? "● " + loc.GetString("Sub_TwitchShieldMode") : loc.GetString("Sub_TwitchShieldMode"),
+                DeckActionType.TwitchSetTitle => loc.GetString("Sub_TwitchSetTitle"),
+                DeckActionType.TwitchSetCategory => loc.GetString("Sub_TwitchSetCategory"),
                 DeckActionType.TwitchChatEmoteOnly => IsActiveToggleState ? loc.GetString("Sub_TwitchEmoteActive", "● TYLKO EMOTKI") : loc.GetString("Sub_TwitchEmote", "Tylko emotki"),
                 DeckActionType.TwitchChatSlowMode => IsActiveToggleState ? loc.GetString("Sub_TwitchSlowActive", "● TRYB POWOLNY") : loc.GetString("Sub_TwitchSlow", "Tryb powolny"),
                 DeckActionType.TwitchChatSubOnly => IsActiveToggleState ? loc.GetString("Sub_TwitchSubActive", "● DLA SUBÓW") : loc.GetString("Sub_TwitchSub", "Dla subów"),
@@ -499,6 +519,16 @@ public partial class KeyItemViewModel
         DeckActionType.ObsSceneSwitch => "🎬",
         DeckActionType.ObsStudioModeToggle => IsActiveToggleState ? "🎬" : "🎭",
         DeckActionType.ObsTriggerTransition => "🔀",
+        DeckActionType.ObsPauseRecord => "⏸️",
+        DeckActionType.ObsScreenshot => "📷",
+        DeckActionType.ObsSourceMute => "🔇",
+        DeckActionType.ObsSourceVisibility => "👁️",
+        DeckActionType.ObsSceneCollection => "🗂️",
+        DeckActionType.ObsProfile => "🎚️",
+        DeckActionType.ObsFilterToggle => "✨",
+        DeckActionType.TwitchShieldMode => "🛡️",
+        DeckActionType.TwitchSetTitle => "✏️",
+        DeckActionType.TwitchSetCategory => "🎮",
         DeckActionType.TwitchChatEmoteOnly => IsActiveToggleState ? "🔒" : "😀",
         DeckActionType.TwitchChatSlowMode => IsActiveToggleState ? "⏱️" : "🐢",
         DeckActionType.TwitchChatSubOnly => IsActiveToggleState ? "🌟" : "⭐",
@@ -615,6 +645,9 @@ public partial class KeyItemViewModel
         DeckActionType.ObsToggleRecord or DeckActionType.ObsStartRecord or DeckActionType.ObsStopRecord or
         DeckActionType.ObsToggleVirtualCam or DeckActionType.ObsSaveReplayBuffer or DeckActionType.ObsSceneSwitch or
         DeckActionType.ObsStudioModeToggle or DeckActionType.ObsTriggerTransition or
+        DeckActionType.ObsPauseRecord or DeckActionType.ObsScreenshot or DeckActionType.ObsSourceMute or DeckActionType.ObsSourceVisibility or
+        DeckActionType.ObsSceneCollection or DeckActionType.ObsProfile or DeckActionType.ObsFilterToggle or
+        DeckActionType.TwitchShieldMode or DeckActionType.TwitchSetTitle or DeckActionType.TwitchSetCategory or
         DeckActionType.TwitchChatEmoteOnly or DeckActionType.TwitchChatSlowMode or
         DeckActionType.TwitchChatSubOnly or DeckActionType.TwitchClearChat or
         DeckActionType.TwitchSendMessage or DeckActionType.TwitchCreateClip or
@@ -669,6 +702,13 @@ public partial class KeyItemViewModel
         DeckActionType.OpenFolder or
         DeckActionType.ObsSceneSwitch or
         DeckActionType.TwitchSendMessage or
+        DeckActionType.ObsSourceMute or
+        DeckActionType.ObsSourceVisibility or
+        DeckActionType.ObsSceneCollection or
+        DeckActionType.ObsProfile or
+        DeckActionType.ObsFilterToggle or
+        DeckActionType.TwitchSetTitle or
+        DeckActionType.TwitchSetCategory or
         DeckActionType.TwitchCreateMarker or
         DeckActionType.TwitchStartRaid or
         DeckActionType.TwitchRunCommercial or
@@ -719,6 +759,13 @@ public partial class KeyItemViewModel
                 DeckActionType.GoToProfile => loc.GetString("ParamLabel_GoToProfile", "Nazwa lub identyfikator profilu:"),
                 DeckActionType.OpenFolder => loc.GetString("ParamLabel_OpenFolder", "Nazwa folderu (podmenu):"),
                 DeckActionType.ObsSceneSwitch => loc.GetString("ParamLabel_ObsScene", "Nazwa sceny OBS (program):"),
+                DeckActionType.ObsSourceMute => loc.GetString("ParamLabel_ObsSourceMute"),
+                DeckActionType.ObsSourceVisibility => loc.GetString("ParamLabel_ObsSourceVisibility"),
+                DeckActionType.ObsSceneCollection => loc.GetString("ParamLabel_ObsSceneCollection"),
+                DeckActionType.ObsProfile => loc.GetString("ParamLabel_ObsProfile"),
+                DeckActionType.ObsFilterToggle => loc.GetString("ParamLabel_ObsFilterToggle"),
+                DeckActionType.TwitchSetTitle => loc.GetString("ParamLabel_TwitchSetTitle"),
+                DeckActionType.TwitchSetCategory => loc.GetString("ParamLabel_TwitchSetCategory"),
                 DeckActionType.TwitchSendMessage => loc.GetString("ParamLabel_TwitchMessage", "Treść wiadomości do wysłania na czat:"),
                 DeckActionType.TwitchCreateMarker => loc.GetString("ParamLabel_TwitchMarker", "Opis znacznika transmisji (opcjonalny, max 140 znaków):"),
                 DeckActionType.TwitchStartRaid => loc.GetString("ParamLabel_TwitchRaid", "Docelowy kanał Twitch do raidu:"),
@@ -766,6 +813,13 @@ public partial class KeyItemViewModel
                 DeckActionType.GoToProfile => loc.GetString("ParamWatermark_GoToProfile", "np. Gaming lub default"),
                 DeckActionType.OpenFolder => loc.GetString("ParamWatermark_OpenFolder", "np. OBS Studio, Narzędzia, Gry"),
                 DeckActionType.ObsSceneSwitch => loc.GetString("ParamWatermark_ObsScene", "np. Główna, Gra, Przerwa, BRB"),
+                DeckActionType.ObsSourceMute => loc.GetString("ParamWatermark_ObsSourceMute"),
+                DeckActionType.ObsSourceVisibility => loc.GetString("ParamWatermark_ObsSourceVisibility"),
+                DeckActionType.ObsSceneCollection => loc.GetString("ParamWatermark_ObsSceneCollection"),
+                DeckActionType.ObsProfile => loc.GetString("ParamWatermark_ObsProfile"),
+                DeckActionType.ObsFilterToggle => loc.GetString("ParamWatermark_ObsFilterToggle"),
+                DeckActionType.TwitchSetTitle => loc.GetString("ParamWatermark_TwitchSetTitle"),
+                DeckActionType.TwitchSetCategory => loc.GetString("ParamWatermark_TwitchSetCategory"),
                 DeckActionType.TwitchSendMessage => loc.GetString("ParamWatermark_TwitchMessage", "np. GG WP!, !discord, Witajcie na streamie!"),
                 DeckActionType.TwitchCreateMarker => loc.GetString("ParamWatermark_TwitchMarker", "np. Epicki clutch, Śmieszna sytuacja, Boss pokonany..."),
                 DeckActionType.TwitchStartRaid => loc.GetString("ParamWatermark_TwitchRaid", "np. streamer_pl, shroud, ninja"),

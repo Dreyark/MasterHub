@@ -106,7 +106,7 @@ public class ConditionalActionModel
 
             if (parts.Length > 1)
             {
-                var branches = parts[1].Split(':', 2);
+                var branches = SplitBranches(parts[1]);
                 if (branches.Length > 0)
                 {
                     ParseAction(branches[0], out var trueAction, out var trueParam);
@@ -126,6 +126,21 @@ public class ConditionalActionModel
         {
             return new ConditionalActionModel();
         }
+    }
+
+    /// <summary>
+    /// "ifTrue:ifFalse". A parameter may hold colons of its own (a web address, a drive letter), so the separator is the
+    /// first colon that an action name follows.
+    /// </summary>
+    private static string[] SplitBranches(string raw)
+    {
+        for (int colon = raw.IndexOf(':'); colon >= 0; colon = raw.IndexOf(':', colon + 1))
+        {
+            string name = raw[(colon + 1)..].Split('|', 2)[0].Trim();
+            if (name.Length > 0 && char.IsLetter(name[0]) && Enum.TryParse<DeckActionType>(name, true, out _))
+                return new[] { raw[..colon], raw[(colon + 1)..] };
+        }
+        return new[] { raw };
     }
 
     private static void ParseAction(string raw, out DeckActionType action, out string param)

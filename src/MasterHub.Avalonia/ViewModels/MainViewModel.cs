@@ -63,6 +63,9 @@ public partial class MainViewModel : ObservableObject
     /// <summary>The assistant (T-37): prepared profiles and suggestions. <c>null</c> when the app was built without its services.</summary>
     public AssistViewModel? Assist { get; }
 
+    /// <summary>The Diagnostics page (T-29). <c>null</c> when the app was built without its service.</summary>
+    public MasterHub.Avalonia.ViewModels.Pages.DiagnosticsPageViewModel? Diagnostics { get; }
+
     /// <summary>The update check (T-32): off until the user turns it on.</summary>
     public UpdatesViewModel? Updates { get; }
 
@@ -85,8 +88,20 @@ public partial class MainViewModel : ObservableObject
         MasterHub.Core.Profiles.Auto.IPressCounter? pressCounter = null,
         MasterHub.Core.Profiles.Auto.IAutoProfileService? autoProfiles = null,
         MasterHub.Core.Profiles.Auto.INudgeService? nudges = null,
-        MasterHub.Core.Updates.IUpdateService? updateService = null)
+        MasterHub.Core.Updates.IUpdateService? updateService = null,
+        MasterHub.Avalonia.ViewModels.Pages.DiagnosticsPageViewModel? diagnostics = null)
     {
+        Diagnostics = diagnostics;
+        if (diagnostics != null)
+        {
+            diagnostics.RepaintDeck = () => canvas.RepaintDeck();
+            // the module list is read when the page is opened (and after every journal note)
+            navigation.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(NavigationViewModel.SelectedPage) && navigation.IsDiagnosticsSelected) diagnostics.Refresh();
+            };
+        }
+
         if (updateService != null)
         {
             Updates = new UpdatesViewModel(updateService, profileService);

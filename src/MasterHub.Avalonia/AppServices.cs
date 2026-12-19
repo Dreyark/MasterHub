@@ -108,7 +108,11 @@ public partial class App
         services.AddSingleton<MasterHub.Core.Updates.IUpdateService>(sp => new MasterHub.Core.Updates.UpdateService(sp.GetRequiredService<IProfileService>()));
 
         // Avalonia Presentation Services
-        services.AddSingleton<IMasterHubDeviceService, MasterHubDeviceService>();
+        // T-19: the dial layers sit between the app and the deck
+        services.AddSingleton<MasterHub.Core.Overlay.IDeckOverlayService>(_ => new MasterHub.Core.Overlay.DeckOverlayService());
+        services.AddSingleton<IMasterHubDeviceService>(sp => new OverlayDeviceService(
+            new MasterHubDeviceService(sp.GetRequiredService<IMasterHubManager>()),
+            sp.GetRequiredService<MasterHub.Core.Overlay.IDeckOverlayService>()));
         services.AddSingleton<MasterHub.Core.Timers.ITimerService>(_ => new MasterHub.Core.Timers.TimerService());
         services.AddSingleton<MasterHub.Core.Audio.ISoundboardService>(sp => new MasterHub.Core.Audio.SoundboardService(
             new MasterHub.Core.Audio.NAudioSoundOutputFactory(), sp.GetService<IAudioDeviceService>()));
@@ -127,8 +131,10 @@ public partial class App
             sp.GetRequiredService<IProfileService>(), sp.GetRequiredService<ISecretProtectionService>(),
             sp.GetRequiredService<IMasterHubManager>(), sp.GetRequiredService<ISmartProfileService>())
         {
+            Apps = sp.GetRequiredService<MasterHub.Core.Apps.IInstalledAppsService>(),
             Status = sp.GetRequiredService<MasterHub.Core.Status.IStatusBoard>(),
             Agents = sp.GetRequiredService<MasterHub.Core.Status.IAgentTracker>(),
+            Overlay = sp.GetRequiredService<MasterHub.Core.Overlay.IDeckOverlayService>(),
             Host = new MasterHub.Avalonia.Services.LocalApiHost(
                 sp.GetRequiredService<MasterHub.Avalonia.ViewModels.Pages.ProfilesPageViewModel>(),
                 sp.GetRequiredService<CanvasViewModel>(), sp.GetRequiredService<IProfileService>())
@@ -136,6 +142,13 @@ public partial class App
         services.AddSingleton<MasterHub.Avalonia.ViewModels.Pages.ActionStorePageViewModel>();
         services.AddSingleton<MasterHub.Avalonia.ViewModels.Pages.MacrosPageViewModel>();
         services.AddSingleton<MasterHub.Avalonia.ViewModels.Pages.LogsPageViewModel>();
+        // T-29: module test, self-checks, hardware journal and the problem report
+        services.AddSingleton<MasterHub.Core.Diagnostics.IDiagnosticsService>(sp => new MasterHub.Core.Diagnostics.DiagnosticsService(
+            sp.GetRequiredService<IMasterHubManager>(),
+            new MasterHub.Core.Diagnostics.SystemProbe(sp.GetRequiredService<ISecretProtectionService>(), sp.GetRequiredService<IStartupService>())));
+        services.AddSingleton(sp => new MasterHub.Avalonia.ViewModels.Pages.DiagnosticsPageViewModel(
+            sp.GetRequiredService<MasterHub.Core.Diagnostics.IDiagnosticsService>(), () => DiagnosticsContext.Build(
+                sp.GetRequiredService<IProfileService>(), sp.GetRequiredService<IStreamDeckPluginHost>())));
         services.AddSingleton<MasterHub.Avalonia.ViewModels.Pages.SettingsPageViewModel>();
         services.AddSingleton<MainViewModel>();
 

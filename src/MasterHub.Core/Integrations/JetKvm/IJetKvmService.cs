@@ -20,6 +20,9 @@ public interface IJetKvmService : IDisposable
     event Action<JetKvmPowerState>? PowerStateChanged;
 
     void Configure(JetKvmSettingsModel settings);
+    /// <summary>The last HTTPS connection was refused: the device showed another certificate than the remembered one.</summary>
+    bool CertificateRejected => false;
+    void ForgetCertificate() { }
     Task<bool> TestConnectionAsync();
     Task<(bool Success, string Message)> TestConnectionDetailedAsync();
     Task DisconnectAsync();

@@ -268,7 +268,19 @@ public enum DeckActionType
     HttpRequest = 306,                // 🌐 Wywołaj adres URL (GET/POST… URL | treść)
 
     // --- ŚWIATŁA (T-18) ---
-    LightingEffect = 307              // 💡 Efekt świetlny: cel:efekt[:#kolor][:prędkość] (np. base:breathing:#ff0000, all:profile)
+    LightingEffect = 307,   // 💡 Efekt świetlny: cel:efekt[:#kolor][:prędkość] (np. base:breathing:#ff0000, all:profile)
+
+    // T-34 #14 / #21: more of OBS and Twitch
+    ObsPauseRecord = 400,          // ⏸️ Pause / resume OBS recording
+    ObsScreenshot = 401,           // 📷 OBS screenshot (current scene)
+    ObsSourceMute = 402,           // 🔇 Mute an OBS audio source
+    ObsSourceVisibility = 403,     // 👁️ Show / hide an OBS source
+    ObsSceneCollection = 404,      // 🗂️ Switch OBS scene collection
+    ObsProfile = 405,              // 🎚️ Switch OBS profile
+    ObsFilterToggle = 406,         // ✨ Switch an OBS filter on / off
+    TwitchShieldMode = 410,        // 🛡️ Twitch Shield Mode on / off
+    TwitchSetTitle = 411,          // ✏️ Set the Twitch stream title
+    TwitchSetCategory = 412,       // 🎮 Set the Twitch category
 }
 
 public enum RollerActionType
@@ -287,5 +299,6 @@ public enum RollerActionType
     ForegroundAppVolume = 12,  // 🔊 Głośność programu na wierzchu (T-17 d)
     MediaSeek = 13,            // ⏩ Przewijanie skrótami odtwarzacza na wierzchu (T-17 e)
     Modes = 14,                // 🔁 Tryby: 2–4 zadania obrotu, naciśnięcie przełącza (T-17 i)
+    TimerMinutes = 15,         // ⏲️ Minuty odliczania na bieżącej stronie (T-13)
     WindowsSensitivity = 99    // Zachowane dla kompatybilności wstecznej
 }

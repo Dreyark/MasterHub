@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MasterHub.Avalonia.ViewModels.Pages"
+             xmlns:loc="using:MasterHub.Avalonia.Localization"
+             x:Class="MasterHub.Avalonia.Views.Pages.DiagnosticsJournalCardView"
+             x:DataType="vm:DiagnosticsPageViewModel">
+    <Border Classes="glassCard" Padding="18">
+        <StackPanel Spacing="10">
+            <TextBlock Text="{loc:Loc Diag_JournalTitle}" Classes="h3" />
+            <TextBlock Text="{loc:Loc Diag_JournalEmpty}" Classes="caption" TextWrapping="Wrap" IsVisible="{Binding !HasEvents}" />
+            <ScrollViewer MaxHeight="200" IsVisible="{Binding HasEvents}">
+                <ItemsControl ItemsSource="{Binding Events}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <TextBlock Text="{Binding}" FontFamily="Consolas, Cascadia Code, Courier New" FontSize="11" Margin="0,1"
+                                       TextWrapping="Wrap" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -15,7 +15,7 @@ using System.Threading.Tasks;
 /// Zapewnia sterowanie trybami czatu (Emote-Only, Subscribers-Only, Slow Mode),
 /// czyszczenie czatu, wysyłanie wiadomości oraz tworzenie klipów i markerów.
 /// </summary>
-public sealed class TwitchService : ITwitchService
+public sealed partial class TwitchService : ITwitchService
 {
     private const string TwitchWsUri = "wss://irc-ws.chat.twitch.tv:443";
 

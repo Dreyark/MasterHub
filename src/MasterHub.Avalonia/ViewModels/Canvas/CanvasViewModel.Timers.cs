@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Avalonia.Threading;
 using MasterHub.Core.Actions;
 using MasterHub.Core.Localization;
@@ -17,6 +18,7 @@ public partial class CanvasViewModel
 
     private readonly ITimerService _timers;
     private DispatcherTimer? _timerTick;
+    private int? _lastTimerKeyIndex;
 
     /// <summary>Colours of the Pomodoro phases; a finished timer flashes <see cref="TimerAlertColor"/>.</summary>
     internal const string TimerWorkColor = "#9A3412";
@@ -83,6 +85,7 @@ public partial class CanvasViewModel
         var key = source.Index >= 0 && source.Index < Keys.Count ? Keys[source.Index] : source;
         if (key.TimerKindOrNull is not { } kind) return;   // the key is no timer: the command has nothing to act on
 
+        _lastTimerKeyIndex = key.Index;
         var snapshot = _timers.Apply(TimerKeyOf(key.Index), kind, key.TimerSettings, TimerCaption(key), command);
         if (ApplyTimerSnapshot(key, snapshot)) RenderKeyVisual(key, sendToHardware: true);
 
@@ -121,6 +124,17 @@ public partial class CanvasViewModel
         if (changed && ApplyTimerSnapshot(key, _timers.Snapshot(TimerKeyOf(keyIndex), kind, key.TimerSettings)))
             RenderKeyVisual(key, sendToHardware: true);
         return changed;
+    }
+
+    /// <summary>The "timer minutes" turn job: the countdown of this view that was pressed last, else the first one.</summary>
+    internal bool AdjustCountdownOnView(int detents)
+    {
+        bool IsCountdown(int index) => index >= 0 && index < Keys.Count && Keys[index].TimerKindOrNull == TimerKind.Countdown;
+
+        int? target = _lastTimerKeyIndex is { } last && IsCountdown(last)
+            ? last
+            : Keys.FirstOrDefault(k => k.TimerKindOrNull == TimerKind.Countdown)?.Index;
+        return target is { } index && AdjustTimer(index, detents);
     }
 
     private void StopTimer(TimerKey timer)
@@ -264,6 +278,7 @@ public partial class CanvasViewModel
         _timerTick = null;
         DisposeLiveBlink();
         DisposeLedLevel();
+        DisposeDialFeedback();
         _timers.Expired -= OnTimerExpired;
     }
 }

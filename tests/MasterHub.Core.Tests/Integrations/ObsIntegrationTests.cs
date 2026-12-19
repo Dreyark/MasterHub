@@ -34,6 +34,7 @@ public class ObsIntegrationTests
         public string Password = "secret";
         public JsonElement? Identify;
         public readonly List<string> RequestTypes = new();
+        public readonly List<(string Type, string Data)> Sent = new();
         public WebSocket? Socket;
     }
 
@@ -70,6 +71,9 @@ public class ObsIntegrationTests
                 string type = d.GetProperty("requestType").GetString()!;
                 string id = d.GetProperty("requestId").GetString()!;
                 lock (mock.RequestTypes) mock.RequestTypes.Add(type);
+                string requestData = d.TryGetProperty("requestData", out var rd) ? rd.GetRawText() : "";
+                lock (mock.Sent) mock.Sent.Add((type, requestData));
+                bool ok = !requestData.Contains("nope");
 
                 object data = type switch
                 {
@@ -78,12 +82,15 @@ public class ObsIntegrationTests
                     "GetCurrentProgramScene" => new { currentProgramSceneName = "Gameplay" },
                     "GetRecordStatus" => new { outputActive = false },
                     "GetStudioModeEnabled" => new { studioModeEnabled = false },
+                    "GetSceneItemId" => new { sceneItemId = 7 },
+                    "GetSceneItemEnabled" => new { sceneItemEnabled = true },
+                    "GetSourceFilter" => new { filterEnabled = false },
                     _ => new { }
                 };
                 await MockServer.SendJsonAsync(ws, new
                 {
                     op = 7,
-                    d = new { requestType = type, requestId = id, requestStatus = new { result = true, code = 100 }, responseData = data }
+                    d = new { requestType = type, requestId = id, requestStatus = new { result = ok, code = ok ? 100 : 600 }, responseData = data }
                 });
             }
         });
@@ -125,6 +132,36 @@ public class ObsIntegrationTests
             d = new { eventType = "CurrentProgramSceneChanged", eventIntent = 4, eventData = new { sceneName = "Starting Soon" } }
         });
         Assert.True(await WaitFor(() => obs.CurrentProgramSceneName == "Starting Soon"));
+    }
+
+    [Fact]
+    public async Task ExtraCommands_SendWhatObsExpects_AndSayWhenTheyFail()
+    {
+        var mock = new ObsMock();
+        await using var server = await Start(mock);
+        using var obs = new ObsService();
+        Assert.True(await obs.ConnectAsync(MockServer.Host, server.Port, "secret"), obs.LastError);
+
+        Assert.True(await obs.ToggleSourceVisibilityAsync("Webcam"));
+        Assert.True(await obs.ToggleFilterAsync("Webcam | Blur"));
+        Assert.True(await obs.ToggleRecordPauseAsync());
+        Assert.True(await obs.SetSceneCollectionAsync("Streaming"));
+        Assert.False(await obs.ToggleSourceMuteAsync("nope"));
+        Assert.False(await obs.ToggleSourceMuteAsync(""));
+        Assert.False(await obs.ToggleFilterAsync("no separator"));
+
+        string Data(string type) => mock.Sent.Last(s => s.Type == type).Data;
+        Assert.Contains("\"sceneItemEnabled\":false", Data("SetSceneItemEnabled"));
+        Assert.Contains("\"sceneItemId\":7", Data("SetSceneItemEnabled"));
+        Assert.Contains("\"filterEnabled\":true", Data("SetSourceFilterEnabled"));
+        Assert.Contains("\"filterName\":\"Blur\"", Data("SetSourceFilterEnabled"));
+        Assert.Contains("\"sceneCollectionName\":\"Streaming\"", Data("SetCurrentSceneCollection"));
+
+        string folder = Path.Combine(Path.GetTempPath(), "mh_obs_" + Guid.NewGuid().ToString("N"));
+        Assert.True(await obs.SaveScreenshotAsync(folder, new DateTime(2026, 1, 2, 3, 4, 5)));
+        Assert.Contains("obs-2026-01-02_03-04-05-000.png", Data("SaveSourceScreenshot"));
+        Assert.Contains("\"sourceName\":\"Gameplay\"", Data("SaveSourceScreenshot"));
+        Directory.Delete(folder);
     }
 
     [Fact]

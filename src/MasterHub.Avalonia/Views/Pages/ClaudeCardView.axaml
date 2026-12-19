@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MasterHub.Avalonia.ViewModels.Pages"
+             xmlns:loc="using:MasterHub.Avalonia.Localization"
+             x:Class="MasterHub.Avalonia.Views.Pages.ClaudeCardView"
+             x:DataType="vm:ClaudeCardViewModel">
+    <!-- Asystenci AI (T-26): podłączenie serwera MCP do Claude. -->
+    <Border Classes="glassCard" Padding="18">
+        <StackPanel Spacing="12">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource IconPlug}" Width="16" Height="16"
+                          Foreground="{StaticResource AccentPrimaryBrush}" VerticalAlignment="Center" />
+                <TextBlock Text="{loc:Loc Claude_CardTitle}" Classes="h3" VerticalAlignment="Center" />
+            </StackPanel>
+
+            <TextBlock Text="{loc:Loc Claude_CardDesc}" Classes="dim" FontSize="11" TextWrapping="Wrap" />
+
+            <WrapPanel>
+                <Button Classes="pillBtn" Command="{Binding ConnectDesktopCommand}"
+                        Content="{loc:Loc Claude_ConnectDesktop}" Margin="0,0,8,8" />
+                <Button Classes="pillBtn" Command="{Binding CopyCodeCommandCommand}"
+                        Content="{loc:Loc Claude_CopyCode}" Margin="0,0,8,8" />
+            </WrapPanel>
+
+            <TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap"
+                       IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+    </Border>
+</UserControl>

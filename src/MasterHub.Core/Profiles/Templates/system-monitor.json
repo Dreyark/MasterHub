@@ -6,11 +6,18 @@
   "name": {
     "en": "System monitor",
     "pl": "Monitor systemu",
-    "de": "Systemmonitor"
+    "de": "Systemmonitor",
+    "es": "Monitor del sistema",
+    "fr": "Moniteur système",
+    "ja": "システムモニター"
   },
   "description": {
     "en": "CPU, memory, GPU, temperatures, network, disk, FPS, clock, date and the current song at a glance.",
-    "pl": "CPU, pamięć, GPU, temperatury, sieć, dysk, FPS, zegar, data i bieżący utwór na jednym ekranie."
+    "pl": "CPU, pamięć, GPU, temperatury, sieć, dysk, FPS, zegar, data i bieżący utwór na jednym ekranie.",
+    "es": "CPU, memoria, GPU, temperaturas, red, disco, FPS, reloj, fecha y la canción actual de un vistazo.",
+    "fr": "Processeur, mémoire, GPU, températures, réseau, disque, FPS, horloge, date et morceau en cours d’un coup d’œil.",
+    "ja": "CPU、メモリ、GPU、温度、ネットワーク、ディスク、FPS、時計、日付、再生中の曲を一目で確認。",
+    "de": "CPU, Arbeitsspeicher, GPU, Temperaturen, Netzwerk, Datenträger, FPS, Uhr, Datum und der laufende Titel auf einen Blick."
   },
   "keys": [
     {

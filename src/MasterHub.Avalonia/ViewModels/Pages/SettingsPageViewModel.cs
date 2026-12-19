@@ -773,6 +773,12 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
     public BackupsCardViewModel Backups { get; }
     public CrashGuardCardViewModel CrashGuard { get; }
 
+    /// <summary>Settings → Dial (T-19).</summary>
+    public DialValuesCardViewModel DialValues { get; }
+
+    /// <summary>Settings → AI assistants (T-26).</summary>
+    public ClaudeCardViewModel Claude { get; } = new();
+
     public SettingsPageViewModel(
         IMasterHubDeviceService deviceService,
         CanvasViewModel canvas,
@@ -806,6 +812,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
         _startupService = startupService ?? throw new ArgumentNullException(nameof(startupService));
         Backups = new BackupsCardViewModel(profileService, confirmDialog);
         CrashGuard = new CrashGuardCardViewModel(profileService);
+        DialValues = new DialValuesCardViewModel(profileService);
 
         var appSettings = _profileService.GetAppSettings();
         // T-34 #4: renew the autostart entry for the current program path at every start, and log what it is
@@ -1553,7 +1560,16 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
         JetKvmStatusMessage = LocalizationService.Instance.GetString("JetKvm_ConnectingMsg", "Sprawdzanie połączenia z JetKVM...");
         var (success, message) = await _jetKvmService.TestConnectionDetailedAsync();
         RefreshJetKvmProperties();
-        JetKvmStatusMessage = message;
+        JetKvmStatusMessage = _jetKvmService.CertificateRejected
+            ? LocalizationService.Instance.GetString("JetKvm_CertChanged")
+            : message;
+    }
+
+    [RelayCommand]
+    public void ForgetJetKvmCertificate()
+    {
+        _jetKvmService.ForgetCertificate();
+        JetKvmStatusMessage = LocalizationService.Instance.GetString("JetKvm_CertForgotten");
     }
 
     [RelayCommand]

@@ -57,6 +57,8 @@ public partial class CanvasViewModel
         // Ogranicz drobne drgania (jitter)
         if (Math.Abs(percent - prevPercent) < 1) return;
 
+        ShowFaderValue(slider, percent);   // T-19
+
         try
         {
             float vol = Math.Clamp(percent / 100.0f, 0.0f, 1.0f);
@@ -99,6 +101,7 @@ public partial class CanvasViewModel
     private void ExecuteRollerAction(RollerActionType action, int direction)
     {
         if (action != RollerActionType.None && BlockedByDryRun(action.ToString())) return;
+        ScheduleDialValue(action);   // T-19: read after a short pause
         if (TryExecuteSmallRollerAction(action, direction)) return;   // T-17: brightness, program volume, seek
 
         switch (action)

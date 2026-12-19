@@ -72,8 +72,10 @@ public partial class CanvasViewModel
         MasterHub.Core.Timers.ITimerService? timers = null,
         MasterHub.Core.Audio.ISoundboardService? soundboard = null,
         MasterHub.Core.Profiles.Auto.IPressCounter? pressCounter = null,
-        MasterHub.Core.Status.IStatusBoard? statusBoard = null)
+        MasterHub.Core.Status.IStatusBoard? statusBoard = null,
+        MasterHub.Core.Overlay.IDeckOverlayService? overlay = null)
     {
+        _overlay = overlay;
         _pressCounter = pressCounter;
         _statusBoard = statusBoard;
         _deviceService = deviceService ?? throw new ArgumentNullException(nameof(deviceService));

@@ -49,6 +49,7 @@ public partial class ProfilesPageViewModel
     /// <summary>Gives every enabled rule of every profile to the watcher (no hook runs when there are none).</summary>
     private void RebuildSmartRules()
     {
+        RefreshCallChoices();   // the same moments: a profile was added, renamed or removed
         if (_smart == null) return;
 
         var rules = new List<SmartProfileRule>();

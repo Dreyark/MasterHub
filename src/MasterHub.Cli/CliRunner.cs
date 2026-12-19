@@ -34,12 +34,16 @@ public sealed partial class CliRunner
     private readonly Func<ILocalApiClient> _connect;
     private readonly TextReader _input;
     private readonly Func<ILocalApiClient> _connectAssistant;
+    private readonly Func<IReadOnlyList<DoctorCheck>>? _localChecks;
 
     /// <param name="connect">Opens the connection to the app (reads its port and token). The default reads the files in <c>%APPDATA%\MasterHub</c>.</param>
     /// <param name="input">What <c>--claude-hook</c> reads (the hook's JSON). Default: the console input.</param>
     /// <param name="connectAssistant">How the MCP server opens its connection (it marks its requests as an assistant's). Tests give a fake.</param>
-    public CliRunner(Func<ILocalApiClient>? connect = null, TextReader? input = null, Func<ILocalApiClient>? connectAssistant = null)
+    /// <param name="localChecks">The checks of this PC that <c>doctor</c> adds (T-29). <c>null</c> = only the checks of the running app.</param>
+    public CliRunner(Func<ILocalApiClient>? connect = null, TextReader? input = null, Func<ILocalApiClient>? connectAssistant = null,
+        Func<IReadOnlyList<DoctorCheck>>? localChecks = null)
     {
+        _localChecks = localChecks;
         _connectAssistant = connectAssistant ?? ConnectAsAssistant;
         _input = input ?? Console.In;
         _connect = connect ?? (() => new LocalApiClient(ApiConnection.Read()));
@@ -61,7 +65,7 @@ public sealed partial class CliRunner
         }
 
         if (args[0] == "--claude-hook") return await ClaudeHookAsync(_input, ct);
-        if (args[0] == "--mcp") return await McpAsync(output, ct);
+        if (args[0] is "--mcp" or "--mcp-deck") return await McpAsync(output, deckOnly: args[0] == "--mcp-deck", ct);
 
         string command = args[0].ToLowerInvariant();
         var rest = args.Skip(1).ToList();
@@ -80,6 +84,9 @@ public sealed partial class CliRunner
                 "profile" => await ProfileAsync(rest, output, error, ct),
                 "key" => await KeyAsync(rest, output, error, ct),
                 "lights" => await LightsAsync(rest, output, error, ct),
+                "notify" => await NotifyAsync(rest, output, error, ct),
+                "status-set" => await StatusSetAsync(rest, output, error, ct),
+                "ask" => await AskAsync(rest, output, error, ct),
                 "doctor" => await DoctorAsync(rest, output, ct),
                 _ => Fail(error, $"Unknown command \"{args[0]}\". Run \"masterhub-cli help\".")
             };
@@ -282,7 +289,8 @@ public sealed partial class CliRunner
 
     private async Task<int> DoctorAsync(List<string> rest, TextWriter output, CancellationToken ct)
     {
-        var checks = await Doctor.RunAsync(_connect, ct);
+        var checks = (await Doctor.RunAsync(_connect, ct)).ToList();
+        if (_localChecks != null) checks.AddRange(_localChecks());
         foreach (var check in checks)
         {
             string mark = check.Status switch { CheckStatus.Ok => "[ok]  ", CheckStatus.Warning => "[warn]", _ => "[fail]" };
@@ -303,9 +311,13 @@ public sealed partial class CliRunner
               --label TEXT  --subtitle TEXT  --color #rrggbb  --text-color #rrggbb
               --action NAME [--param TEXT]   --clear   --page N   --profile NAME
           masterhub-cli lights <rainbow | color #rrggbb | profile | off>
-          masterhub-cli doctor                           check that the app answers
+          masterhub-cli notify TEXT [--title T] [--color #rrggbb] [--seconds N]   a message on the dial
+          masterhub-cli status-set TEXT [--title T] [--color #rrggbb]  |  --clear  one that stays
+          masterhub-cli ask QUESTION ANSWER... [--timeout N] [--color #rrggbb]     answered on the keys; prints the answer
+          masterhub-cli doctor                           check that the app answers and what this PC offers it
           masterhub-cli --version
           masterhub-cli --mcp                            MCP server for AI assistants (stdio); MASTERHUB_MCP_MORE_POWER=1 lifts two limits
+          masterhub-cli --mcp-deck                       the same with only the tools that talk to the deck (notify, ask, status)
           masterhub-cli --claude-hook                    for Claude Code hooks (reads the hook JSON on its input, prints nothing)
 
         Keys are numbered left to right, top to bottom (1 = top left). A key without --action keeps what it does and only

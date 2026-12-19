@@ -37,6 +37,7 @@ public partial class NavigationViewModel : ObservableObject
     public bool IsLogsSelected => SelectedPage == NavigationPage.Logs;
     public bool IsMacrosSelected => SelectedPage == NavigationPage.Macros;
     public bool IsSettingsSelected => SelectedPage == NavigationPage.Settings;
+    public bool IsDiagnosticsSelected => SelectedPage == NavigationPage.Diagnostics;
 
     /// <summary>Nazwa bieżącej strony - ta sama co etykieta w pasku bocznym i tytuł nagłówka strony.</summary>
     public string CurrentPageTitle => LocalizationService.Instance.GetString(PageTitleKey(SelectedPage), SelectedPage.ToString());
@@ -48,6 +49,7 @@ public partial class NavigationViewModel : ObservableObject
         NavigationPage.Macros => "NavLabel_Macros",
         NavigationPage.Logs => "NavLabel_Logs",
         NavigationPage.Settings => "NavLabel_Settings",
+        NavigationPage.Diagnostics => "NavLabel_Diagnostics",
         _ => "NavLabel_Studio"
     };
 
@@ -59,6 +61,7 @@ public partial class NavigationViewModel : ObservableObject
         OnPropertyChanged(nameof(IsLogsSelected));
         OnPropertyChanged(nameof(IsMacrosSelected));
         OnPropertyChanged(nameof(IsSettingsSelected));
+        OnPropertyChanged(nameof(IsDiagnosticsSelected));
         OnPropertyChanged(nameof(CurrentPageTitle));
     }
 

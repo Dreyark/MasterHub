@@ -6,11 +6,18 @@
   "name": {
     "en": "Game action bar",
     "pl": "Pasek akcji do gier",
-    "de": "Spiel-Aktionsleiste"
+    "de": "Spiel-Aktionsleiste",
+    "es": "Barra de acciones para juegos",
+    "fr": "Barre d’actions de jeu",
+    "ja": "ゲーム用アクションバー"
   },
   "description": {
     "en": "Generic action bar: number keys 1–8, Tab, M, I and Q sent as hardware scan codes for games. Games differ – rebind the keys to your game's controls. A game that runs as administrator needs MasterHub as administrator too.",
-    "pl": "Uniwersalny pasek akcji: klawisze 1–8, Tab, M, I i Q wysyłane jako kody skanowania dla gier. Gry się różnią – dostosuj klawisze do sterowania w swojej grze. Gra uruchomiona jako administrator wymaga MasterHub jako administratora."
+    "pl": "Uniwersalny pasek akcji: klawisze 1–8, Tab, M, I i Q wysyłane jako kody skanowania dla gier. Gry się różnią – dostosuj klawisze do sterowania w swojej grze. Gra uruchomiona jako administrator wymaga MasterHub jako administratora.",
+    "es": "Barra de acciones genérica: teclas numéricas 1–8, Tab, M, I y Q enviadas como códigos de escaneo para juegos. Cada juego es distinto: reasigna las teclas a sus controles. Un juego ejecutado como administrador necesita que MasterHub también lo esté.",
+    "fr": "Barre d’actions générique : touches 1–8, Tab, M, I et Q envoyées en codes matériels pour les jeux. Chaque jeu diffère : réaffectez les touches à ses commandes. Un jeu lancé en administrateur exige aussi MasterHub en administrateur.",
+    "ja": "汎用アクションバー：数字キー1～8、Tab、M、I、Q をゲーム向けのスキャンコードで送信します。ゲームごとに操作が違うため、キーを割り当て直してください。管理者として実行するゲームには、MasterHub も管理者権限が必要です。",
+    "de": "Allgemeine Aktionsleiste: Zifferntasten 1–8, Tab, M, I und Q als Hardware-Scancodes für Spiele. Jedes Spiel ist anders – belege die Tasten passend zur Steuerung. Ein Spiel, das als Administrator läuft, braucht auch MasterHub als Administrator."
   },
   "keys": [
     {

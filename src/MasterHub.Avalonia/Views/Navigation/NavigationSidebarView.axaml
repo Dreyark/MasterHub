@@ -69,6 +69,13 @@
                     <TextBlock Classes="navLabel" Text="{loc:Loc NavLabel_Logs}" />
                 </StackPanel>
             </Button>
+            <Button Classes="navItem" Classes.active="{Binding IsDiagnosticsSelected}" ToolTip.Tip="{loc:Loc Nav_Diagnostics}"
+                    Command="{Binding SelectPageCommand}" CommandParameter="{x:Static services:NavigationPage.Diagnostics}">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <PathIcon Data="{StaticResource IconDiagnostics}" />
+                    <TextBlock Classes="navLabel" Text="{loc:Loc NavLabel_Diagnostics}" />
+                </StackPanel>
+            </Button>
             <Button Classes="navItem" Classes.active="{Binding IsSettingsSelected}" ToolTip.Tip="{loc:Loc Nav_Settings}"
                     Command="{Binding SelectPageCommand}" CommandParameter="{x:Static services:NavigationPage.Settings}">
                 <StackPanel Orientation="Horizontal" Spacing="12">

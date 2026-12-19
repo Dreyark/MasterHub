@@ -84,6 +84,10 @@ public interface ILocalApiClient : IDisposable
     Task<ApiState> GetStateAsync(CancellationToken ct = default);
     Task<ApiModules> GetModulesAsync(CancellationToken ct = default);
     Task ActivateProfileAsync(string profileId, CancellationToken ct = default);
+    Task<CreatedProfile> CreateProfileAsync(string name, CancellationToken ct = default);
+    Task<PageResult> AddPageAsync(string profileId, string? name, CancellationToken ct = default);
+    Task<PageResult> DeletePageAsync(string profileId, int page, CancellationToken ct = default);
+    Task<ApiApps> GetAppsAsync(CancellationToken ct = default);
     Task<ControlsResult> SetControlsAsync(string profileId, IReadOnlyList<ControlChange> changes, CancellationToken ct = default);
     Task SetLightsAsync(string mode, string? color, CancellationToken ct = default);
 
@@ -95,6 +99,20 @@ public interface ILocalApiClient : IDisposable
 
     /// <summary>One profile as the app exports it (credentials removed), as raw JSON.</summary>
     Task<JsonElement> GetProfileAsync(string profileId, CancellationToken ct = default);
+
+    /// <summary>Where the faders are and which keys are held right now.</summary>
+    Task<ApiControls> GetControlsAsync(CancellationToken ct = default);
+
+    /// <summary>A message on the dial for a few seconds (T-19).</summary>
+    Task NotifyAsync(DialMessageRequest message, CancellationToken ct = default);
+
+    /// <summary>A message that stays on the dial, or (<see cref="DialMessageRequest.Clear"/>) takes it off.</summary>
+    Task SetDialStatusAsync(DialMessageRequest message, CancellationToken ct = default);
+
+    /// <summary>Puts a question on the deck; the answer is read with <see cref="GetAskAsync"/>.</summary>
+    Task<AskResult> AskAsync(AskRequest question, CancellationToken ct = default);
+
+    Task<AskResult> GetAskAsync(string id, CancellationToken ct = default);
 }
 
 /// <inheritdoc cref="ILocalApiClient"/>
@@ -128,11 +146,36 @@ public sealed class LocalApiClient : ILocalApiClient
     public Task<ControlsResult> SetControlsAsync(string profileId, IReadOnlyList<ControlChange> changes, CancellationToken ct = default) =>
         SendAsync<ControlsResult>(HttpMethod.Post, $"api/profiles/{Uri.EscapeDataString(profileId)}/controls", new ControlsRequest { Controls = changes.ToList() }, ct);
 
+    public Task<CreatedProfile> CreateProfileAsync(string name, CancellationToken ct = default) =>
+        SendAsync<CreatedProfile>(HttpMethod.Post, "api/profiles", new NameRequest { Name = name }, ct);
+
+    public Task<PageResult> AddPageAsync(string profileId, string? name, CancellationToken ct = default) =>
+        SendAsync<PageResult>(HttpMethod.Post, $"api/profiles/{Uri.EscapeDataString(profileId)}/pages", new NameRequest { Name = name }, ct);
+
+    public Task<PageResult> DeletePageAsync(string profileId, int page, CancellationToken ct = default) =>
+        SendAsync<PageResult>(HttpMethod.Delete, $"api/profiles/{Uri.EscapeDataString(profileId)}/pages/{page}", null, ct);
+
+    public Task<ApiApps> GetAppsAsync(CancellationToken ct = default) => SendAsync<ApiApps>(HttpMethod.Get, "api/apps", null, ct);
+
     public Task SetLightsAsync(string mode, string? color, CancellationToken ct = default) =>
         SendAsync<JsonElement>(HttpMethod.Post, "api/lights", new LightsRequest { Mode = mode, Color = color }, ct);
 
     public Task<KeyPreviewResult> PreviewKeyAsync(ControlChange change, CancellationToken ct = default) =>
         SendAsync<KeyPreviewResult>(HttpMethod.Post, "api/preview", change, ct);
+
+    public Task<ApiControls> GetControlsAsync(CancellationToken ct = default) => SendAsync<ApiControls>(HttpMethod.Get, "api/controls", null, ct);
+
+    public Task NotifyAsync(DialMessageRequest message, CancellationToken ct = default) =>
+        SendAsync<JsonElement>(HttpMethod.Post, "api/notify", message, ct);
+
+    public Task SetDialStatusAsync(DialMessageRequest message, CancellationToken ct = default) =>
+        SendAsync<JsonElement>(HttpMethod.Post, "api/status", message, ct);
+
+    public Task<AskResult> AskAsync(AskRequest question, CancellationToken ct = default) =>
+        SendAsync<AskResult>(HttpMethod.Post, "api/ask", question, ct);
+
+    public Task<AskResult> GetAskAsync(string id, CancellationToken ct = default) =>
+        SendAsync<AskResult>(HttpMethod.Get, $"api/ask/{Uri.EscapeDataString(id)}", null, ct);
 
     public Task PostAgentAsync(MasterHub.Core.Status.AgentRequest request, CancellationToken ct = default) =>
         SendAsync<JsonElement>(HttpMethod.Post, "api/agent", request, ct);

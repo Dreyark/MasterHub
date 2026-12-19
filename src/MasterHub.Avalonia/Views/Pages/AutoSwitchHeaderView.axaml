@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MasterHub.Avalonia.ViewModels.Pages"
+             xmlns:loc="using:MasterHub.Avalonia.Localization"
+             x:Class="MasterHub.Avalonia.Views.Pages.AutoSwitchHeaderView"
+             x:DataType="vm:ProfilesPageViewModel">
+
+    <StackPanel Orientation="Horizontal" Spacing="16">
+        <!-- Profil na czas rozmowy (T-01) -->
+        <StackPanel Orientation="Horizontal" Spacing="8" ToolTip.Tip="{loc:Loc Profiles_CallTip}"
+                    IsEnabled="{Binding AutoSwitchEnabled}">
+            <TextBlock Text="{loc:Loc Profiles_CallProfile}" FontSize="12" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding CallProfileChoices}" SelectedItem="{Binding SelectedCallProfile}"
+                      MinWidth="150" FontSize="12" VerticalAlignment="Center">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CallProfileChoice">
+                        <TextBlock Text="{Binding Name}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </StackPanel>
+
+        <!-- Globalny przełącznik Smart Profiles (to samo co pozycja w menu paska zadań) -->
+        <StackPanel Orientation="Horizontal" Spacing="8" ToolTip.Tip="{loc:Loc Profiles_AutoSwitchTip}">
+            <TextBlock Text="{loc:Loc Profiles_AutoSwitch}" FontSize="12" VerticalAlignment="Center" />
+            <ToggleSwitch IsChecked="{Binding AutoSwitchEnabled, Mode=TwoWay}" OnContent="" OffContent="" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

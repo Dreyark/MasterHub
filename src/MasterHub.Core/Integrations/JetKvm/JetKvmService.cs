@@ -47,8 +47,27 @@ public class JetKvmService : IJetKvmService
     public event Action<bool>? ConnectionStateChanged;
     public event Action<JetKvmPowerState>? PowerStateChanged;
 
-    public JetKvmService()
+    private readonly CertificatePins _pins;
+
+    public bool CertificateRejected { get; private set; }
+
+    public JetKvmService(CertificatePins? pins = null)
     {
+        _pins = pins ?? new CertificatePins();
+    }
+
+    public void ForgetCertificate()
+    {
+        _pins.Forget();
+        CertificateRejected = false;
+    }
+
+    private bool CheckCertificate(string address, System.Security.Cryptography.X509Certificates.X509Certificate? certificate,
+        System.Net.Security.SslPolicyErrors errors)
+    {
+        bool accepted = _pins.Accept(address, certificate, errors);
+        CertificateRejected = !accepted;
+        return accepted;
     }
 
     public void Configure(JetKvmSettingsModel settings)
@@ -84,7 +103,8 @@ public class JetKvmService : IJetKvmService
 
         var handler = new HttpClientHandler
         {
-            ServerCertificateCustomValidationCallback = (_, _, _, _) => true,
+            ServerCertificateCustomValidationCallback = (request, certificate, _, errors) =>
+                CheckCertificate(request.RequestUri?.Authority ?? "", certificate, errors),
             CookieContainer = _cookieContainer,
             UseCookies = true
         };
@@ -523,7 +543,8 @@ public class JetKvmService : IJetKvmService
         {
             cts = new CancellationTokenSource();
             ws = new ClientWebSocket();
-            ws.Options.RemoteCertificateValidationCallback = (_, _, _, _) => true;
+            ws.Options.RemoteCertificateValidationCallback = (_, certificate, _, errors) =>
+                CheckCertificate(baseUri.Authority, certificate, errors);
             ws.Options.Cookies = _cookieContainer;
 
             string cookieHeader = _cookieContainer.GetCookieHeader(baseUri);

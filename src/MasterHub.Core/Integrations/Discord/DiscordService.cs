@@ -838,7 +838,7 @@ public sealed class DiscordService : IDiscordService
             string code = codeProp.GetString()!;
             LogMessage?.Invoke("[Discord] Otrzymano kod autoryzacyjny. Wymiana na token OAuth2...");
 
-            using var httpClient = new HttpClient();
+            var httpClient = _tokenClient;
             var dict = new Dictionary<string, string>
             {
                 ["client_id"] = _clientId,
@@ -1262,6 +1262,9 @@ public sealed class DiscordService : IDiscordService
             return true;
         }
     }
+
+    // one client for the whole app: a new one per call leaves a socket behind every time
+    private static readonly HttpClient _tokenClient = new();
 
     public void Dispose()
     {

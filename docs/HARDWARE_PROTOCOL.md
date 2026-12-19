@@ -258,3 +258,5 @@ Rotary step multiplier based on tick delta:
 | Faders keep working while a fader LED is updated continuously (drag a fader for 30 s) | _to fill in_ |
 | Standby → wake restores colour **and** effect of the base | _to fill in_ |
 | Status light: mute the microphone → red; unmute → the profile colour/effect returns | _to fill in_ |
+| Module test (Diagnostics page): keys (`0x03 0x36` / `0x03 0x37`), dial (`0x03 0x46`), base, faders and knobs show each colour; the picture and lights of the profile return afterwards | _to fill in_ |
+| Module test: a key pressed during the test runs nothing; after the test it works again | _to fill in_ |

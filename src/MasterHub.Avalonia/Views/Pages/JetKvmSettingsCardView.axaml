@@ -73,6 +73,8 @@
                             IsEnabled="{Binding IsJetKvmConnected}" Content="{loc:Loc JetKvm_RefreshStateBtn}" Margin="0,0,8,8" />
                     <Button Classes="pillBtn" Command="{Binding SaveJetKvmSettingsCommand}"
                             Content="{loc:Loc JetKvm_SaveSettings}" Margin="0,0,8,8" />
+                    <Button Classes="pillBtn" Command="{Binding ForgetJetKvmCertificateCommand}"
+                            Content="{loc:Loc JetKvm_ForgetCertBtn}" Margin="0,0,8,8" />
                 </WrapPanel>
 
                 <!-- Komunikat statusu i wskazówka konfiguracyjna -->

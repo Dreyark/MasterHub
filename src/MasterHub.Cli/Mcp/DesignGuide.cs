@@ -21,6 +21,11 @@ internal static class DesignGuide
         - Keep contrast: a light background needs dark text. Prefer a few calm colours and one accent over every key in a different colour.
         - **Orange means "needs your attention", red means "live or muted", green means "ready".** Do not use them for decoration.
 
+        ## Profiles and pages
+        - `create_profile` makes an empty profile; `add_page` adds 15 more keys to one (`set_control` with `page`).
+        - `delete_page` only removes a page with nothing on it.
+        - `list_apps` says what is installed; use its `target` as the parameter of `OpenApplication`.
+
         ## What you may not do
         These rules are enforced by the app, not by this text. A refused change tells you why:
         - No action that calls an arbitrary service (`HomeAssistantCallService`): use `HomeAssistantToggle`, `HomeAssistantTurnOn` or `HomeAssistantTurnOff` with an entity id.

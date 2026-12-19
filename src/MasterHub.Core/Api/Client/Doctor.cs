@@ -18,7 +18,8 @@ public enum CheckStatus
     Failed = 2
 }
 
-public sealed record DoctorCheck(CheckStatus Status, string Title, string? Detail = null);
+/// <param name="Key">Names a check of this PC (T-29) so the window can translate its title; <c>null</c> for the others.</param>
+public sealed record DoctorCheck(CheckStatus Status, string Title, string? Detail = null, string? Key = null);
 
 /// <summary>
 /// The checks behind <c>masterhub-cli doctor</c>: is the app running, does it accept the token, is a profile active, is a deck connected.

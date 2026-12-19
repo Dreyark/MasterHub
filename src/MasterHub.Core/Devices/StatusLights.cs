@@ -48,6 +48,12 @@ public static class StatusLightResolver
     public static readonly StatusLight LiveLight = new(255, 0, 0, LedEffect.Static, "live / muted");
     public static readonly StatusLight ReadyLight = new(0, 200, 80, LedEffect.Static, "ready");
 
+    /// <summary>The breathing light of a message on the dial, or <c>null</c> for no colour or one that cannot be read.</summary>
+    public static StatusLight? Notice(string? colorHex) =>
+        colorHex is { Length: 7 } && colorHex[0] == '#' && int.TryParse(colorHex.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out int rgb)
+            ? new StatusLight((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, LedEffect.Breathing, "message")
+            : null;
+
     public static StatusLight? Resolve(StatusInputs inputs, StatusLightSettings settings)
     {
         if (!settings.Enabled) return null;
@@ -85,6 +91,7 @@ public sealed class DeckStatusLightService : IDisposable
     private bool _attention;
     private bool _started;
     private StatusLight? _current;
+    private StatusLight? _notice;
 
     public DeckStatusLightService(IObsService? obs, IDiscordService? discord, IAudioService? audio, Func<StatusLightSettings> settings)
     {
@@ -107,6 +114,16 @@ public sealed class DeckStatusLightService : IDisposable
     {
         get => _attention;
         set { _attention = value; Refresh(); }
+    }
+
+    /// <summary>
+    /// A short message asks for the edge (T-19: a notification or a question on the dial): it wins over every reaction and is shown even while
+    /// the status lights are off; <c>null</c> ends it.
+    /// </summary>
+    public StatusLight? Notice
+    {
+        get => _notice;
+        set { _notice = value; Evaluate(); }
     }
 
     public void Start()
@@ -152,6 +169,8 @@ public sealed class DeckStatusLightService : IDisposable
             string? call = settings.Calls ? SafeText(() => CallDetector.Detect(_audio?.GetMicrophoneUsers())) : null;
             light = StatusLightResolver.Resolve(new StatusInputs(_attention, mic, obs, discord, Ready: false, CallApp: call), settings);
         }
+
+        light = _notice ?? light;
 
         lock (_lock)
         {

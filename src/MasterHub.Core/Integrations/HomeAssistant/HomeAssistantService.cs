@@ -497,6 +497,7 @@ public class HomeAssistantService : IHomeAssistantService
         catch { }
         finally
         {
+            _wsCts?.Dispose();   // cancelled above; the loop only holds the token
             _wsCts = null;
             _webSocket = null;
         }

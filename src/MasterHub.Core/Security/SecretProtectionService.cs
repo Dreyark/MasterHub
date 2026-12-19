@@ -34,17 +34,10 @@ public class SecretProtectionService : ISecretProtectionService
         if (IsProtected(plainText))
             return plainText;
 
-        try
-        {
-            byte[] plainBytes = Encoding.UTF8.GetBytes(plainText);
-            byte[] cipherBytes = ProtectedData.Protect(plainBytes, Entropy, DataProtectionScope.CurrentUser);
-            return ProtectionPrefix + Convert.ToBase64String(cipherBytes);
-        }
-        catch (Exception)
-        {
-            // W razie braku wsparcia DPAPI w specyficznym środowisku zachowujemy wartość
-            return plainText;
-        }
+        // A failure is thrown, never swallowed: handing the value back would write a password to disk in plain text.
+        byte[] plainBytes = Encoding.UTF8.GetBytes(plainText);
+        byte[] cipherBytes = ProtectedData.Protect(plainBytes, Entropy, DataProtectionScope.CurrentUser);
+        return ProtectionPrefix + Convert.ToBase64String(cipherBytes);
     }
 
     public string? Unprotect(string? cipherText)

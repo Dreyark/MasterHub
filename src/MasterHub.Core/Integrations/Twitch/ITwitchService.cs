@@ -200,6 +200,15 @@ public interface ITwitchService : IAsyncDisposable, IDisposable
     /// Uruchamia przerwę reklamową (Commercial) na kanale o zadanej długości w sekundach (30, 60, 90, 120, 150, 180).
     /// </summary>
     Task<TwitchCommercialResult> StartCommercialAsync(int lengthSeconds = 30, CancellationToken cancellationToken = default);
+
+    /// <summary>Switches Shield Mode. The new state, or <c>null</c> when Twitch refused (scope moderator:manage:shield_mode).</summary>
+    Task<bool?> ToggleShieldModeAsync(CancellationToken cancellationToken = default) => Task.FromResult<bool?>(null);
+
+    /// <summary>Changes the stream title (scope channel:manage:broadcast, the broadcaster's own token).</summary>
+    Task<bool> SetStreamTitleAsync(string title, CancellationToken cancellationToken = default) => Task.FromResult(false);
+
+    /// <summary>Changes the category to the game of that name, or the first match of a search for it.</summary>
+    Task<bool> SetStreamCategoryAsync(string category, CancellationToken cancellationToken = default) => Task.FromResult(false);
 }
 
 /// <summary>

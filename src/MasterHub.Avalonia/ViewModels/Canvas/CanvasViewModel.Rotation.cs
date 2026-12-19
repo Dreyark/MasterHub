@@ -152,6 +152,14 @@ public partial class CanvasViewModel
         }
     }
 
+    /// <summary>Puts everything back on the deck after something else drew on it (the module test, T-29).</summary>
+    public void RepaintDeck()
+    {
+        PushAllHardwareState();
+        OnStandbyForPanorama(false);   // the wallpaper goes out again
+        (_deviceService as MasterHub.Avalonia.Services.OverlayDeviceService)?.Redraw();   // a message or a question on top of it
+    }
+
     public void PushAllHardwareState()
     {
         try

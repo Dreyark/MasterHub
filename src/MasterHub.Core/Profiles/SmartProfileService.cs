@@ -14,7 +14,7 @@ namespace MasterHub.Core.Profiles;
 /// rule or while auto-switching is off</b>. When no rule matches any more, the service returns to
 /// <see cref="FallbackProfileId"/> – the app keeps that at the <i>last profile the user picked</i> (not necessarily Home).
 /// </summary>
-public sealed class SmartProfileService : ISmartProfileService
+public sealed partial class SmartProfileService : ISmartProfileService
 {
     private readonly object _syncRoot = new();
     private readonly List<SmartProfileRule> _rules = new();
@@ -44,6 +44,7 @@ public sealed class SmartProfileService : ISmartProfileService
             }
 
             RefreshWatching();
+            RefreshCallWatching();
             if (changed) IsEnabledChanged?.Invoke(value);
         }
     }
@@ -78,8 +79,13 @@ public sealed class SmartProfileService : ISmartProfileService
     public event Action<string>? AutoSwitchProfileRequested;
     public event Action<bool>? IsEnabledChanged;
 
-    public SmartProfileService()
+    /// <param name="audio">Says which programs record the microphone (for the call profile).</param>
+    public SmartProfileService(MasterHub.Core.Audio.IAudioService? audio = null)
+        : this(audio == null ? null : audio.GetMicrophoneUsers) { }
+
+    internal SmartProfileService(Func<IReadOnlyList<string>>? microphoneUsers)
     {
+        _microphoneUsers = microphoneUsers ?? (() => Array.Empty<string>());
         _watcher.Changed += EvaluateForegroundWindow;
         Start();
     }
@@ -101,12 +107,14 @@ public sealed class SmartProfileService : ISmartProfileService
     {
         lock (_syncRoot) { _started = true; }
         RefreshWatching();
+        RefreshCallWatching();
     }
 
     public void Stop()
     {
         lock (_syncRoot) { _started = false; }
         RefreshWatching();
+        RefreshCallWatching();
     }
 
     public void CheckForegroundWindowNow() => EvaluateForegroundWindow();
@@ -208,6 +216,7 @@ public sealed class SmartProfileService : ISmartProfileService
         if (!changed) return;
 
         ForegroundWindowChanged?.Invoke(processName, windowTitle);
+        lock (_syncRoot) { if (_inCall) return; }   // a call holds its profile; the window is remembered for afterwards
 
         SmartProfileRule? matchingRule;
         lock (_syncRoot) { matchingRule = FindMatchingRule(_rules, processName, windowTitle); }
@@ -242,6 +251,7 @@ public sealed class SmartProfileService : ISmartProfileService
     public void Dispose()
     {
         lock (_syncRoot) { _disposed = true; }
+        RefreshCallWatching();
         _watcher.Dispose();
     }
 

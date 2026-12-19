@@ -4,6 +4,34 @@ All notable changes to MasterHub. Format: [Keep a Changelog](https://keepachange
 
 ## [Unreleased]
 
+### Added
+- Messages on the dial, from your own scripts and assistants: a short notification (the base's edge breathes in its colour), a status that stays until cleared, and a question whose 1–5 answers appear on the bottom row of keys. While a question is open the keys answer it instead of doing their job, and a press of the dial dismisses it. New routes `POST /api/notify`, `POST /api/status`, `POST /api/ask` + `GET /api/ask/{id}`. On a deck without a dial they are shown on the keys: a notification across the whole deck, a status on the top row, a question above its answers; a press on such a key closes it. A short text (up to 12 letters) is spread over the keys in big letters; a longer one is cut at its spaces only.
+- `masterhub-cli notify`, `status-set` and `ask` (which prints the chosen answer).
+- MCP tools `read_controls` (fader positions and held keys), `notify`, `show_status` and `ask_physical`, and `masterhub-cli --mcp-deck`: a server with only the tools that talk to the deck.
+- Settings → "Dial": moving a fader, or turning a knob that sets the volume or the deck brightness, can show the value as a ring on the dial. Off by default.
+- Diagnostics page: a test that shows colours on each module's screens and lights, the last input from the deck, self-checks of the PC (USB, plugin host, Node.js, Edge/Chrome, RTSS, password protection, autostart), what happened to the hardware in the last hour, and a problem report without personal data that you can read and copy.
+- `masterhub-cli doctor` also runs those checks of the PC.
+- The log page gets a line a minute with how much was sent to the deck, when anything was.
+- OBS actions: pause recording, screenshot of the scene on air, mute a source, show/hide a source, switch scene collection or profile, toggle a filter.
+- Twitch actions: Shield Mode (token scope `moderator:manage:shield_mode`), set the stream title, set the category.
+- Turn job "Countdown minutes" for knobs, rollers and the dial.
+- A "During a call" profile on the Profiles page, used while a call app or a browser records the microphone. Off by default.
+- MCP tools `create_profile`, `add_page`, `delete_page`, `list_apps`, and Settings → "Claude" to connect Claude Desktop or Claude Code.
+
+### Fixed
+- With a mapped network drive whose server was off, the app took some 20 seconds longer to start.
+- The colour pickers showed an opacity slider that could not be moved; it is gone (colours on the deck have no transparency).
+- Japanese (and other non-Latin) text on keys could be drawn as empty boxes, because it was handed to the emoji font.
+- A secret that cannot be encrypted is no longer written as plain text.
+- The JetKVM certificate is pinned on first use; a changed one is refused until you forget the old one.
+- "Paste text" puts the previous clipboard contents back.
+- A web address inside a conditional action is no longer split at its colon.
+- Per-app volume actions no longer look up and hold every audio session's process on each step.
+- Shorter input reports from the deck are no longer read with leftover bytes of the previous one.
+- Rollers showed an internal name for some turn jobs.
+- Ready-made profiles had no Spanish, French or Japanese names and descriptions.
+- Some hidden failures (profile and settings loading, plugin folder scan) are now written to the log.
+
 ## [0.2.0] - 2026-12-19
 
 ### Added

@@ -81,9 +81,18 @@ public partial class App : Application
             board.Changed += () => lights.Attention = board.Count(MasterHub.Core.Status.AppState.Waiting) > 0;
         }
         catch { /* the edge light is optional */ }
+        // T-19: a notification or a question on the dial makes the edge breathe in its colour
+        try
+        {
+            var overlay = Services.GetRequiredService<MasterHub.Core.Overlay.IDeckOverlayService>();
+            var lights = Services.GetRequiredService<MasterHub.Core.Devices.DeckStatusLightService>();
+            overlay.Changed += () => lights.Notice = MasterHub.Core.Devices.StatusLightResolver.Notice(overlay.EdgeColorHex);
+        }
+        catch { /* the edge light is optional */ }
         try { Services.GetRequiredService<MasterHub.Core.Api.ILocalApiServer>().Start(); } catch { /* port range busy: the API is optional */ }
         // T-34 #5: one log line a minute with the outbound calls per host
         try { Services.GetRequiredService<MasterHub.Core.Diagnostics.OutboundCallCounter>().Start(MasterHub.Core.Diagnostics.AppLog.Write); } catch { }
+        try { Services.GetRequiredService<MasterHub.Core.Diagnostics.IDiagnosticsService>().Start(); } catch { }   // the deck's performance line
 
         var haSettings = Services.GetRequiredService<IProfileService>().GetHomeAssistantSettings();
         if (haSettings.AutoConnect && !string.IsNullOrWhiteSpace(haSettings.AccessToken))
@@ -100,6 +109,7 @@ public partial class App : Application
         Services = null!;
         try { sp?.GetService<MasterHub.Core.Api.ILocalApiServer>()?.Stop(); } catch { }
         try { sp?.GetService<MasterHub.Core.Diagnostics.OutboundCallCounter>()?.Dispose(); } catch { }
+        try { sp?.GetService<MasterHub.Core.Diagnostics.IDiagnosticsService>()?.Dispose(); } catch { }
         try { sp?.GetService<MasterHub.Core.Macros.IMacroService>()?.Dispose(); } catch { }
         try { sp?.GetService<IStreamDeckPluginHost>()?.StopAsync().GetAwaiter().GetResult(); } catch { }
         try { sp?.GetService<CanvasViewModel>()?.SaveCurrentStateToActiveProfile(); } catch { }

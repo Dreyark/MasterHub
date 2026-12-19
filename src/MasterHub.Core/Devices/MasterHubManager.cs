@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32;
+using MasterHub.Core.Diagnostics;
 using MasterHub.Core.Models;
 using MasterHub.Core.Native;
 using MasterHub.Core.Profiles;
@@ -14,7 +15,7 @@ using MasterHub.Core.Rendering;
 
 namespace MasterHub.Core.Devices;
 
-public class MasterHubManager : IMasterHubManager
+public partial class MasterHubManager : IMasterHubManager
 {
     public static MasterHubManager? ActiveInstance { get; private set; }
 
@@ -576,6 +577,7 @@ public class MasterHubManager : IMasterHubManager
     public void EnterStandby()
     {
         _isStandby = true;
+        _holds.Clear();   // standby wins over a module test
         Log($"[WYDAJNOŚĆ] Obrazy klawiszy: wysłano {_keyImages.Sent}, pominięto jako niezmienione {_keyImages.Skipped}");
         _keyImages.Clear();
         _leds.Clear(); // a late colour must never light a sleeping deck
@@ -792,7 +794,11 @@ public class MasterHubManager : IMasterHubManager
                 LedKind.Speed => handle.AdjustLedSpeed(c.V1),
                 _ => -1
             };
-            if (ret != 0) Log($"[LED {c.Device} #{c.Index}] {c.Kind} nie został przyjęty (kod: {ret})");
+            if (ret != 0)
+            {
+                Log($"[LED {c.Device} #{c.Index}] {c.Kind} nie został przyjęty (kod: {ret})");
+                HardwareFault?.Invoke(ModuleOf(c.Device), HardwareFaultKind.LightsFailed, $"{c.Kind}, code {ret}");
+            }
             return ret;
         }
         catch (Exception ex)
@@ -819,10 +825,10 @@ public class MasterHubManager : IMasterHubManager
             try { _hDial.AdjustDialBacklight(brightness); } catch { }
         }
 
-        _leds.Submit(new LedCommand(LedDevice.Base, 0, LedKind.Brightness, brightness));
-        _leds.Submit(new LedCommand(LedDevice.Faders, 0xFF, LedKind.Brightness, brightness));
-        _leds.Submit(new LedCommand(LedDevice.Rollers, 0xFF, LedKind.Brightness, brightness));
-        _leds.Submit(new LedCommand(LedDevice.Knobs, 0xFF, LedKind.Brightness, brightness));
+        Led(new LedCommand(LedDevice.Base, 0, LedKind.Brightness, brightness));
+        Led(new LedCommand(LedDevice.Faders, 0xFF, LedKind.Brightness, brightness));
+        Led(new LedCommand(LedDevice.Rollers, 0xFF, LedKind.Brightness, brightness));
+        Led(new LedCommand(LedDevice.Knobs, 0xFF, LedKind.Brightness, brightness));
 
         Log($"Jasność podświetlenia i diod LED ustawiona na: {brightness}%");
     }
@@ -837,50 +843,50 @@ public class MasterHubManager : IMasterHubManager
     /// <summary>Static mode first (the colour only shows in static mode), then the colour.</summary>
     private void SubmitStatic(LedDevice device, byte index, byte r, byte g, byte b)
     {
-        _leds.Submit(new LedCommand(device, index, LedKind.Mode, (byte)LedEffect.Static));
-        _leds.Submit(new LedCommand(device, index, LedKind.Color, r, g, b));
+        Led(new LedCommand(device, index, LedKind.Mode, (byte)LedEffect.Static));
+        Led(new LedCommand(device, index, LedKind.Color, r, g, b));
     }
 
     public void SetSliderLedColor(int sliderIndex, byte r, byte g, byte b) =>
         SubmitStatic(LedDevice.Faders, AllOrIndex(sliderIndex, 5), r, g, b);
 
     public void SetSliderLedBrightness(int sliderIndex, byte brightness) =>
-        _leds.Submit(new LedCommand(LedDevice.Faders, AllOrIndex(sliderIndex, 5), LedKind.Brightness, brightness));
+        Led(new LedCommand(LedDevice.Faders, AllOrIndex(sliderIndex, 5), LedKind.Brightness, brightness));
 
     public void SetBaseLedColor(byte r, byte g, byte b) => SubmitStatic(LedDevice.Base, 0, r, g, b);
 
     public void SetBaseLedBrightness(byte brightness) =>
-        _leds.Submit(new LedCommand(LedDevice.Base, 0, LedKind.Brightness, brightness));
+        Led(new LedCommand(LedDevice.Base, 0, LedKind.Brightness, brightness));
 
     public void SetRollerLedColor(int rollerIndex, byte r, byte g, byte b) =>
         SubmitStatic(LedDevice.Rollers, AllOrIndex(rollerIndex, 2), r, g, b);
 
     public void SetRollerLedBrightness(int rollerIndex, byte brightness) =>
-        _leds.Submit(new LedCommand(LedDevice.Rollers, AllOrIndex(rollerIndex, 2), LedKind.Brightness, brightness));
+        Led(new LedCommand(LedDevice.Rollers, AllOrIndex(rollerIndex, 2), LedKind.Brightness, brightness));
 
     public void SetKnobLedColor(int knobIndex, byte r, byte g, byte b) =>
         SubmitStatic(LedDevice.Knobs, AllOrIndex(knobIndex, 3), r, g, b);
 
     public void SetKnobLedBrightness(int knobIndex, byte brightness) =>
-        _leds.Submit(new LedCommand(LedDevice.Knobs, AllOrIndex(knobIndex, 3), LedKind.Brightness, brightness));
+        Led(new LedCommand(LedDevice.Knobs, AllOrIndex(knobIndex, 3), LedKind.Brightness, brightness));
 
     public void SetKnobLedMode(int knobIndex, KnobLedMode mode) =>
-        _leds.Submit(new LedCommand(LedDevice.Knobs, AllOrIndex(knobIndex, 3), LedKind.Mode, (byte)mode));
+        Led(new LedCommand(LedDevice.Knobs, AllOrIndex(knobIndex, 3), LedKind.Mode, (byte)mode));
 
     // ── lighting effects of the base and the faders (0x02 0x2C mode, 0x02 0x30 speed) ──────────
 
     /// <summary>The base's edge light is only addressed as index 0 (index 0xFF is ignored by it).</summary>
     public void SetBaseLedMode(LedEffect effect) =>
-        _leds.Submit(new LedCommand(LedDevice.Base, 0, LedKind.Mode, (byte)effect));
+        Led(new LedCommand(LedDevice.Base, 0, LedKind.Mode, (byte)effect));
 
     public void SetSliderLedMode(int sliderIndex, LedEffect effect) =>
-        _leds.Submit(new LedCommand(LedDevice.Faders, AllOrIndex(sliderIndex, 5), LedKind.Mode, (byte)effect));
+        Led(new LedCommand(LedDevice.Faders, AllOrIndex(sliderIndex, 5), LedKind.Mode, (byte)effect));
 
     /// <summary>Effect speed 0..100 (one setting for the whole M0 family on the shared report).</summary>
     public void SetLedSpeed(byte speed)
     {
         byte clamped = Math.Min(speed, (byte)100);
-        _leds.Submit(new LedCommand(LedDevice.Base, 0, LedKind.Speed, clamped));
+        Led(new LedCommand(LedDevice.Base, 0, LedKind.Speed, clamped));
     }
 
     public void SetDialBrightness(byte brightness)
@@ -901,7 +907,7 @@ public class MasterHubManager : IMasterHubManager
 
     public void SetDialColor(byte r, byte g, byte b)
     {
-        if (_hDial != null && _hDial.IsValid)
+        if (_hDial != null && _hDial.IsValid && !_holds.IsHeld(MasterHubModuleType.DialDisplay))
         {
             try
             {
@@ -920,13 +926,15 @@ public class MasterHubManager : IMasterHubManager
     public void SetDialImage(byte[] jpeg)
     {
         if (_disposed || _isStandby || _hDial == null || !_hDial.IsValid || jpeg == null || jpeg.Length == 0) return;
+        if (_holds.IsHeld(MasterHubModuleType.DialDisplay)) return;
 
         lock (_dialLock)
         {
             try
             {
                 byte[] finalJpeg = ButtonImageRenderer.RenderDialImage(jpeg, "Cover");
-                _hDial.DisplayPictureOnDial(finalJpeg, finalJpeg.Length);
+                Interlocked.Increment(ref _dialWrites);
+                ReportPictureResult(MasterHubModuleType.DialDisplay, _hDial.DisplayPictureOnDial(finalJpeg, finalJpeg.Length));
             }
             catch (Exception ex)
             {
@@ -993,6 +1001,7 @@ public class MasterHubManager : IMasterHubManager
     public void UpdateKeyDisplay(int keyIndex, bool isPressed)
     {
         if (_disposed || _isStandby || _hKeypad == null || !_hKeypad.IsValid || keyIndex < 0 || keyIndex >= 15) return;
+        if (_holds.IsHeld(MasterHubModuleType.KeyDeck15)) return;
 
         lock (_keypadLock)
         {
@@ -1007,7 +1016,7 @@ public class MasterHubManager : IMasterHubManager
                 byte[] finalJpeg = (angle != 0) ? ButtonImageRenderer.RotateJpeg(jpeg, angle) : jpeg;
 
                 _keyImages.Forget(keyIndex);   // this picture is not remembered: the next SetKeyImage sends whatever it is
-                _hKeypad.DisplayPictureOnButton((byte)physicalKey, finalJpeg, finalJpeg.Length);
+                SendKeyPicture((byte)physicalKey, finalJpeg);
             }
             catch (Exception ex)
             {
@@ -1019,6 +1028,7 @@ public class MasterHubManager : IMasterHubManager
     public void SetKeyImage(int keyIndex, byte[] jpeg)
     {
         if (_disposed || _isStandby || _hKeypad == null || !_hKeypad.IsValid || keyIndex < 0 || keyIndex >= 15 || jpeg == null || jpeg.Length == 0) return;
+        if (_holds.IsHeld(MasterHubModuleType.KeyDeck15)) return;
 
         lock (_keypadLock)
         {
@@ -1031,8 +1041,7 @@ public class MasterHubManager : IMasterHubManager
                 byte[] finalJpeg = (angle != 0) ? ButtonImageRenderer.RotateJpeg(jpeg, angle) : jpeg;
 
                 _keyImages.Forget(keyIndex);   // a write that fails halfway leaves the key in an unknown state
-                _hKeypad.DisplayPictureOnButton((byte)physicalKey, finalJpeg, finalJpeg.Length);
-                _keyImages.Remember(keyIndex, jpeg, angle);
+                if (SendKeyPicture((byte)physicalKey, finalJpeg) == 0) _keyImages.Remember(keyIndex, jpeg, angle);
             }
             catch (Exception ex)
             {
@@ -1041,9 +1050,20 @@ public class MasterHubManager : IMasterHubManager
         }
     }
 
+    private int SendKeyPicture(byte physicalKey, byte[] jpeg)
+    {
+        long started = Stopwatch.GetTimestamp();
+        int result = _hKeypad!.DisplayPictureOnButton(physicalKey, jpeg, jpeg.Length);
+        Interlocked.Increment(ref _keyWrites);
+        Interlocked.Add(ref _keyWriteTicks, Stopwatch.GetTimestamp() - started);
+        ReportPictureResult(MasterHubModuleType.KeyDeck15, result);
+        return result;
+    }
+
     public void SetPanoramicWallpaper(byte[] jpeg)
     {
         if (_disposed || _isStandby || _hKeypad == null || !_hKeypad.IsValid || jpeg == null || jpeg.Length == 0) return;
+        if (_holds.IsHeld(MasterHubModuleType.KeyDeck15)) return;
 
         lock (_keypadLock)
         {
@@ -1053,7 +1073,7 @@ public class MasterHubManager : IMasterHubManager
                 byte[] finalJpeg = (angle == 180) ? ButtonImageRenderer.RotatePanoramicJpeg(jpeg, 180) : jpeg;
 
                 _keyImages.Clear();   // the whole panel changes: no key picture is known any more
-                _hKeypad.DisplayPanoramicPicture(finalJpeg, finalJpeg.Length);
+                ReportPictureResult(MasterHubModuleType.KeyDeck15, _hKeypad.DisplayPanoramicPicture(finalJpeg, finalJpeg.Length));
             }
             catch (Exception ex)
             {
@@ -1207,15 +1227,15 @@ public class MasterHubManager : IMasterHubManager
                 {
                     while (true)
                     {
-                        int retIo = hKeypad.ReadInputReport(ioKey, 0);
+                        int retIo = hKeypad.ReadInputReport(ioKey, 0, out int keyLength);
                         if (retIo == 0)
                         {
                             int keyOffset = -1;
-                            if (ioKey[0] == 0x01 && ioKey.Length >= 21) keyOffset = 6;
-                            else if (ioKey[0] == 0x00 && ioKey.Length >= 22 && ioKey[1] == 0x01) keyOffset = 7;
-                            else if (ioKey[0] == 0x02 && ioKey.Length >= 17) keyOffset = 2;
-                            else if (ioKey[0] == 0x00 && ioKey.Length >= 18 && ioKey[1] == 0x02) keyOffset = 3;
-                            else if (ioKey[0] == 0x0F && ioKey.Length >= 16) keyOffset = 1;
+                            if (ioKey[0] == 0x01 && keyLength >= 21) keyOffset = 6;
+                            else if (ioKey[0] == 0x00 && keyLength >= 22 && ioKey[1] == 0x01) keyOffset = 7;
+                            else if (ioKey[0] == 0x02 && keyLength >= 17) keyOffset = 2;
+                            else if (ioKey[0] == 0x00 && keyLength >= 18 && ioKey[1] == 0x02) keyOffset = 3;
+                            else if (ioKey[0] == 0x0F && keyLength >= 16) keyOffset = 1;
 
                             if (keyOffset >= 0)
                             {
@@ -1321,17 +1341,17 @@ public class MasterHubManager : IMasterHubManager
                 {
                     while (true)
                     {
-                        int retRoller = hRoller.ReadInputReport(ioRoller, 0);
+                        int retRoller = hRoller.ReadInputReport(ioRoller, 0, out int rollerLength);
                         if (retRoller == 0)
                         {
                             int rOffset = -1;
                             // CoolTEK M0 Wheel/Knob format: [0x01, type, lenLow, lenHigh, pad0, pad1, Right, Left]
-                            if (ioRoller[0] == 0x01 && ioRoller.Length >= 8) rOffset = 6;
-                            else if (ioRoller[0] == 0x00 && ioRoller.Length >= 9 && ioRoller[1] == 0x01) rOffset = 7;
-                            else if (ioRoller[0] == 0x02 && ioRoller.Length >= 4) rOffset = 2;
-                            else if (ioRoller[0] == 0x00 && ioRoller.Length >= 5 && ioRoller[1] == 0x02) rOffset = 3;
+                            if (ioRoller[0] == 0x01 && rollerLength >= 8) rOffset = 6;
+                            else if (ioRoller[0] == 0x00 && rollerLength >= 9 && ioRoller[1] == 0x01) rOffset = 7;
+                            else if (ioRoller[0] == 0x02 && rollerLength >= 4) rOffset = 2;
+                            else if (ioRoller[0] == 0x00 && rollerLength >= 5 && ioRoller[1] == 0x02) rOffset = 3;
 
-                            if (rOffset >= 0 && ioRoller.Length >= rOffset + 2)
+                            if (rOffset >= 0 && rollerLength >= rOffset + 2)
                             {
                                 // rOffset to Prawa rolka (Right), a rOffset + 1 to Lewa rolka (Left)
                                 byte right = ioRoller[rOffset];
@@ -1380,11 +1400,11 @@ public class MasterHubManager : IMasterHubManager
                 {
                     while (true)
                     {
-                        int retBase = hBase.ReadInputReport(ioBase, 0);
+                        int retBase = hBase.ReadInputReport(ioBase, 0, out int baseLength);
                         if (retBase == 0)
                         {
                             int val = -1;
-                            for (int b = 0; b < Math.Min(ioBase.Length - 3, 8); b++)
+                            for (int b = 0; b < Math.Min(baseLength - 3, 8); b++)
                             {
                                 if (ioBase[b] == 0x2B)
                                 {
@@ -1392,7 +1412,7 @@ public class MasterHubManager : IMasterHubManager
                                     // event_id 0x00 to Heartbeat (ignorujemy)
                                     // event_id 0x01 to Zmiana orientacji: 0x01 = Pozioma (Horizontal, płasko na biurku), 0x00 = Pionowa (Vertical, postawiona pionowo)
                                     byte eventId = ioBase[b + 2];
-                                    if (eventId == 0x01 && b + 3 < ioBase.Length)
+                                    if (eventId == 0x01 && b + 3 < baseLength)
                                     {
                                         byte orientByte = ioBase[b + 3];
                                         if (orientByte == 0x00 || orientByte == 0x01)

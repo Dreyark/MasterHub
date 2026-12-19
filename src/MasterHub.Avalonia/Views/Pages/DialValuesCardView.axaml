@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MasterHub.Avalonia.ViewModels.Pages"
+             xmlns:loc="using:MasterHub.Avalonia.Localization"
+             x:Class="MasterHub.Avalonia.Views.Pages.DialValuesCardView"
+             x:DataType="vm:DialValuesCardViewModel">
+    <!-- Ekran pokrętła (T-19): pierścień z wartością po ruchu suwakiem lub pokrętłem. -->
+    <Border Classes="glassCard" Padding="18">
+        <StackPanel Spacing="12">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource IconSettings}" Width="16" Height="16"
+                          Foreground="{StaticResource AccentPrimaryBrush}" VerticalAlignment="Center" />
+                <TextBlock Text="{loc:Loc DialValue_CardTitle}" Classes="h3" VerticalAlignment="Center" />
+            </StackPanel>
+
+            <Border Classes="statusBadgeCard" Padding="14,10">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="{loc:Loc DialValue_SwitchTitle}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBlock Text="{loc:Loc DialValue_SwitchDesc}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowValuesOnDial, Mode=TwoWay}" OnContent="" OffContent="" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+        </StackPanel>
+    </Border>
+</UserControl>

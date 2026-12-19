@@ -19,7 +19,7 @@ namespace MasterHub.Cli.Mcp;
 /// assistant, so the app applies the assistant's limits (see <see cref="AssistantGuard"/>); the server cannot lift them, and there is no tool
 /// that reaches the hardware directly.
 /// </summary>
-public sealed class McpServer
+public sealed partial class McpServer
 {
     /// <summary>Protocol versions it speaks, newest first. A client that asks for one of them gets it echoed.</summary>
     public static readonly string[] SupportedVersions = { "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05" };
@@ -27,9 +27,15 @@ public sealed class McpServer
     public const string DesignGuideUri = "masterhub://design-guide";
 
     private readonly Func<ILocalApiClient> _connect;
+    private readonly bool _deckOnly;
 
     /// <param name="connect">Opens a connection to the app (reads port and token). Called for every tool call.</param>
-    public McpServer(Func<ILocalApiClient> connect) => _connect = connect ?? throw new ArgumentNullException(nameof(connect));
+    /// <param name="deckOnly"><c>--mcp-deck</c>: only the tools that talk to the person at the deck, none that change the configuration.</param>
+    public McpServer(Func<ILocalApiClient> connect, bool deckOnly = false)
+    {
+        _connect = connect ?? throw new ArgumentNullException(nameof(connect));
+        _deckOnly = deckOnly;
+    }
 
     /// <summary>Reads one message per line until the input ends.</summary>
     public async Task RunAsync(TextReader input, TextWriter output, CancellationToken ct = default)
@@ -68,7 +74,7 @@ public sealed class McpServer
             {
                 "initialize" => Initialize(args),
                 "ping" => new JsonObject(),
-                "tools/list" => new JsonObject { ["tools"] = Tools() },
+                "tools/list" => new JsonObject { ["tools"] = Tools(_deckOnly) },
                 "tools/call" => await CallAsync(args, ct),
                 "resources/list" => new JsonObject
                 {
@@ -146,10 +152,7 @@ public sealed class McpServer
 
     private static JsonObject Str(string description) => new() { ["type"] = "string", ["description"] = description };
 
-    private static readonly Lazy<HashSet<string>> KnownTools = new(() => Tools().Select(t => t!["name"]!.GetValue<string>()).ToHashSet());
-    private static HashSet<string> ToolNames => KnownTools.Value;
-
-    private static JsonArray Tools()
+    private static JsonArray Tools(bool deckOnly)
     {
         static JsonObject Profile() => Str("Profile name or id. Leave out for the profile that is on the deck now.");   // a node can have one parent only: a new one each time
         var tools = new (string Name, JsonObject Def)[]
@@ -196,7 +199,10 @@ public sealed class McpServer
                 new JsonObject { ["mode"] = Str("profile, off, color or rainbow."), ["color"] = Str("#rrggbb, only with mode 'color'.") }, "mode"))
         };
 
-        return new JsonArray(tools.Select(t =>
+        var all = tools.Concat(DesignTools()).Concat(DialTools());
+        if (deckOnly) all = all.Where(t => t.Name == "list_modules" || DialTools().Any(d => d.Name == t.Name));
+
+        return new JsonArray(all.Select(t =>
         {
             t.Def["name"] = t.Name;
             return (JsonNode)t.Def;
@@ -208,7 +214,7 @@ public sealed class McpServer
         string name = args?["name"]?.GetValue<string>() ?? throw new McpException(-32602, "Invalid params: no tool name");
         var arguments = args["arguments"] as JsonObject ?? new JsonObject();
 
-        if (!ToolNames.Contains(name)) throw new McpException(-32602, $"Unknown tool: {name}");
+        if (!Tools(_deckOnly).Any(t => t!["name"]!.GetValue<string>() == name)) throw new McpException(-32602, $"Unknown tool: {name}");
 
         try
         {
@@ -217,6 +223,7 @@ public sealed class McpServer
             string text = name switch
             {
                 "design_guide" => DesignGuide.Text,
+                "read_controls" or "notify" or "show_status" or "ask_physical" => await CallDialToolAsync(name, arguments, ct),
                 "list_actions" => ListActions(Text(arguments, "search")),
                 _ => await CallApiToolAsync(name, arguments, ct)
             };
@@ -245,6 +252,9 @@ public sealed class McpServer
 
         switch (name)
         {
+            case "create_profile" or "add_page" or "delete_page" or "list_apps":
+                return await CallDesignToolAsync(client, name, a, ct);
+
             case "list_modules":
                 return Json(await client.GetModulesAsync(ct));
 

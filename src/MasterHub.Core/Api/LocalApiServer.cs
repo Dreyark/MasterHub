@@ -113,7 +113,16 @@ public sealed partial class LocalApiServer : ILocalApiServer
             _token = Base64Url(RandomNumberGenerator.GetBytes(32));
 
             // Token: DPAPI-protected, readable by processes of the same Windows user only.
-            File.WriteAllText(_tokenFile, _secrets.Protect(_token) ?? _token);
+            try
+            {
+                File.WriteAllText(_tokenFile, _secrets.Protect(_token) ?? _token);
+            }
+            catch (System.Security.Cryptography.CryptographicException)
+            {
+                _listener.Close();   // no API rather than a token in plain text
+                _listener = null;
+                throw;
+            }
             File.WriteAllText(_portFile, Port.ToString());
 
             _cts = new CancellationTokenSource();
@@ -304,6 +313,14 @@ public sealed partial class LocalApiServer : ILocalApiServer
                 return (200, new ApiVersion("MasterHub", AppVersion(), ApiVersion.Current));
             case "status" when seg.Length == 2 && method == "GET":
                 return GetStatus();
+            case "status" when seg.Length == 2 && method == "POST":
+                return PostDialStatus(body);
+            case "notify" when seg.Length == 2:
+                return method == "POST" ? PostNotify(body) : (405, new { error = "method not allowed" });
+            case "ask" when seg.Length == 2:
+                return method == "POST" ? PostAsk(body) : (405, new { error = "method not allowed" });
+            case "ask" when seg.Length == 3:
+                return method == "GET" ? GetAsk(seg[2]) : (405, new { error = "method not allowed" });
             case "state" when seg.Length == 2 && method == "POST":
                 return PostState(body);
             case "agent" when seg.Length == 2 && method == "POST":
@@ -312,8 +329,12 @@ public sealed partial class LocalApiServer : ILocalApiServer
                 return method == "POST" ? PostPreview(body, assistant) : (405, new { error = "method not allowed" });
             case "lights" when seg.Length == 2:
                 return method == "POST" ? PostLights(body) : (405, new { error = "method not allowed" });
+            case "profiles" when seg.Length == 2 && method == "POST":
+                return PostProfile(body);
             case "profiles":
                 return RouteProfiles(method, seg, body, assistant);
+            case "apps" when seg.Length == 2 && method == "GET":
+                return GetApps();
         }
 
         return (404, new { error = "not found" });
@@ -353,6 +374,12 @@ public sealed partial class LocalApiServer : ILocalApiServer
 
         if (seg.Length == 4 && seg[3] == "controls" && method == "POST")
             return PostControls(profile, body, assistant);
+
+        if (seg.Length == 4 && seg[3] == "pages" && method == "POST")
+            return PostPage(profile, body);
+
+        if (seg.Length == 5 && seg[3] == "pages" && method == "DELETE")
+            return DeletePage(profile, seg[4], assistant);
 
         return (404, new { error = "not found" });
     }

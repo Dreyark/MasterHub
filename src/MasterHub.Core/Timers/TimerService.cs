@@ -144,7 +144,7 @@ public sealed class TimerService : ITimerService
             if (entry.Timer.Kind != kind) { _timers.Remove(key); return; }   // the key became another kind of timer
 
             entry.Timer.Reconfigure(settings);
-            if (entry.Timer.IsIdle) _timers.Remove(key);
+            if (entry.Timer.IsIdle && !entry.Timer.IsAdjusted) _timers.Remove(key);
         }
     }
 

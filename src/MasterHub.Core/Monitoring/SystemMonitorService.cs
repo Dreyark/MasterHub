@@ -27,6 +27,15 @@ namespace MasterHub.Core.Monitoring;
 public sealed class SystemMonitorService : ISystemMonitorService
 {
     private readonly object _syncRoot = new();
+
+    /// <summary>Whether RivaTuner Statistics Server offers its shared memory (what the FPS value reads).</summary>
+    public static bool IsRtssRunning()
+    {
+        IntPtr map = OpenFileMappingW(FILE_MAP_READ, false, "RTSSSharedMemoryV2");
+        if (map == IntPtr.Zero) return false;
+        CloseHandle(map);
+        return true;
+    }
     private Timer? _timer;
     private bool _isEnabled = true;
     private int _refreshIntervalMs = 1000;
@@ -293,23 +302,34 @@ public sealed class SystemMonitorService : ISystemMonitorService
     {
         try
         {
-            var list = new List<string>();
-            foreach (var d in DriveInfo.GetDrives())
-            {
-                if (d.IsReady && d.TotalSize > 0)
-                {
-                    string root = d.RootDirectory.FullName;
-                    string label = !string.IsNullOrWhiteSpace(d.VolumeLabel) ? $" ({d.VolumeLabel})" : "";
-                    double totalGb = d.TotalSize / (1024.0 * 1024.0 * 1024.0);
-                    list.Add($"{root}{label} [{totalGb:0} GB]");
-                }
-            }
-            lock (_syncRoot)
-            {
-                _availableDrives = list;
-            }
+            ListDrives(DriveInfo.GetDrives(), d => d.DriveType == DriveType.Network, DescribeDrive,
+                list => { lock (_syncRoot) _availableDrives = list; }, work => Task.Run(work));
         }
         catch { }
+    }
+
+    /// <summary>
+    /// Publishes the local drives at once. A mapped drive whose server is off answers only after the network timeout
+    /// (about 20 s), so network drives are asked in the background and the list is published again with them.
+    /// </summary>
+    public static void ListDrives<T>(IReadOnlyList<T> drives, Func<T, bool> isNetwork, Func<T, string?> describe,
+        Action<List<string>> publish, Action<Action> background)
+    {
+        List<string> Describe(IEnumerable<T> which) => which.Select(describe).Where(text => text != null).Select(text => text!).ToList();
+
+        publish(Describe(drives.Where(d => !isNetwork(d))));
+        if (drives.Any(isNetwork)) background(() => publish(Describe(drives)));
+    }
+
+    private static string? DescribeDrive(DriveInfo d)
+    {
+        try
+        {
+            if (!d.IsReady || d.TotalSize <= 0) return null;
+            string label = !string.IsNullOrWhiteSpace(d.VolumeLabel) ? $" ({d.VolumeLabel})" : "";
+            return $"{d.RootDirectory.FullName}{label} [{d.TotalSize / (1024.0 * 1024.0 * 1024.0):0} GB]";
+        }
+        catch { return null; }   // one drive that cannot be read must not hide the others
     }
 
     public float DiskReadMbps { get { lock (_syncRoot) return _diskReadMbps; } }

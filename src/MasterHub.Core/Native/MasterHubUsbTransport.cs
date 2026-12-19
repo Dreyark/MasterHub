@@ -242,8 +242,15 @@ public sealed class MasterHubDeviceHandle : IDisposable
         }
     }
 
-    public int ReadInputReport(byte[] buffer, int timeoutMs = 0)
+    public int ReadInputReport(byte[] buffer, int timeoutMs = 0) => ReadInputReport(buffer, timeoutMs, out _);
+
+    /// <summary>
+    /// Copies the next queued input report into <paramref name="buffer"/> and clears the rest of it, so that bytes of an
+    /// earlier, longer report are never parsed again. <paramref name="length"/> is the length of this report.
+    /// </summary>
+    public int ReadInputReport(byte[] buffer, int timeoutMs, out int length)
     {
+        length = 0;
         if (_disposed || _isDisconnected || _handle.IsInvalid || _handle.IsClosed)
         {
             return 7; // Disconnected
@@ -251,8 +258,7 @@ public sealed class MasterHubDeviceHandle : IDisposable
 
         if (_inputQueue.TryDequeue(out var packet))
         {
-            int copyLen = Math.Min(buffer.Length, packet.Length);
-            Buffer.BlockCopy(packet, 0, buffer, 0, copyLen);
+            length = CopyReport(packet, buffer);
             return 0; // Success
         }
 
@@ -262,14 +268,21 @@ public sealed class MasterHubDeviceHandle : IDisposable
             {
                 if (_inputQueue.TryDequeue(out packet))
                 {
-                    int copyLen = Math.Min(buffer.Length, packet.Length);
-                    Buffer.BlockCopy(packet, 0, buffer, 0, copyLen);
+                    length = CopyReport(packet, buffer);
                     return 0;
                 }
             }
         }
 
         return 2; // Timeout / No data pending
+    }
+
+    internal static int CopyReport(byte[] packet, byte[] buffer)
+    {
+        int length = Math.Min(buffer.Length, packet.Length);
+        Buffer.BlockCopy(packet, 0, buffer, 0, length);
+        Array.Clear(buffer, length, buffer.Length - length);
+        return length;
     }
 
     public int WriteOutputReport(byte[] report)
@@ -299,7 +312,7 @@ public sealed class MasterHubDeviceHandle : IDisposable
             Marshal.Copy(report, 0, _writeBuffer, writeLen);
 
             // Zero out overlapped structure and set event handle
-            for (int i = 0; i < Marshal.SizeOf<NativeOverlapped>(); i++) Marshal.WriteByte(_writeOverlapped, i, 0);
+            Marshal.StructureToPtr(default(NativeOverlapped), _writeOverlapped, false);
             Marshal.WriteIntPtr(_writeOverlapped, IntPtr.Size * 2 + 8, _writeEvent);
 
             uint written = 0;

@@ -245,10 +245,10 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
 
                     _plugins[pluginUuid] = installed;
                 }
-                catch { }
+                catch (Exception ex) { MasterHub.Core.Diagnostics.AppLog.Write($"[Plugins] a plugin folder could not be read: {ex.Message}"); }
             }
         }
-        catch { }
+        catch (Exception ex) { MasterHub.Core.Diagnostics.AppLog.Write($"[Plugins] the plugin folder could not be scanned: {ex.Message}"); }
     }
 
     public async Task<StreamDeckInstalledPlugin?> InstallPluginPackageAsync(string packageFilePath)
@@ -1026,7 +1026,7 @@ setTimeout(initPlugin, 250);
         }
     }
 
-    private static string? FindBrowserExecutable()
+    internal static string? FindBrowserExecutable()
     {
         string[] paths =
         {

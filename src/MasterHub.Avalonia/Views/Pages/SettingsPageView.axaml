@@ -83,6 +83,8 @@
 
             <!-- Karta: Odzyskiwanie po awarii (T-35) -->
             <pages:CrashGuardCardView DataContext="{Binding CrashGuard}" />
+            <pages:DialValuesCardView DataContext="{Binding DialValues}" />
+            <pages:ClaudeCardView DataContext="{Binding Claude}" />
 
             <!-- Karta 4: Integracja z Discord -->
             <pages:DiscordSettingsCardView />

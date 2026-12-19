@@ -310,6 +310,7 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         RollerActionType.WootingProfileCycle => "Keyboard",
         RollerActionType.HomeAssistantLightBrightness => "HomeAssistant",
         RollerActionType.MediaSeek => "Play",
+        RollerActionType.TimerMinutes => "Clock",
         RollerActionType.ForegroundAppVolume => "Volume",
         _ => "Computer"
     };
@@ -407,6 +408,13 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         Add(DeckActionType.ObsSceneSwitch, "Cat_OBS", "🎬");
         Add(DeckActionType.ObsStudioModeToggle, "Cat_OBS", "🎭");
         Add(DeckActionType.ObsTriggerTransition, "Cat_OBS", "🔀");
+        Add(DeckActionType.ObsPauseRecord, "Cat_OBS", "⏸️");
+        Add(DeckActionType.ObsScreenshot, "Cat_OBS", "📷");
+        Add(DeckActionType.ObsSourceMute, "Cat_OBS", "🔇");
+        Add(DeckActionType.ObsSourceVisibility, "Cat_OBS", "👁️");
+        Add(DeckActionType.ObsSceneCollection, "Cat_OBS", "🗂️");
+        Add(DeckActionType.ObsProfile, "Cat_OBS", "🎚️");
+        Add(DeckActionType.ObsFilterToggle, "Cat_OBS", "✨");
 
         // Twitch
         Add(DeckActionType.TwitchChatEmoteOnly, "Cat_Twitch", "😀");
@@ -419,6 +427,9 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         Add(DeckActionType.TwitchStartRaid, "Cat_Twitch", "🚀");
         Add(DeckActionType.TwitchCancelRaid, "Cat_Twitch", "🛑");
         Add(DeckActionType.TwitchRunCommercial, "Cat_Twitch", "📺");
+        Add(DeckActionType.TwitchShieldMode, "Cat_Twitch", "🛡️");
+        Add(DeckActionType.TwitchSetTitle, "Cat_Twitch", "✏️");
+        Add(DeckActionType.TwitchSetCategory, "Cat_Twitch", "🎮");
 
         // Kick
         Add(DeckActionType.KickChatEmoteOnly, "Cat_Kick", "😀");
@@ -652,6 +663,7 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         _allItems.Add(new(LocalizationService.Instance.GetString("Roller_DeckBrightness", "Deck brightness"), catSystem, "🔆", ManipulatorType.Roller, RollerAction: RollerActionType.DeckBrightness));
         _allItems.Add(new(LocalizationService.Instance.GetString("Roller_ForegroundApp", "Volume of the program on top"), catAudio, "🪟", ManipulatorType.Roller, RollerAction: RollerActionType.ForegroundAppVolume));
         _allItems.Add(new(LocalizationService.Instance.GetString("Roller_MediaSeek", "Seek (player on top)"), catMedia, "⏩", ManipulatorType.Roller, RollerAction: RollerActionType.MediaSeek));
+        _allItems.Add(new(LocalizationService.Instance.GetString("Roller_TimerMinutes", "Timer minutes"), catSystem, "⏲️", ManipulatorType.Roller, RollerAction: RollerActionType.TimerMinutes));
         _allItems.Add(new(LocalizationService.Instance.GetString("Roller_Modes", "Modes (press switches)"), catSystem, "🔁", ManipulatorType.Roller, RollerAction: RollerActionType.Modes));
         _allItems.Add(new(LocalizationService.Instance.GetString("Action_None"), catSystem, "⚪", ManipulatorType.Roller, RollerAction: RollerActionType.None));
     }

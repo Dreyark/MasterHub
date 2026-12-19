@@ -103,7 +103,7 @@ public partial class ProfileService : IProfileService
                 }
             }
         }
-        catch { }
+        catch (Exception ex) { MasterHub.Core.Diagnostics.AppLog.Write($"[Profiles] profiles not loaded: {ex.Message}"); }
     }
 
     private static void AtomicWriteText(string path, string content)
@@ -249,7 +249,7 @@ public partial class ProfileService : IProfileService
                         // Never overwrite an unreadable settings.json silently (B-09).
                         Quarantine(_settingsFilePath);
                     }
-                    catch { }
+                    catch (Exception ex) { MasterHub.Core.Diagnostics.AppLog.Write($"[Profiles] settings.json not read before saving: {ex.Message}"); }
                 }
 
                 rootObj["ActiveProfileId"] = _activeProfileId;
@@ -264,8 +264,8 @@ public partial class ProfileService : IProfileService
                 var dcToSave = new DiscordSettingsModel
                 {
                     ClientId = _discordSettings.ClientId,
-                    ClientSecret = _secretProtection.Protect(_discordSettings.ClientSecret) ?? "",
-                    AccessToken = _secretProtection.Protect(_discordSettings.AccessToken) ?? "",
+                    ClientSecret = Seal(rootObj, "DiscordSettings", "ClientSecret", _discordSettings.ClientSecret),
+                    AccessToken = Seal(rootObj, "DiscordSettings", "AccessToken", _discordSettings.AccessToken),
                     MuteHotkey = _discordSettings.MuteHotkey,
                     DeafenHotkey = _discordSettings.DeafenHotkey,
                     CameraHotkey = _discordSettings.CameraHotkey,
@@ -276,14 +276,14 @@ public partial class ProfileService : IProfileService
                 {
                     Host = _obsSettings.Host,
                     Port = _obsSettings.Port,
-                    Password = _secretProtection.Protect(_obsSettings.Password) ?? "",
+                    Password = Seal(rootObj, "ObsSettings", "Password", _obsSettings.Password),
                     AutoConnect = _obsSettings.AutoConnect
                 };
                 var twitchToSave = new TwitchSettingsModel
                 {
                     Channel = _twitchSettings.Channel,
                     BotUsername = _twitchSettings.BotUsername,
-                    OAuthToken = _secretProtection.Protect(_twitchSettings.OAuthToken) ?? "",
+                    OAuthToken = Seal(rootObj, "TwitchSettings", "OAuthToken", _twitchSettings.OAuthToken),
                     ClientId = _twitchSettings.ClientId,
                     AutoConnect = _twitchSettings.AutoConnect
                 };
@@ -291,7 +291,7 @@ public partial class ProfileService : IProfileService
                 {
                     Channel = _kickSettings.Channel,
                     BotUsername = _kickSettings.BotUsername,
-                    AuthToken = _secretProtection.Protect(_kickSettings.AuthToken) ?? "",
+                    AuthToken = Seal(rootObj, "KickSettings", "AuthToken", _kickSettings.AuthToken),
                     AutoConnect = _kickSettings.AutoConnect
                 };
                 var jetToSave = new JetKvmSettingsModel
@@ -299,16 +299,16 @@ public partial class ProfileService : IProfileService
                     Host = _jetKvmSettings.Host,
                     Port = _jetKvmSettings.Port,
                     UseHttps = _jetKvmSettings.UseHttps,
-                    AuthToken = _secretProtection.Protect(_jetKvmSettings.AuthToken) ?? "",
+                    AuthToken = Seal(rootObj, "JetKvmSettings", "AuthToken", _jetKvmSettings.AuthToken),
                     AutoConnect = _jetKvmSettings.AutoConnect,
                     StatusPollIntervalSeconds = _jetKvmSettings.StatusPollIntervalSeconds
                 };
                 var spotifyToSave = new SpotifySettingsModel
                 {
                     ClientId = _spotifySettings.ClientId,
-                    ClientSecret = _secretProtection.Protect(_spotifySettings.ClientSecret) ?? "",
-                    AccessToken = _secretProtection.Protect(_spotifySettings.AccessToken) ?? "",
-                    RefreshToken = _secretProtection.Protect(_spotifySettings.RefreshToken) ?? "",
+                    ClientSecret = Seal(rootObj, "SpotifySettings", "ClientSecret", _spotifySettings.ClientSecret),
+                    AccessToken = Seal(rootObj, "SpotifySettings", "AccessToken", _spotifySettings.AccessToken),
+                    RefreshToken = Seal(rootObj, "SpotifySettings", "RefreshToken", _spotifySettings.RefreshToken),
                     TokenExpiresAtUtc = _spotifySettings.TokenExpiresAtUtc,
                     AutoConnect = _spotifySettings.AutoConnect,
                     StatusPollIntervalSeconds = _spotifySettings.StatusPollIntervalSeconds,
@@ -318,7 +318,7 @@ public partial class ProfileService : IProfileService
                 {
                     Host = _vlcSettings.Host,
                     Port = _vlcSettings.Port,
-                    Password = _secretProtection.Protect(_vlcSettings.Password) ?? "",
+                    Password = Seal(rootObj, "VlcSettings", "Password", _vlcSettings.Password),
                     AutoConnect = _vlcSettings.AutoConnect,
                     StatusPollIntervalSeconds = _vlcSettings.StatusPollIntervalSeconds,
                     FallbackToDesktopHotkeys = _vlcSettings.FallbackToDesktopHotkeys
@@ -327,15 +327,15 @@ public partial class ProfileService : IProfileService
                 {
                     Host = _voicemodSettings.Host,
                     Port = _voicemodSettings.Port,
-                    ApiKey = _secretProtection.Protect(_voicemodSettings.ApiKey) ?? "",
+                    ApiKey = Seal(rootObj, "VoicemodSettings", "ApiKey", _voicemodSettings.ApiKey),
                     AutoConnect = _voicemodSettings.AutoConnect,
                     ReconnectIntervalSeconds = _voicemodSettings.ReconnectIntervalSeconds,
                     FallbackToDesktopHotkeys = _voicemodSettings.FallbackToDesktopHotkeys
                 };
                 var haToSave = new HomeAssistantSettingsModel
                 {
-                    ServerUrl = _secretProtection.Protect(_homeAssistantSettings.ServerUrl) ?? _homeAssistantSettings.ServerUrl,
-                    AccessToken = _secretProtection.Protect(_homeAssistantSettings.AccessToken) ?? "",
+                    ServerUrl = Seal(rootObj, "HomeAssistantSettings", "ServerUrl", _homeAssistantSettings.ServerUrl),
+                    AccessToken = Seal(rootObj, "HomeAssistantSettings", "AccessToken", _homeAssistantSettings.AccessToken),
                     AutoConnect = _homeAssistantSettings.AutoConnect,
                     StatusPollIntervalSeconds = _homeAssistantSettings.StatusPollIntervalSeconds
                 };
@@ -354,7 +354,12 @@ public partial class ProfileService : IProfileService
                 string json = rootObj.ToJsonString(_jsonOptions);
                 AtomicWriteText(_settingsFilePath, json);
             }
-            catch { }
+            catch (System.Security.Cryptography.CryptographicException ex)
+            {
+                // The file stays as it was, so the passwords already in it are not lost.
+                Diagnostics.AppLog.Write($"[Secrets] settings not saved, Windows could not encrypt: {ex.Message}");
+            }
+            catch (Exception ex) { MasterHub.Core.Diagnostics.AppLog.Write($"[Profiles] settings not saved: {ex.Message}"); }
         }
     }
 
@@ -572,39 +577,15 @@ public partial class ProfileService : IProfileService
                 string rawJson = JsonSerializer.Serialize(profile, _jsonOptions);
                 if (System.Text.Json.Nodes.JsonNode.Parse(rawJson) is System.Text.Json.Nodes.JsonObject node)
                 {
-                    if (node.ContainsKey("ObsPassword") && node["ObsPassword"] != null)
-                    {
-                        string? plain = node["ObsPassword"]?.GetValue<string>();
-                        node["ObsPassword"] = _secretProtection.Protect(plain);
-                    }
-                    if (node.ContainsKey("TwitchOAuthToken") && node["TwitchOAuthToken"] != null)
-                    {
-                        string? plain = node["TwitchOAuthToken"]?.GetValue<string>();
-                        node["TwitchOAuthToken"] = _secretProtection.Protect(plain);
-                    }
-                    if (node.ContainsKey("YouTubeApiKey") && node["YouTubeApiKey"] != null)
-                    {
-                        string? plain = node["YouTubeApiKey"]?.GetValue<string>();
-                        node["YouTubeApiKey"] = _secretProtection.Protect(plain);
-                    }
-                    if (node.ContainsKey("StreamlabsApiToken") && node["StreamlabsApiToken"] != null)
-                    {
-                        string? plain = node["StreamlabsApiToken"]?.GetValue<string>();
-                        node["StreamlabsApiToken"] = _secretProtection.Protect(plain);
-                    }
-                    if (node.ContainsKey("DiscordAccessToken") && node["DiscordAccessToken"] != null)
-                    {
-                        string? plain = node["DiscordAccessToken"]?.GetValue<string>();
-                        node["DiscordAccessToken"] = _secretProtection.Protect(plain);
-                    }
+                    SealProfileSecrets(node, path);
 
                     AtomicWriteText(path, node.ToJsonString(_jsonOptions));
                     return;
                 }
             }
-            catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException or System.Security.Cryptography.CryptographicException)
             {
-                // Błąd serializacji nie może skutkować zapisem jawnych poświadczeń na dysk (dawny fallback).
+                // Błąd serializacji lub szyfrowania nie może skutkować zapisem jawnych poświadczeń na dysk (dawny fallback).
                 throw new InvalidOperationException("Nie udało się zserializować profilu z zachowaniem szyfrowania poświadczeń.", ex);
             }
 

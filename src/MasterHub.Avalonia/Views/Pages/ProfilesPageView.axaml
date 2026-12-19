@@ -11,11 +11,7 @@
         <ctl:PageHeader Grid.Row="0" Icon="{StaticResource IconProfiles}"
                         Title="{loc:Loc NavLabel_Profiles}" Subtitle="{loc:Loc Profiles_Subtitle}">
             <ctl:PageHeader.Actions>
-                <!-- Globalny przełącznik Smart Profiles (to samo co pozycja w menu paska zadań) -->
-                <StackPanel Orientation="Horizontal" Spacing="8" ToolTip.Tip="{loc:Loc Profiles_AutoSwitchTip}">
-                    <TextBlock Text="{loc:Loc Profiles_AutoSwitch}" FontSize="12" VerticalAlignment="Center" />
-                    <ToggleSwitch IsChecked="{Binding AutoSwitchEnabled, Mode=TwoWay}" OnContent="" OffContent="" />
-                </StackPanel>
+                <local:AutoSwitchHeaderView />
             </ctl:PageHeader.Actions>
         </ctl:PageHeader>
 

@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MasterHub.Avalonia.ViewModels.Pages"
+             xmlns:loc="using:MasterHub.Avalonia.Localization"
+             x:Class="MasterHub.Avalonia.Views.Pages.DiagnosticsChecksCardView"
+             x:DataType="vm:DiagnosticsPageViewModel">
+    <Border Classes="glassCard" Padding="18">
+        <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="{loc:Loc Diag_ChecksTitle}" Classes="h3" />
+                    <TextBlock Text="{loc:Loc Diag_ChecksDesc}" Classes="caption" TextWrapping="Wrap" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="accentBtn" Content="{loc:Loc Diag_ChecksRun}" VerticalAlignment="Center"
+                        Command="{Binding RunChecksCommand}" />
+            </Grid>
+
+            <ItemsControl ItemsSource="{Binding Checks}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DiagnosticsCheckViewModel">
+                        <Grid ColumnDefinitions="24,*" Margin="0,4">
+                            <Panel VerticalAlignment="Top" Margin="0,2,0,0" HorizontalAlignment="Left">
+                                <PathIcon Data="{StaticResource IconCheck}" Width="12" Height="12" IsVisible="{Binding IsOk}"
+                                          Foreground="{StaticResource AccentSuccessBrush}" />
+                                <PathIcon Data="{StaticResource IconInfo}" Width="12" Height="12" IsVisible="{Binding IsWarning}"
+                                          Foreground="{StaticResource AccentCautionBrush}" />
+                                <PathIcon Data="{StaticResource IconClose}" Width="12" Height="12" IsVisible="{Binding IsFailed}"
+                                          Foreground="{StaticResource AccentWarningBrush}" />
+                            </Panel>
+                            <StackPanel Grid.Column="1" Spacing="2">
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Detail}" Classes="dim" FontSize="10.5" TextWrapping="Wrap"
+                                           IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <TextBlock Text="{Binding Hint}" Classes="caption" TextWrapping="Wrap" IsVisible="{Binding HasHint}" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </Border>
+</UserControl>

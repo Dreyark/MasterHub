@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MasterHub.Avalonia.ViewModels.Pages"
+             xmlns:loc="using:MasterHub.Avalonia.Localization"
+             x:Class="MasterHub.Avalonia.Views.Pages.DiagnosticsModulesCardView"
+             x:DataType="vm:DiagnosticsPageViewModel">
+    <Border Classes="glassCard" Padding="18">
+        <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="{loc:Loc Diag_ModulesTitle}" Classes="h3" />
+                    <TextBlock Text="{loc:Loc Diag_ModulesDesc}" Classes="caption" TextWrapping="Wrap" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="pillBtn" Command="{Binding StopTestCommand}" IsVisible="{Binding IsTesting}"
+                        Content="{loc:Loc Diag_Stop}" VerticalAlignment="Center" />
+            </Grid>
+
+            <TextBlock Text="{Binding LastInput}" IsVisible="{Binding LastInput, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Classes="caption" TextWrapping="Wrap" />
+
+            <TextBlock Text="{Binding TestStatus}" IsVisible="{Binding TestStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap" />
+
+            <ItemsControl ItemsSource="{Binding Modules}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DiagnosticsModuleViewModel">
+                        <Border Classes="statusBadgeCard" Padding="14,10" Margin="0,0,0,8">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12" />
+                                    <TextBlock Text="{Binding Status}" Classes="dim" FontSize="10.5" />
+                                    <TextBlock Text="{Binding Reads}" FontSize="10.5" TextWrapping="Wrap"
+                                               IsVisible="{Binding Reads, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Classes="actionBtn" Content="{loc:Loc Diag_Read}" IsVisible="{Binding ShowRead}"
+                                        Command="{Binding $parent[ItemsControl].((vm:DiagnosticsPageViewModel)DataContext).ReadModuleCommand}"
+                                        CommandParameter="{Binding}" />
+                                <Button Grid.Column="2" Classes="actionBtn" Content="{loc:Loc Diag_Test}" IsVisible="{Binding ShowTest}"
+                                        Command="{Binding $parent[ItemsControl].((vm:DiagnosticsPageViewModel)DataContext).TestModuleCommand}"
+                                        CommandParameter="{Binding}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </Border>
+</UserControl>

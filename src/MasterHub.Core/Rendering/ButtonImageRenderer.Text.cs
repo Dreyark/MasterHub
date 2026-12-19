@@ -105,12 +105,13 @@ public static partial class ButtonImageRenderer
         return result;
     }
 
-    private static SKTypeface ResolveTypeface(string text, string? requestedFont, bool isBold = true, bool isItalic = false)
+    internal static SKTypeface ResolveTypeface(string text, string? requestedFont, bool isBold = true, bool isItalic = false)
     {
         if (IsEmojiOrSymbol(text))
         {
-            if (s_emojiTypeface != null && s_emojiTypeface != SKTypeface.Default) return s_emojiTypeface;
-            if (s_symbolTypeface != null && s_symbolTypeface != SKTypeface.Default) return s_symbolTypeface;
+            // only a font that has every character: Japanese, Chinese or "–" next to Polish letters also count as "symbols" here
+            if (Covers(s_emojiTypeface, text)) return s_emojiTypeface!;
+            if (Covers(s_symbolTypeface, text)) return s_symbolTypeface!;
         }
 
         string chosenFont = !string.IsNullOrWhiteSpace(requestedFont) ? requestedFont : "Segoe UI";
@@ -142,6 +143,17 @@ public static partial class ButtonImageRenderer
             catch (Exception) { return null; }   // no font manager answer: keep the primary font
         });
         return fallback ?? primary;
+    }
+
+    private static bool Covers(SKTypeface? typeface, string text)
+    {
+        if (typeface == null || typeface == SKTypeface.Default) return false;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (Rune.IsControl(rune) || Rune.IsWhiteSpace(rune) || rune.Value is 0x200D or 0xFE0E or 0xFE0F) continue;   // joiners draw nothing
+            if (!HasGlyph(typeface, rune.Value)) return false;
+        }
+        return true;
     }
 
     private static int FirstMissingCodePoint(SKTypeface typeface, string text)

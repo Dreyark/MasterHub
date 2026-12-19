@@ -230,7 +230,7 @@ public sealed class McpTests : IDisposable
         var answer = await Ask(Server(), "tools/list");
         var names = answer["result"]!["tools"]!.AsArray().Select(t => t!["name"]!.GetValue<string>()).ToList();
 
-        Assert.Equal(new[] { "design_guide", "list_modules", "list_actions", "list_profiles", "get_profile", "activate_profile", "preview_key", "set_control", "clear_control", "set_lights" }, names);
+        Assert.Equal(new[] { "design_guide", "list_modules", "list_actions", "list_profiles", "get_profile", "activate_profile", "preview_key", "set_control", "clear_control", "set_lights", "create_profile", "add_page", "delete_page", "list_apps", "read_controls", "notify", "show_status", "ask_physical" }, names);
         Assert.DoesNotContain(names, n => n.Contains("hid", StringComparison.OrdinalIgnoreCase) || n.Contains("raw", StringComparison.OrdinalIgnoreCase));
         Assert.All(answer["result"]!["tools"]!.AsArray(), t => Assert.Equal("object", t!["inputSchema"]!["type"]!.GetValue<string>()));
     }
@@ -274,6 +274,72 @@ public sealed class McpTests : IDisposable
         var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(2, lines.Length);
         Assert.Equal(new[] { 1, 2 }, lines.Select(l => JsonNode.Parse(l)!["id"]!.GetValue<int>()));
+    }
+
+    // ── profiles, pages, installed programs ─────────────────────────────────────────────────
+
+    [Fact]
+    public async Task CreateProfile_AddsItWithoutPuttingItOnTheDeck()
+    {
+        string before = ActiveId;
+
+        var (isError, text) = await Call(Server(), "create_profile", new { name = "Streaming" });
+
+        Assert.False(isError, text);
+        Assert.Contains(_profiles.GetAllProfiles(), p => p.Name == "Streaming");
+        Assert.Equal(before, ActiveId);
+
+        var (again, why) = await Call(Server(), "create_profile", new { name = "streaming" });
+        Assert.True(again);
+        Assert.Contains("exists already", why);
+    }
+
+    [Fact]
+    public async Task Pages_CanBeAdded_AndOnlyAnEmptyOneRemoved()
+    {
+        var server = Server();
+
+        Assert.False((await Call(server, "add_page", new { name = "Edit" })).IsError);
+        Assert.False((await Call(server, "set_control", new { control = "keys.3", action = "MediaPlayPause", page = 2 })).IsError);
+
+        var (refused, why) = await Call(server, "delete_page", new { page = 2 });
+        Assert.True(refused);
+        Assert.Contains("clear them first", why);
+        Assert.Equal(2, _profiles.GetActiveProfile().Pages.Count);
+
+        Assert.False((await Call(server, "clear_control", new { control = "keys.3", page = 2 })).IsError);
+        var (isError, text) = await Call(server, "delete_page", new { page = 2 });
+        Assert.False(isError, text);
+        Assert.Single(_profiles.GetActiveProfile().Pages);
+
+        Assert.True((await Call(server, "delete_page", new { page = 1 })).IsError);
+    }
+
+    private sealed class FakeApps : MasterHub.Core.Apps.IInstalledAppsService
+    {
+        public IReadOnlyList<MasterHub.Core.Apps.InstalledApp> Apps { get; } = new[]
+        {
+            new MasterHub.Core.Apps.InstalledApp("a", "Notepad", MasterHub.Core.Apps.InstalledAppKind.StartMenu, @"C:\n.exe"),
+            new MasterHub.Core.Apps.InstalledApp("steam:1", "Half Game", MasterHub.Core.Apps.InstalledAppKind.Steam, "steam://rungameid/1"),
+        };
+        public bool IsScanning => false;
+        public DateTime? LastScanUtc => null;
+        public Task RefreshAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public event Action? Changed { add { } remove { } }
+    }
+
+    [Fact]
+    public async Task ListApps_FiltersByNameAndGames()
+    {
+        _server.Apps = new FakeApps();
+
+        var (_, games) = await Call(Server(), "list_apps", new { games_only = true });
+        Assert.Contains("steam://rungameid/1", games);
+        Assert.DoesNotContain("Notepad", games);
+
+        var (_, found) = await Call(Server(), "list_apps", new { search = "note" });
+        Assert.Contains("Notepad", found);
+        Assert.DoesNotContain("Half Game", found);
     }
 
     // ── tools over the real API ─────────────────────────────────────────────────────────────

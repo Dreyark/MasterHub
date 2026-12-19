@@ -152,6 +152,9 @@ public partial class CanvasViewModel
     {
         switch (action)
         {
+            case RollerActionType.TimerMinutes:
+                AdjustCountdownOnView(direction);   // T-13
+                return true;
             case RollerActionType.DeckBrightness:
                 KeypadBrightness = (byte)Math.Clamp(KeypadBrightness + Math.Sign(direction) * Math.Max(1, Math.Abs(direction)) * 5, DeckBrightness.Min, DeckBrightness.Max);
                 return true;

@@ -16,6 +16,8 @@ public class AppSettingsModel
     public bool SidebarCollapsed { get; set; } = false;
     /// <summary>Globalny przełącznik Smart Profiles (automatyczne przełączanie profili wg aplikacji na pierwszym planie).</summary>
     public bool AutoSwitchProfiles { get; set; } = true;
+    /// <summary>T-01: the profile to use while a call app records the microphone. Empty = off.</summary>
+    public string CallProfileId { get; set; } = "";
     /// <summary>Czas przytrzymania (ms) rozpoznawany jako gest Hold klawisza.</summary>
     public int HoldDurationMs { get; set; } = 500;
     /// <summary>Maksymalny odstęp (ms) między dotknięciami podwójnego kliknięcia.</summary>
@@ -32,4 +34,6 @@ public class AppSettingsModel
     public Updates.UpdateSettings Updates { get; set; } = new();
     /// <summary>T-17 g: a fader on the main volume also shows the Windows volume popup. Off by default.</summary>
     public bool VolumeOsdForFaders { get; set; } = false;
+    /// <summary>T-19: a fader or a knob shows the value it sets as a ring on the dial. Off by default.</summary>
+    public bool ShowValuesOnDial { get; set; } = false;
 }

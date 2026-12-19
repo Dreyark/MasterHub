@@ -6,11 +6,18 @@
   "name": {
     "en": "Everyday desk",
     "pl": "Codzienne biurko",
-    "de": "Alltag am Schreibtisch"
+    "de": "Alltag am Schreibtisch",
+    "es": "Escritorio diario",
+    "fr": "Bureau au quotidien",
+    "ja": "毎日のデスク"
   },
   "description": {
     "en": "Media, volume, microphone, output switch, lock, screenshot and virtual desktops – the keys most people press every day.",
-    "pl": "Multimedia, głośność, mikrofon, przełączanie wyjścia, blokada, zrzut ekranu i pulpity wirtualne – klawisze używane codziennie."
+    "pl": "Multimedia, głośność, mikrofon, przełączanie wyjścia, blokada, zrzut ekranu i pulpity wirtualne – klawisze używane codziennie.",
+    "es": "Multimedia, volumen, micrófono, cambio de salida, bloqueo, captura y escritorios virtuales: las teclas que más se pulsan cada día.",
+    "fr": "Médias, volume, micro, changement de sortie, verrouillage, capture et bureaux virtuels : les touches les plus utilisées au quotidien.",
+    "ja": "メディア、音量、マイク、出力切替、ロック、スクリーンショット、仮想デスクトップ。毎日よく使うキーです。",
+    "de": "Medien, Lautstärke, Mikrofon, Ausgabewechsel, Sperren, Screenshot und virtuelle Desktops – die Tasten, die man täglich braucht."
   },
   "keys": [
     {

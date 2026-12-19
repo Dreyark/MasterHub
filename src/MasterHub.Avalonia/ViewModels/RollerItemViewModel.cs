@@ -136,6 +136,12 @@ public partial class RollerItemViewModel : ObservableObject, IDisposable
                 RollerActionType.RazerProfileCycle => loc.GetString("Roller_RazerProfiles"),
                 RollerActionType.RazerPollingRateCycle => loc.GetString("Roller_RazerPolling"),
                 RollerActionType.WootingProfileCycle => loc.GetString("Roller_WootingProfiles"),
+                RollerActionType.DeckBrightness => loc.GetString("Roller_DeckBrightness", "Deck brightness"),
+                RollerActionType.ForegroundAppVolume => loc.GetString("Roller_ForegroundApp", "Volume of the program on top"),
+                RollerActionType.MediaSeek => loc.GetString("Roller_MediaSeek", "Seek (player on top)"),
+                RollerActionType.Modes => loc.GetString("Roller_Modes", "Modes (press switches)"),
+                RollerActionType.TimerMinutes => loc.GetString("Roller_TimerMinutes", "Timer minutes"),
+                RollerActionType.HomeAssistantLightBrightness => loc.GetString("Roller_HomeAssistantLightBrightness"),
                 _ => AssignedAction.ToString()
             };
         }

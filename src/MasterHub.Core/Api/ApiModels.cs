@@ -89,6 +89,51 @@ public sealed class ControlsRequest
     public List<ControlChange> Controls { get; set; } = new();
 }
 
+/// <summary>Body of <c>POST /api/notify</c> and <c>POST /api/status</c>: a message on the dial.</summary>
+public sealed class DialMessageRequest
+{
+    public string? Title { get; set; }
+    public string? Text { get; set; }
+
+    /// <summary><c>#rrggbb</c> of the ring (and, for a notification, of the base's edge).</summary>
+    public string? Color { get; set; }
+
+    /// <summary>Notifications only: how long it stays (1–60, default 5).</summary>
+    public int? Seconds { get; set; }
+
+    /// <summary>Status only: take the status off the dial.</summary>
+    public bool Clear { get; set; }
+}
+
+/// <summary>Body of <c>POST /api/ask</c>: a question on the dial with its answers on the keys.</summary>
+public sealed class AskRequest
+{
+    public string? Question { get; set; }
+    public List<string> Answers { get; set; } = new();
+    public string? Color { get; set; }
+
+    /// <summary>How long the question waits (5–600, default 60).</summary>
+    public int? TimeoutSeconds { get; set; }
+}
+
+/// <summary>Where a question stands: <c>pending</c>, <c>answered</c> (with the answer), <c>dismissed</c> or <c>timedout</c>.</summary>
+public sealed record AskResult(string Id, string State, string? Answer = null, int? Index = null);
+
+/// <summary>Body of <c>POST /api/profiles</c> and <c>POST /api/profiles/{id}/pages</c>.</summary>
+public sealed class NameRequest
+{
+    public string? Name { get; set; }
+}
+
+public sealed record CreatedProfile(string Id, string Name);
+
+/// <summary>The number of the page that was added or removed (from 1) and how many pages the profile has now.</summary>
+public sealed record PageResult(int Page, int Pages);
+
+public sealed record ApiApp(string Name, string Kind, bool IsGame, string Target);
+
+public sealed record ApiApps(List<ApiApp> Apps);
+
 /// <summary>Outcome of validating a set of changes.</summary>
 public sealed class ValidationResult
 {

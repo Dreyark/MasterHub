@@ -58,6 +58,9 @@
                 <Border Classes="pagePanel" IsVisible="{Binding Navigation.IsLogsSelected}">
                     <pages:LogsPageView DataContext="{Binding Logs}" />
                 </Border>
+                <Border Classes="pagePanel" IsVisible="{Binding Navigation.IsDiagnosticsSelected}">
+                    <pages:DiagnosticsPageView DataContext="{Binding Diagnostics}" />
+                </Border>
                 <Border Classes="pagePanel" IsVisible="{Binding Navigation.IsSettingsSelected}">
                     <pages:SettingsPageView DataContext="{Binding Settings}" />
                 </Border>

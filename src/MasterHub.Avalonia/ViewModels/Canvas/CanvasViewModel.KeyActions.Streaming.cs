@@ -93,6 +93,15 @@ public partial class CanvasViewModel
             case DeckActionType.ObsTriggerTransition:
                 _ = ExecuteObsActionAsync(() => _obsService.TriggerStudioModeTransitionAsync());
                 break;
+            case DeckActionType.ObsPauseRecord:
+            case DeckActionType.ObsScreenshot:
+            case DeckActionType.ObsSourceMute:
+            case DeckActionType.ObsSourceVisibility:
+            case DeckActionType.ObsSceneCollection:
+            case DeckActionType.ObsProfile:
+            case DeckActionType.ObsFilterToggle:
+                Track(key, RunObsCommandAsync(key.AssignedAction, key.ActionParameter));
+                break;
 
             default:
                 return false;
@@ -143,6 +152,15 @@ public partial class CanvasViewModel
                 break;
             case DeckActionType.TwitchCancelRaid:
                 Track(key, _twitchService.CancelRaidAsync());
+                break;
+            case DeckActionType.TwitchShieldMode:
+                Track(key, ToggleShieldModeAsync(key));
+                break;
+            case DeckActionType.TwitchSetTitle:
+                Track(key, _twitchService.SetStreamTitleAsync(key.ActionParameter));
+                break;
+            case DeckActionType.TwitchSetCategory:
+                Track(key, _twitchService.SetStreamCategoryAsync(key.ActionParameter));
                 break;
             case DeckActionType.TwitchRunCommercial:
                 {

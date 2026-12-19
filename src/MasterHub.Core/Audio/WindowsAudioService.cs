@@ -201,6 +201,12 @@ public class WindowsAudioService : IAudioService, IDisposable
         return names;
     }
 
+    // A fader move asks for the name behind every session many times a second; the answer is kept for a moment.
+    private readonly ProcessNameCache _processNames = new();
+
+    private bool IsProcess(int pid, string processName)
+        => string.Equals(_processNames.Get(pid), processName, StringComparison.OrdinalIgnoreCase);
+
     public void SetProcessVolume(string processName, float volume)
     {
         if (string.IsNullOrWhiteSpace(processName)) return;
@@ -214,19 +220,13 @@ public class WindowsAudioService : IAudioService, IDisposable
 
             for (int i = 0; i < sessions.Count; i++)
             {
-                var s = sessions[i];
+                using var s = sessions[i];
                 int pid = (int)s.GetProcessID;
                 if (pid <= 0) continue;
 
-                try
-                {
-                    using var proc = Process.GetProcessById(pid);
-                    if (string.Equals(proc.ProcessName, processName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        s.SimpleAudioVolume.Volume = Math.Clamp(volume, 0f, 1f);
-                    }
-                }
-                catch { }
+                if (!IsProcess(pid, processName)) continue;
+                try { s.SimpleAudioVolume.Volume = Math.Clamp(volume, 0f, 1f); }
+                catch (System.Runtime.InteropServices.COMException) { /* the session ended meanwhile */ }
             }
         }
         catch { }
@@ -247,27 +247,24 @@ public class WindowsAudioService : IAudioService, IDisposable
 
             for (int i = 0; i < sessions.Count; i++)
             {
-                var s = sessions[i];
+                using var s = sessions[i];
                 int pid = (int)s.GetProcessID;
                 if (pid <= 0) continue;
 
+                if (!IsProcess(pid, processName)) continue;
                 try
                 {
-                    using var proc = Process.GetProcessById(pid);
-                    if (string.Equals(proc.ProcessName, processName, StringComparison.OrdinalIgnoreCase))
+                    // Aplikacje wieloprocesowe/wielosesyjne (np. przeglądarki) mają kilka sesji audio.
+                    // Nowy stan wyznacza pierwsza sesja, a następnie jest stosowany do WSZYSTKICH sesji procesu
+                    // (wcześniej wyciszana była tylko pierwsza, więc dźwięk z pozostałych nadal grał).
+                    if (!anyMatched)
                     {
-                        // Aplikacje wieloprocesowe/wielosesyjne (np. przeglądarki) mają kilka sesji audio.
-                        // Nowy stan wyznacza pierwsza sesja, a następnie jest stosowany do WSZYSTKICH sesji procesu
-                        // (wcześniej wyciszana była tylko pierwsza, więc dźwięk z pozostałych nadal grał).
-                        if (!anyMatched)
-                        {
-                            newMuteState = !s.SimpleAudioVolume.Mute;
-                            anyMatched = true;
-                        }
-                        s.SimpleAudioVolume.Mute = newMuteState;
+                        newMuteState = !s.SimpleAudioVolume.Mute;
+                        anyMatched = true;
                     }
+                    s.SimpleAudioVolume.Mute = newMuteState;
                 }
-                catch { }
+                catch (System.Runtime.InteropServices.COMException) { /* the session ended meanwhile */ }
             }
 
             return anyMatched && newMuteState;
@@ -290,19 +287,13 @@ public class WindowsAudioService : IAudioService, IDisposable
 
             for (int i = 0; i < sessions.Count; i++)
             {
-                var s = sessions[i];
+                using var s = sessions[i];
                 int pid = (int)s.GetProcessID;
                 if (pid <= 0) continue;
 
-                try
-                {
-                    using var proc = Process.GetProcessById(pid);
-                    if (string.Equals(proc.ProcessName, processName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return s.SimpleAudioVolume.Mute;
-                    }
-                }
-                catch { }
+                if (!IsProcess(pid, processName)) continue;
+                try { return s.SimpleAudioVolume.Mute; }
+                catch (System.Runtime.InteropServices.COMException) { /* the session ended meanwhile */ }
             }
         }
         catch { }

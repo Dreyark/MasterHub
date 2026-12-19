@@ -75,6 +75,17 @@ public sealed class TemplatesAndHotkeysTests : IDisposable
     }
 
     [Fact]
+    public void BuiltInTemplates_AreNamedInEveryLanguageOfTheApp()
+    {
+        foreach (var template in new ProfileTemplateService(new ProfileService(_dir, new Plain())).GetAll())
+        foreach (string language in new[] { "pl", "en", "de", "es", "fr", "ja" })
+        {
+            Assert.True(template.Name.ContainsKey(language), $"{template.Id}: name {language}");
+            Assert.True(template.Description.ContainsKey(language), $"{template.Id}: description {language}");
+        }
+    }
+
+    [Fact]
     public void Instantiate_CreatesARealProfile_WithoutLinkingAppsUnlessAsked()
     {
         var profiles = new ProfileService(_dir, new Plain());

@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MasterHub.Avalonia.ViewModels.Pages"
+             xmlns:pages="using:MasterHub.Avalonia.Views.Pages"
+             xmlns:loc="using:MasterHub.Avalonia.Localization"
+             xmlns:ctl="using:MasterHub.Avalonia.Views.Controls"
+             x:Class="MasterHub.Avalonia.Views.Pages.DiagnosticsPageView"
+             x:DataType="vm:DiagnosticsPageViewModel">
+
+    <ScrollViewer Margin="24">
+        <StackPanel Spacing="18" MaxWidth="900" HorizontalAlignment="Stretch">
+            <ctl:PageHeader Icon="{StaticResource IconDiagnostics}" Margin="0,0,0,-18"
+                            Title="{loc:Loc NavLabel_Diagnostics}" Subtitle="{loc:Loc Diag_Subtitle}" />
+
+            <pages:DiagnosticsModulesCardView />
+            <pages:DiagnosticsChecksCardView />
+            <pages:DiagnosticsJournalCardView />
+            <pages:DiagnosticsReportCardView />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

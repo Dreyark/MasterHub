@@ -4,6 +4,8 @@
 
 ## Connect
 
+The easiest way is **Settings → Claude** in the app: it adds the server to Claude Desktop (the old file is kept as `*.masterhub-backup`, a file that is not valid JSON is never overwritten) and shows the command for Claude Code. By hand:
+
 Claude Code:
 
 ```
@@ -31,9 +33,26 @@ Claude Desktop (`claude_desktop_config.json`; keep a copy of the file first):
 | `list_actions` | The actions a key can run, with the limits an assistant has for each (`search` narrows it). |
 | `list_profiles`, `get_profile` | See what exists. Credentials are never included. |
 | `activate_profile` | Put a profile on the deck. |
+| `create_profile` | A new empty profile. |
+| `add_page`, `delete_page` | Up to 20 pages. Page 1 is never removed; without "more power" only an empty page can be. A backup is taken first. |
+| `list_apps` | Installed programs and games (`games_only` for games), for keys that open them. |
 | `preview_key` | The picture of a key as the deck would show it (72×72 PNG), without saving anything. Same fields and the same checks as `set_control`. |
 | `set_control`, `clear_control` | Change or empty a key (`keys.0` … `keys.14`, optional `:hold` / `:double`, optional `page`). All or nothing; the app takes a backup first. |
 | `set_lights` | `profile`, `off`, `color` or `rainbow`, until another profile is applied. |
+| `read_controls` | The fader positions (0–100) and the keys held right now. |
+| `notify` | A short message on the dial (1–60 s); the base's edge breathes in the colour. |
+| `show_status` | A message that stays on the dial until `clear` is asked for. |
+| `ask_physical` | A question on the dial with 1–5 answers on the bottom row of keys; waits and returns the answer. While it waits the keys answer instead of doing their job, and a press of the dial dismisses it. |
+
+## Only the deck: `--mcp-deck`
+
+On a deck without a dial they are shown on the keys: `notify` across the whole deck, `show_status` on the top row, the question of `ask_physical` above its answers. A press on such a key closes the message or dismisses the question.
+
+`masterhub-cli.exe --mcp-deck` offers `list_modules`, `read_controls`, `notify`, `show_status` and `ask_physical` and nothing that changes your configuration. It is the one to add to a project whose assistant should be able to reach you at the deck.
+
+```
+claude mcp add masterhub-deck -- "C:\Program Files\MasterHub\masterhub-cli.exe" --mcp-deck
+```
 
 There is **no tool that reaches the hardware directly**.
 
@@ -51,6 +70,4 @@ The same command-line client (`masterhub-cli key …`) and the plain local API a
 
 ## Not done yet
 
-- `--mcp-deck` (tools that talk to the physical deck: `notify`, `ask_physical`, `read_controls`), because they need the dial layer (T-19).
-- Tools for pictures and animations, pages (`add_page`, `delete_page`), `preview_control`, `list_apps`, `list_games`, `create_profile`.
-- A "Connect to Claude" button in Settings that edits the config for you (with a backup).
+- Tools for pictures and animations.
