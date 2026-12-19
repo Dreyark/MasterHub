@@ -61,7 +61,10 @@ public partial class CanvasViewModel
         }
     }
 
-    /// <summary>Zoom and move of the whole wallpaper (from the sliders). It is redrawn a moment after the last change, so dragging a slider stays smooth.</summary>
+    /// <summary>
+    /// Zoom and move of the whole wallpaper (from the sliders). The keys on screen follow at once; the profile and the keypad are updated a moment
+    /// after the last change, so dragging a slider stays smooth.
+    /// </summary>
     public void ApplyPanoramicTransform(int scale, int offsetX, int offsetY)
     {
         scale = Math.Clamp(scale, 20, 400);
@@ -74,6 +77,10 @@ public partial class CanvasViewModel
         PanoramicWallpaperOffsetY = offsetY;
         if (!IsPanoramicWallpaperActive) return;
 
+        _panoramaAdjusting = true;
+        _panoramaVersion++;   // frames and pictures still on their way show the old framing
+        PreviewPanorama();
+
         _panoramaTransformTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         _panoramaTransformTimer.Tick -= OnPanoramaTransformSettled;
         _panoramaTransformTimer.Tick += OnPanoramaTransformSettled;
@@ -85,7 +92,8 @@ public partial class CanvasViewModel
     {
         _panoramaTransformTimer?.Stop();
         SavePanoramaToProfile();
-        RestartPanorama();
+        SyncPanoramicWallpaperStateToKeys();   // the sliders of every other key show the new values too
+        RestartPanorama(inBackground: true);
     }
 
     private void SavePanoramaToProfile()
@@ -134,7 +142,7 @@ public partial class CanvasViewModel
     }
 
     /// <summary>(Re)starts the wallpaper with the current file, fit, zoom and move. The overlays of the keys are drawn first, so the first picture already has them.</summary>
-    internal void RestartPanorama()
+    internal void RestartPanorama(bool inBackground = false)
     {
         if (!IsPanoramicWallpaperActive || string.IsNullOrWhiteSpace(PanoramicWallpaperPath) || !System.IO.File.Exists(PanoramicWallpaperPath))
         {
@@ -147,22 +155,24 @@ public partial class CanvasViewModel
         string fit = PanoramicWallpaperFitMode;
         int scale = PanoramicWallpaperScale, x = PanoramicWallpaperOffsetX, y = PanoramicWallpaperOffsetY;
         int version = ++_panoramaVersion;
+        PreparePanoramaPreview(path);
 
         void Show(IReadOnlyList<byte[]> frames)
         {
             if (version != _panoramaVersion || _disposed) return;
             _panelHoldsWallpaper = true;
+            _panoramaAdjusting = false;
             for (int i = 0; i < Keys.Count; i++) RenderKeyVisual(Keys[i], sendToHardware: false);   // the overlays
             panorama.SetSource(frames, PanoramaFps);
         }
 
-        if (!PanoramaMedia.IsMoving(path))
+        if (!inBackground && !PanoramaMedia.IsMoving(path))
         {
             Show(PanoramaMedia.ExtractFrames(path, fit, scale, x, y));   // a still picture is quick
             return;
         }
 
-        // a GIF or a video takes a moment to decode: not on the UI thread
+        // a GIF or a video takes a moment to decode, and after a drag nothing should stall: not on the UI thread
         Task.Run(() => PanoramaMedia.ExtractFrames(path, fit, scale, x, y)).ContinueWith(t =>
         {
             if (t.IsCompletedSuccessfully) Dispatcher.UIThread.Post(() => Show(t.Result));
@@ -173,11 +183,11 @@ public partial class CanvasViewModel
         jpeg => _deviceService.SetPanoramicWallpaper(jpeg),
         (key, jpeg) =>
         {
-            if (_isUiSuspended) return;
+            if (_isUiSuspended || _panoramaAdjusting) return;
             int version = _panoramaVersion;
             Dispatcher.UIThread.Post(() =>
             {
-                if (version == _panoramaVersion && key < Keys.Count && IsPanoramicWallpaperActive) Keys[key].SetRenderedJpeg(jpeg);
+                if (version == _panoramaVersion && !_panoramaAdjusting && key < Keys.Count && IsPanoramicWallpaperActive) Keys[key].SetRenderedJpeg(jpeg);
             });
         });
 
@@ -221,7 +231,9 @@ public partial class CanvasViewModel
     private void StopPanorama()
     {
         _panoramaVersion++;   // a decode that is still running is dropped
+        _panoramaAdjusting = false;
         _panorama?.Stop();
+        _panoramaPreview?.Clear();
     }
 
     private void DisposePanorama()
@@ -229,5 +241,7 @@ public partial class CanvasViewModel
         _panoramaTransformTimer?.Stop();
         _panorama?.Dispose();
         _panorama = null;
+        _panoramaPreview?.Dispose();
+        _panoramaPreview = null;
     }
 }

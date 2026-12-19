@@ -163,6 +163,57 @@ public sealed class PanoramaCanvasTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void DraggingASlider_UpdatesTheKeysAtOnce_AndTheKeypadOnlyWhenItRests()
+    {
+        var (canvas, deck, _) = Create();
+        ShowWallpaper(canvas, Wallpaper());
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var before = canvas.Keys[0].CurrentDisplayBitmap;
+        deck.Clear();
+
+        canvas.ApplyPanoramicTransform(50, 0, 0);   // zoomed out: the corner of the first key is no longer covered
+
+        Assert.NotSame(before, canvas.Keys[0].CurrentDisplayBitmap);
+        Assert.Equal(0, BlueOfTheCorner(canvas.Keys[0].CurrentDisplayBitmap!));
+        Assert.DoesNotContain(deck.Calls, c => c.Name == "SetPanoramicWallpaper");
+    }
+
+    [AvaloniaFact]
+    public void ThePreview_DrawsTheSamePictureAsTheKeypadGets()
+    {
+        string path = Path.Combine(_dir, "stripes.png");
+        using (var bitmap = new SKBitmap(2400, 1000))
+        {
+            using var canvas = new SKCanvas(bitmap);
+            canvas.Clear(SKColors.Black);
+            using var paint = new SKPaint { Color = SKColors.White };
+            for (int i = 0; i < 2400; i += 400) canvas.DrawRect(i, 0, 200, 1000, paint);
+            using var image = SKImage.FromBitmap(bitmap);
+            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(path, data.ToArray());
+        }
+
+        using var preview = new PanoramaPreview();
+        var live = preview.Render(path, "Cover", 160, 40, -30, null)!;
+        using var sent = SKBitmap.Decode(ButtonImageRenderer.RenderPanoramicImage(path, "Cover", 160, 40, -30));
+
+        long difference = 0;
+        for (int y = 0; y < 272; y += 4)
+            for (int x = 0; x < 480; x += 4)
+                difference += Math.Abs(live.GetPixel(x, y).Red - sent.GetPixel(x, y).Red);
+        Assert.InRange(difference / (68 * 120), 0, 8);
+    }
+
+    private static byte BlueOfTheCorner(global::Avalonia.Media.Imaging.Bitmap bitmap)
+    {
+        var pixel = new byte[4];
+        var handle = System.Runtime.InteropServices.GCHandle.Alloc(pixel, System.Runtime.InteropServices.GCHandleType.Pinned);
+        try { bitmap.CopyPixels(new global::Avalonia.PixelRect(1, 1, 1, 1), handle.AddrOfPinnedObject(), pixel.Length, 4); }
+        finally { handle.Free(); }
+        return bitmap.Format == global::Avalonia.Platform.PixelFormat.Bgra8888 ? pixel[0] : pixel[2];
+    }
+
+    [AvaloniaFact]
     public void ZoomAndMove_AreKeptInTheProfile_AndRestoredWithIt()
     {
         var (canvas, _, profiles) = Create();

@@ -150,9 +150,9 @@ internal static class MediaFoundationVideoDecoder
 
                 if (width <= 0 || height <= 0) return frames;
 
-                // the output size: 72 x 72 for a key, 480 x 272 for the whole-deck wallpaper
-                int targetW = Math.Max(1, targetWidth);
-                int targetH = Math.Max(1, targetHeight);
+                // the output size: 72 x 72 for a key, 480 x 272 for the whole-deck wallpaper, 0 for the video's own size
+                int targetW = targetWidth > 0 ? targetWidth : width;
+                int targetH = targetHeight > 0 ? targetHeight : height;
 
                 // Obliczenie proporcji próbkowania w zależności od trybu dopasowania (Cover, Contain, Stretch)
                 float baseScaleX, baseScaleY;

@@ -358,6 +358,16 @@ public partial class KeyItemViewModel
         OnPropertyChanged(nameof(HasAnyImage));
     }
 
+    /// <summary>A picture that is only shown on screen (the wallpaper while it is being dragged); the next rendered picture replaces it.</summary>
+    public void SetPreviewBitmap(Bitmap bitmap)
+    {
+        _renderedBitmap?.Dispose();
+        _renderedBitmap = bitmap;
+        OnPropertyChanged(nameof(CurrentDisplayBitmap));
+        OnPropertyChanged(nameof(CachedBitmap));
+        OnPropertyChanged(nameof(HasAnyImage));
+    }
+
     public Bitmap? CurrentDisplayBitmap
     {
         get

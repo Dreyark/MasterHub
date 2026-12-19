@@ -200,17 +200,26 @@ public sealed class PanoramaDeck : IDisposable
         using var canvas = new SKCanvas(panel);
         canvas.Clear(SKColors.Black);
         canvas.DrawBitmap(frame, new SKRect(0, 0, panel.Width, panel.Height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), null);
-
-        for (int key = 0; key < Keys; key++)
-        {
-            var overlay = OverlayOf(key);
-            if (overlay == null) continue;
-
-            var (x, y) = KeyOrigin(key);
-            canvas.DrawBitmap(overlay, new SKRect(x, y, x + overlay.Width, y + overlay.Height), new SKSamplingOptions(SKFilterMode.Nearest), null);
-        }
+        DrawOverlays(canvas);
 
         return panel;
+    }
+
+    /// <summary>Lays what the keys add on top of a 480 × 272 picture.</summary>
+    internal void DrawOverlays(SKCanvas canvas)
+    {
+        lock (_lock)
+        {
+            if (_disposed) return;
+            for (int key = 0; key < Keys; key++)
+            {
+                var overlay = OverlayOf(key);
+                if (overlay == null) continue;
+
+                var (x, y) = KeyOrigin(key);
+                canvas.DrawBitmap(overlay, new SKRect(x, y, x + overlay.Width, y + overlay.Height), new SKSamplingOptions(SKFilterMode.Nearest), null);
+            }
+        }
     }
 
     private SKBitmap? OverlayOf(int key)

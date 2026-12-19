@@ -21,6 +21,7 @@ All notable changes to MasterHub. Format: [Keep a Changelog](https://keepachange
 - MCP tools `create_profile`, `add_page`, `delete_page`, `list_apps`, and Settings → "Claude" to connect Claude Desktop or Claude Code.
 
 ### Fixed
+- Dragging the zoom or position of the whole-keypad wallpaper now moves the picture on screen at once; before, nothing changed until the slider was let go. The keypad gets the new picture when the slider rests.
 - With a mapped network drive whose server was off, the app took some 20 seconds longer to start.
 - The colour pickers showed an opacity slider that could not be moved; it is gone (colours on the deck have no transparency).
 - Japanese (and other non-Latin) text on keys could be drawn as empty boxes, because it was handed to the emoji font.

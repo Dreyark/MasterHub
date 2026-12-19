@@ -272,10 +272,28 @@ public static partial class ButtonImageRenderer
     {
         if (bitmap == null || canvas == null) return;
 
+        if (destBounds.Width <= 0 || destBounds.Height <= 0 || bitmap.Width <= 0 || bitmap.Height <= 0) return;
+
+        var drawRect = TransformedRect(bitmap.Width, bitmap.Height, destBounds, fitMode, scalePercent, offsetXPercent, offsetYPercent);
+
+        using var paint = new SKPaint
+        {
+            IsAntialias = true,
+            IsDither = true
+        };
+
+        canvas.DrawBitmap(bitmap, drawRect, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), paint);
+    }
+
+    /// <summary>
+    /// Where a picture of the given size lands after fit, zoom and move. <paramref name="travelCoversDest"/> is the rule of still pictures (a zoomed-out
+    /// picture can still be moved across the whole target); a video frame moves only by its own size.
+    /// </summary>
+    internal static SKRect TransformedRect(int sourceWidth, int sourceHeight, SKRect destBounds, string fitMode,
+        int scalePercent, int offsetXPercent, int offsetYPercent, bool travelCoversDest = true)
+    {
         float destW = destBounds.Width;
         float destH = destBounds.Height;
-        if (destW <= 0 || destH <= 0 || bitmap.Width <= 0 || bitmap.Height <= 0) return;
-
         float baseW, baseH;
         string mode = (fitMode ?? "Cover").Trim();
 
@@ -286,15 +304,15 @@ public static partial class ButtonImageRenderer
         }
         else if (mode.Equals("Contain", StringComparison.OrdinalIgnoreCase))
         {
-            float scale = Math.Min(destW / bitmap.Width, destH / bitmap.Height);
-            baseW = bitmap.Width * scale;
-            baseH = bitmap.Height * scale;
+            float scale = Math.Min(destW / sourceWidth, destH / sourceHeight);
+            baseW = sourceWidth * scale;
+            baseH = sourceHeight * scale;
         }
         else // Cover (domyślnie)
         {
-            float scale = Math.Max(destW / bitmap.Width, destH / bitmap.Height);
-            baseW = bitmap.Width * scale;
-            baseH = bitmap.Height * scale;
+            float scale = Math.Max(destW / sourceWidth, destH / sourceHeight);
+            baseW = sourceWidth * scale;
+            baseH = sourceHeight * scale;
         }
 
         float zoom = Math.Clamp(scalePercent, 20, 400) / 100.0f;
@@ -303,25 +321,17 @@ public static partial class ButtonImageRenderer
 
         // Prawidłowe przesunięcie proporcjonalne do rozmiaru wyrenderowanego obrazu (finalW / finalH)
         // Pozwala na swobodne przemieszczanie kadru aż do samych rogów i krawędzi obrazu przy dowolnym powiększeniu (nawet 400%)
-        float maxTravelX = Math.Max(destW / 2.0f, finalW / 2.0f);
-        float maxTravelY = Math.Max(destH / 2.0f, finalH / 2.0f);
+        float maxTravelX = travelCoversDest ? Math.Max(destW / 2.0f, finalW / 2.0f) : finalW / 2.0f;
+        float maxTravelY = travelCoversDest ? Math.Max(destH / 2.0f, finalH / 2.0f) : finalH / 2.0f;
 
         float centerX = destBounds.MidX - (Math.Clamp(offsetXPercent, -100, 100) / 100.0f) * maxTravelX;
         float centerY = destBounds.MidY + (Math.Clamp(offsetYPercent, -100, 100) / 100.0f) * maxTravelY;
 
-        var drawRect = new SKRect(
+        return new SKRect(
             centerX - finalW / 2.0f,
             centerY - finalH / 2.0f,
             centerX + finalW / 2.0f,
             centerY + finalH / 2.0f);
-
-        using var paint = new SKPaint
-        {
-            IsAntialias = true,
-            IsDither = true
-        };
-
-        canvas.DrawBitmap(bitmap, drawRect, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), paint);
     }
 
     /// <summary>
