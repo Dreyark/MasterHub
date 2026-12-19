@@ -56,6 +56,17 @@ public partial class SliderItemViewModel : ObservableObject, IDisposable
     public Action<SliderItemViewModel, string>? ColorChangedCallback { get; set; }
     public Action<SliderItemViewModel, byte>? BrightnessChangedCallback { get; set; }
 
+    private bool _ledFollowsValue;
+
+    /// <summary>T-18 LED level: the LED's brightness follows the fader position.</summary>
+    public bool LedFollowsValue
+    {
+        get => _ledFollowsValue;
+        set { if (SetField(ref _ledFollowsValue, value)) LedLevelChangedCallback?.Invoke(this); }
+    }
+
+    public Action<SliderItemViewModel>? LedLevelChangedCallback { get; set; }
+
     public ObservableCollection<string> AvailableTargets { get; } = new();
 
     public bool IsSelected

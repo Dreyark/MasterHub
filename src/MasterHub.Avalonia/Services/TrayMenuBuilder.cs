@@ -21,15 +21,20 @@ public sealed class TrayMenuBuilder
     private readonly IStartupService? _startup;
     private readonly Action<string> _openFolder;
     private readonly Func<string, string, string> _text;
+    private readonly MasterHub.Core.Updates.IUpdateService? _updates;
+    private readonly Action<string> _openUrl;
 
     public TrayMenuBuilder(IProfileService? profiles, Action<string>? activateProfile, IStartupService? startup,
-        Action<string>? openFolder = null, Func<string, string, string>? text = null)
+        Action<string>? openFolder = null, Func<string, string, string>? text = null,
+        MasterHub.Core.Updates.IUpdateService? updates = null, Action<string>? openUrl = null)
     {
         _profiles = profiles;
         _activateProfile = activateProfile;
         _startup = startup;
         _openFolder = openFolder ?? OpenInExplorer;
         _text = text ?? ((key, fallback) => LocalizationService.Instance.GetString(key, fallback));
+        _updates = updates;
+        _openUrl = openUrl ?? OpenInBrowser;
     }
 
     /// <summary>The folder with profiles, settings and media.</summary>
@@ -39,9 +44,43 @@ public sealed class TrayMenuBuilder
     /// <summary>Adds the profile submenu, the autostart switch and the data folder entry to <paramref name="menu"/>.</summary>
     public void AddTo(NativeMenu menu)
     {
+        if (_updates != null) menu.Add(BuildUpdateItem());
         if (_profiles != null && _activateProfile != null) menu.Add(BuildProfilesItem());
         if (_startup != null) menu.Add(BuildAutostartItem());
         menu.Add(BuildFolderItem());
+    }
+
+    // ── update available ────────────────────────────────────────────────────────────────────
+
+    /// <summary>"Update to x.y.z…": only visible while the update check found a newer version; a click opens the release page (nothing is installed).</summary>
+    private NativeMenuItem BuildUpdateItem()
+    {
+        var item = new NativeMenuItem();
+        ApplyUpdate(item, _updates!.Last);
+        item.Command = new RelayCommand(() =>
+        {
+            string? url = _updates.Last?.Url;
+            if (IsReleasePage(url)) _openUrl(url!);
+        });
+        _updates.Changed += result => global::Avalonia.Threading.Dispatcher.UIThread.Post(() => ApplyUpdate(item, result));
+        return item;
+    }
+
+    private void ApplyUpdate(NativeMenuItem item, MasterHub.Core.Updates.UpdateResult? result)
+    {
+        bool show = result is { IsUpdate: true } && IsReleasePage(result.Url);
+        item.IsVisible = show;
+        if (show) item.Header = string.Format(_text("Tray_UpdateTo", "Update to {0}…"), result!.LatestVersion);
+    }
+
+    /// <summary>Only an https page on github.com is ever opened from the tray (the service already limits the address; this is the second check).</summary>
+    private static bool IsReleasePage(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.Host == "github.com";
+
+    private static void OpenInBrowser(string url)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception ex) { MasterHub.Core.Diagnostics.AppLog.Write($"Could not open the release page: {ex.GetType().Name}"); }
     }
 
     // ── profiles ────────────────────────────────────────────────────────────────────────────

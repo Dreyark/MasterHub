@@ -1,0 +1,57 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MasterHub.Avalonia.ViewModels"
+        xmlns:loc="using:MasterHub.Avalonia.Localization"
+        x:Class="MasterHub.Avalonia.Views.Pages.WhatsNewWindow"
+        x:DataType="vm:WhatsNewViewModel"
+        Title="MasterHub"
+        Width="520" Height="540"
+        MinWidth="380" MinHeight="300"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource MainBgBrush}">
+
+    <!-- "Co nowego" (T-32): zmiany od ostatnio widzianej wersji, z dziennika zmian wbudowanego w program. Pokazywane raz. -->
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Border Grid.Row="0" Background="{StaticResource PanelBgBrush}" Padding="18,14"
+                BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
+            <TextBlock Text="{Binding Title}" Classes="h3" TextWrapping="Wrap" />
+        </Border>
+
+        <ScrollViewer Grid.Row="1" Padding="18,12">
+            <ItemsControl ItemsSource="{Binding Releases}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:WhatsNewReleaseViewModel">
+                        <StackPanel Spacing="6" Margin="0,0,0,16">
+                            <TextBlock Text="{Binding Header}" FontWeight="SemiBold" FontSize="13"
+                                       Foreground="{StaticResource AccentPrimaryBrush}" />
+                            <TextBlock Text="{Binding Intro}" Classes="dim" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding HasIntro}" />
+                            <ItemsControl ItemsSource="{Binding Groups}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:WhatsNewGroupViewModel">
+                                        <StackPanel Spacing="3" Margin="0,4,0,0">
+                                            <TextBlock Text="{Binding Title}" Classes="caption" />
+                                            <ItemsControl ItemsSource="{Binding Items}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="x:String">
+                                                        <Grid ColumnDefinitions="Auto,*" Margin="0,2">
+                                                            <TextBlock Grid.Column="0" Text="•" Margin="0,0,8,0" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding}" FontSize="11.5" TextWrapping="Wrap" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <Border Grid.Row="2" Padding="18,12" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0">
+            <Button Classes="accentBtn" HorizontalAlignment="Right" Command="{Binding CloseCommand}" Content="{loc:Loc WhatsNew_Close}" />
+        </Border>
+    </Grid>
+</Window>

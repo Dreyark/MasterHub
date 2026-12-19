@@ -151,6 +151,7 @@ public partial class CanvasViewModel
         startupTimer.Tick += (s, e) =>
         {
             _suppressAudioOnStartup = false;
+            RefreshKnobLevels(push: true);   // T-18: the rings that follow the volume show it now that the audio may be read
             startupTimer.Stop();
         };
         startupTimer.Start();
@@ -322,6 +323,7 @@ public partial class CanvasViewModel
             slider.ColorChangedCallback = OnSliderColorChanged;
             slider.BrightnessChangedCallback = OnSliderBrightnessChanged;
             slider.TargetChangedCallback = OnSliderTargetChanged;
+            slider.LedLevelChangedCallback = OnSliderLedLevelChanged;
             Sliders.Add(slider);
         }
 
@@ -369,6 +371,8 @@ public partial class CanvasViewModel
             knob.ColorChangedCallback = OnKnobColorChanged;
             knob.BrightnessChangedCallback = OnKnobBrightnessChanged;
             knob.LedModeChangedCallback = OnKnobLedModeChanged;
+            knob.LooksChangedCallback = OnKnobLooksChanged;
+            knob.LedLevelChangedCallback = OnKnobLedLevelChanged;
             Knobs.Add(knob);
         }
 
@@ -383,6 +387,7 @@ public partial class CanvasViewModel
         Dial.ActionChangedCallback = OnDialActionChanged;
         Dial.ColorChangedCallback = OnDialColorChanged;
         Dial.BrightnessChangedCallback = OnDialBrightnessChanged;
+        Dial.LooksChangedCallback = OnDialLooksChanged;
         Dial.ImageChangedCallback = OnDialImageChanged;
     }
 }

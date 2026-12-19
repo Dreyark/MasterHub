@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MasterHub.Avalonia.ViewModels"
              xmlns:loc="using:MasterHub.Avalonia.Localization"
+             xmlns:ins="using:MasterHub.Avalonia.Views.Inspector"
              x:Class="MasterHub.Avalonia.Views.Inspector.KnobInspectorView"
              x:DataType="vm:KnobItemViewModel">
 
@@ -51,6 +52,8 @@
                 <TextBlock Text="{Binding PressActionDisplayName}" FontWeight="SemiBold" FontSize="11.5"
                            Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" />
             </Border>
+            <!-- T-05: Hold i Double kliknięcia obok zwykłego kliknięcia -->
+            <ins:ControlGesturesView DataContext="{Binding Gestures}" Margin="0,6,0,0" />
         </StackPanel>
 
         <!-- Podświetlenie LED Ring: Tryb, Kolor, Jasność -->
@@ -91,10 +94,16 @@
                                Foreground="{StaticResource AccentPrimaryBrush}" VerticalAlignment="Center" />
                 </Grid>
                 <Slider Minimum="0" Maximum="100" Value="{Binding Brightness}" />
+                <CheckBox IsChecked="{Binding LedFollowsValue, Mode=TwoWay}" Content="{loc:Loc Led_FollowsValue}" ToolTip.Tip="{loc:Loc Led_FollowsValueKnob}" />
 
                 <!-- Podgląd LED Ring -->
                 <Border Height="16" CornerRadius="8" Background="{Binding ColorBrush}" BoxShadow="0 0 12 2 #50A855F7" />
             </StackPanel>
+        </Border>
+
+        <!-- T-12: reguły "Gdy..." -->
+        <Border Classes="inspectorSection">
+            <ins:ControlLooksView DataContext="{Binding Looks}" />
         </Border>
     </StackPanel>
 </UserControl>

@@ -43,6 +43,7 @@ public partial class CanvasViewModel
         int prevPercent = slider.Percent;
         slider.RawValue = raw;
         slider.Percent = percent;
+        if (slider.LedFollowsValue && percent != prevPercent) PushSliderLed(slider);   // T-18: the LED follows the fader (the scheduler spaces the sends)
 
         // Absolutnie NIE dotykaj audio Windows podczas startu programu i inicjalizacji urządzeń
         if (_suppressAudioOnStartup) return;
@@ -165,6 +166,7 @@ public partial class CanvasViewModel
             knob.LastDirection = delta > 0 ? "CW ▶" : "CCW ◀";
             knob.IsActivityActive = true;
             ExecuteRollerAction(EffectiveRotateAction(knob.RotateAction, knob.RotateModes, knob.ModeIndex), delta);
+            if (knob.LedFollowsValue) ScheduleKnobLevelRefresh();   // T-18: the volume the turn set
         }
     }
 
@@ -177,6 +179,12 @@ public partial class CanvasViewModel
             if (isPressed && knob.RotateAction == RollerActionType.Modes)
             {
                 knob.ModeIndex = NextMode(knob.RotateModes, knob.ModeIndex);   // T-17 i: a press moves to the next mode
+                return;
+            }
+            if (knob.Gestures.HasAny && knob.RotateAction != RollerActionType.Modes)
+            {
+                // T-05: Press + Hold and/or Double on the knob's click: the engine tells them apart (the tap waits for the release)
+                _keyInteractionEngine.HandleGestureEvent(KnobGestureBase + knobIndex, isPressed, knob.Gestures.Bindings);
                 return;
             }
             if (isPressed && knob.PressAction != DeckActionType.None)
@@ -207,6 +215,11 @@ public partial class CanvasViewModel
             if (isPressed && Dial.RotateAction == RollerActionType.Modes)
             {
                 Dial.ModeIndex = NextMode(Dial.RotateModes, Dial.ModeIndex);
+                return;
+            }
+            if (Dial.Gestures.HasAny && Dial.RotateAction != RollerActionType.Modes)
+            {
+                _keyInteractionEngine.HandleGestureEvent(DialGestureId, isPressed, Dial.Gestures.Bindings);
                 return;
             }
             if (isPressed && Dial.PressAction != DeckActionType.None)

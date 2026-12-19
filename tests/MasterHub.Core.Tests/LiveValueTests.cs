@@ -545,4 +545,43 @@ public sealed class LiveValueTests : IDisposable
 
         Assert.Equal(2, changes);
     }
+
+    [Fact]
+    public async Task Calendar_BlinksInTheLastFiveMinutes_ButNotEarlierAndNotWhileTheEventRuns()
+    {
+        var (service, http, _, advance) = Create();
+        // an event 20 minutes after the fake "now" (12:00 UTC), one hour long
+        http.Body = _ => Ics(Event("e", "20261113T122000Z", "20261113T132000Z", "Review"));
+        var key = new LiveValueSettings { Kind = LiveValueSourceKind.CalendarNext, Url = "https://cal.test/me.ics", RefreshSeconds = 60 };
+        service.SetDemand(new[] { key });
+
+        await service.TickAsync();                                                  // 20 min to go
+        Assert.False(service.GetReading(key).Imminent);
+        Assert.False(LiveValueFormatter.Render(service.GetReading(key), key).Blink);
+
+        advance(TimeSpan.FromMinutes(14));
+        await service.TickAsync();                                                  // 6 min to go
+        Assert.False(service.GetReading(key).Imminent);
+
+        advance(TimeSpan.FromMinutes(2));
+        await service.TickAsync();                                                  // 4 min to go
+        Assert.True(service.GetReading(key).Imminent);
+        Assert.True(LiveValueFormatter.Render(service.GetReading(key), key).Blink);
+
+        advance(TimeSpan.FromMinutes(5));
+        await service.TickAsync();                                                  // the event runs: "Now", no blink
+        Assert.Equal("Now", service.GetReading(key).Raw);
+        Assert.False(service.GetReading(key).Imminent);
+    }
+
+    [Fact]
+    public void OnlyACalendarReading_CanBlink_AndThePressTargetIsNotPartOfTheSource()
+    {
+        var web = Web();
+        Assert.False(LiveValueFormatter.Render(new LiveReading(LiveReadingState.Ok, "5", 5), web).Blink);
+
+        var opens = Web();
+        opens.PressOpens = "https://dash.test/";
+        Assert.Equal(web.SourceId(), opens.SourceId());                             // what a press opens never changes what is fetched
+    }
 }

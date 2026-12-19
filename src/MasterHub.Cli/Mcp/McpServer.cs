@@ -161,6 +161,17 @@ public sealed class McpServer
             ("list_profiles", Schema("The profiles and which one is on the deck.", new JsonObject())),
             ("get_profile", Schema("One profile as JSON (credentials removed).", new JsonObject { ["profile"] = Profile() })),
             ("activate_profile", Schema("Put a profile on the deck.", new JsonObject { ["profile"] = Str("Profile name or id.") }, "profile")),
+            ("preview_key", Schema("Look at a key before saving it: returns the picture the deck would show (72x72), without changing anything. Takes the same fields as set_control, so a refused design is refused here too.",
+                new JsonObject
+                {
+                    ["control"] = Str("keys.0 … keys.14; leave out to preview as keys.0."),
+                    ["action"] = Str("A DeckActionType name from list_actions."),
+                    ["parameter"] = Str("The action parameter, as in set_control."),
+                    ["title"] = Str("Label, up to 12 characters fit the LCD."),
+                    ["subtitle"] = Str("Second line."),
+                    ["background"] = Str("#rrggbb"),
+                    ["text_color"] = Str("#rrggbb")
+                })),
             ("set_control", Schema("Change one key. A change without 'action' only changes how the key looks and keeps what it does. All or nothing: a refused change says why.",
                 new JsonObject
                 {
@@ -201,6 +212,8 @@ public sealed class McpServer
 
         try
         {
+            if (name == "preview_key") return await PreviewKeyAsync(arguments, ct);
+
             string text = name switch
             {
                 "design_guide" => DesignGuide.Text,
@@ -285,6 +298,32 @@ public sealed class McpServer
             default:
                 throw new McpException(-32602, $"Unknown tool: {name}");
         }
+    }
+
+    /// <summary>The picture of a key as an MCP <c>image</c> block (so the model can look at it) plus a line of text; nothing is changed.</summary>
+    private async Task<JsonObject> PreviewKeyAsync(JsonObject a, CancellationToken ct)
+    {
+        using var client = _connect();
+        var change = new ControlChange
+        {
+            Control = Text(a, "control") ?? "keys.0",
+            Action = Text(a, "action"),
+            Parameter = Text(a, "parameter"),
+            Title = Text(a, "title"),
+            Subtitle = Text(a, "subtitle"),
+            BackgroundColorHex = Text(a, "background"),
+            TextColorHex = Text(a, "text_color")
+        };
+
+        var preview = await client.PreviewKeyAsync(change, ct);
+        string warnings = preview.Warnings is { Count: > 0 } ? " Warnings: " + string.Join(" ", preview.Warnings) : "";
+        return new JsonObject
+        {
+            ["content"] = new JsonArray(
+                new JsonObject { ["type"] = "image", ["data"] = preview.Data, ["mimeType"] = "image/png" },
+                new JsonObject { ["type"] = "text", ["text"] = $"{change.Control} as the deck would show it ({preview.Width}x{preview.Height}). Nothing was saved." + warnings }),
+            ["isError"] = false
+        };
     }
 
     private static async Task<ApiProfile> ResolveAsync(ILocalApiClient client, string? query, CancellationToken ct, bool required = false)

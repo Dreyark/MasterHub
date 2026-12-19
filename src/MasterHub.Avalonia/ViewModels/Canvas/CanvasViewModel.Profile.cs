@@ -284,6 +284,7 @@ public partial class CanvasViewModel
             else
             {
                 StopPanorama();
+                BlankPanelAfterWallpaper();   // a page or profile without wallpaper must not inherit the margins of the one before
                 for (int i = 0; i < Keys.Count; i++)
                 {
                     RenderKeyVisual(Keys[i], sendToHardware: true);
@@ -306,6 +307,7 @@ public partial class CanvasViewModel
 
         ClearEditHistory(); // undo does not cross a profile switch
         _lightsOverride = false; // lights set from the CLI last until the profile changes
+        _lightingTargets.Clear(); // so do the effects of "Lighting effect" keys (T-18)
 
         if (saveCurrent && _hasLoadedProfile)
         {
@@ -335,6 +337,7 @@ public partial class CanvasViewModel
                     targetSlider.SelectedTarget = s.DisplayTarget;
                     targetSlider.ColorHex = string.IsNullOrEmpty(s.ColorHex) ? "#38BDF8" : s.ColorHex;
                     targetSlider.Brightness = (byte)Math.Clamp(s.Brightness, 0, 100);
+                    targetSlider.LedFollowsValue = s.LedFollowsValue;
                 }
             }
 
@@ -360,6 +363,9 @@ public partial class CanvasViewModel
                         targetKnob.RotateModes = k.RotateModes ?? "";
                         targetKnob.PressAction = k.PressAction;
                         targetKnob.PressActionParameter = k.PressActionParameter;
+                        targetKnob.Gestures.Load(k.Gestures);
+                        targetKnob.Looks.Load(k.LookRules);
+                        targetKnob.LedFollowsValue = k.LedFollowsValue;
                         targetKnob.LedMode = k.LedMode;
                         if (!string.IsNullOrEmpty(k.ColorHex)) targetKnob.ColorHex = k.ColorHex;
                         targetKnob.Brightness = (byte)Math.Clamp(k.Brightness, 0, 100);
@@ -374,6 +380,8 @@ public partial class CanvasViewModel
                 Dial.RotateModes = profile.Dial.RotateModes ?? "";
                 Dial.PressAction = profile.Dial.PressAction;
                 Dial.PressActionParameter = profile.Dial.PressActionParameter;
+                Dial.Gestures.Load(profile.Dial.Gestures);
+                Dial.Looks.Load(profile.Dial.LookRules);
                 if (!string.IsNullOrEmpty(profile.Dial.ColorHex)) Dial.ColorHex = profile.Dial.ColorHex;
                 Dial.Brightness = (byte)Math.Clamp((int)profile.Dial.Brightness, 0, 100);
                 Dial.ImagePath = profile.Dial.ImagePath;

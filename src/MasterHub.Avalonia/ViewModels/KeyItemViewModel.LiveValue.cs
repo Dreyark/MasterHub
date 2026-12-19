@@ -46,6 +46,7 @@ public sealed partial class LiveValueEditor : ObservableObject
     public string Before { get => Model.Before; set { Model.Before = value ?? ""; Touch(nameof(Before)); } }
     public string After { get => Model.After; set { Model.After = value ?? ""; Touch(nameof(After)); } }
     public int Decimals { get => Model.Decimals; set { Model.Decimals = Math.Clamp(value, -1, 10); Touch(nameof(Decimals)); } }
+    public string PressOpens { get => Model.PressOpens; set { Model.PressOpens = value?.Trim() ?? ""; Touch(nameof(PressOpens)); } }
 
     public string WarnAtText { get => Show(Model.WarnAt); set { Model.WarnAt = Parse(value); Touch(nameof(WarnAtText)); } }
     public string AlertAtText { get => Show(Model.AlertAt); set { Model.AlertAt = Parse(value); Touch(nameof(AlertAtText)); } }
@@ -116,11 +117,18 @@ public partial class KeyItemViewModel
     /// <summary>How serious the shown value is (not saved): colours the key.</summary>
     public LiveSeverity LiveSeverity { get; set; }
 
-    /// <summary>The background the key is drawn with: the severity colour while a warning/alert holds, otherwise the chosen one.</summary>
+    /// <summary>The next calendar event is about to start (not saved): the key blinks orange.</summary>
+    public bool LiveBlink { get; set; }
+
+    /// <summary>The "on" half of the blink (not saved); flipped about once a second by the canvas while <see cref="LiveBlink"/> holds.</summary>
+    public bool LiveBlinkOn { get; set; }
+
+    /// <summary>The background the key is drawn with: the severity colour while a warning/alert holds, orange on the "on" half of a blink, otherwise the chosen one.</summary>
     public string RenderBackgroundHex => LiveSeverity switch
     {
         LiveSeverity.Alert => "#B3261E",
         LiveSeverity.Warning => "#B45309",
+        _ when LiveBlink && LiveBlinkOn => "#B45309",
         _ => TimerBackground ?? AppliedLook.Background ?? BackgroundColorHex
     };
 
@@ -182,5 +190,7 @@ public partial class KeyItemViewModel
         LiveSettings = new LiveValueSettings();
         _liveEditor = null;
         LiveSeverity = LiveSeverity.Normal;
+        LiveBlink = false;
+        LiveBlinkOn = false;
     }
 }

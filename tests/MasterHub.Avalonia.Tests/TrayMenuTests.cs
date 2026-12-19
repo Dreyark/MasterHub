@@ -141,4 +141,58 @@ public class TrayMenuTests : IDisposable
     {
         Assert.Single(Build(null, null, null, _ => { }).Items);
     }
+
+    private sealed class FakeUpdates : MasterHub.Core.Updates.IUpdateService
+    {
+        public MasterHub.Core.Updates.UpdateResult? Last { get; set; }
+        public event Action<MasterHub.Core.Updates.UpdateResult>? Changed;
+        public bool IsCheckDue() => false;
+        public Task<MasterHub.Core.Updates.UpdateResult> CheckAsync(bool userAsked, CancellationToken ct = default) => Task.FromResult(Last!);
+        public void Raise(MasterHub.Core.Updates.UpdateResult result) { Last = result; Changed?.Invoke(result); }
+    }
+
+    private static MasterHub.Core.Updates.UpdateResult Found(string version, string url) =>
+        new(MasterHub.Core.Updates.UpdateOutcome.Available, version, url, "notes", null, DateTime.UtcNow);
+
+    [AvaloniaFact]
+    public void TheUpdateEntry_IsHiddenUntilANewerVersionIsFound_AndOpensOnlyTheReleasePage()
+    {
+        var updates = new FakeUpdates();
+        var opened = new List<string>();
+        var menu = new NativeMenu();
+        new TrayMenuBuilder(null, null, null, _ => { }, (_, fallback) => fallback, updates, opened.Add).AddTo(menu);
+
+        var item = Item(menu, 0);
+        Assert.False(item.IsVisible);                                    // nothing found yet: no entry in the tray
+
+        updates.Raise(Found("1.2.0", "https://github.com/owner/repo/releases/tag/v1.2.0"));
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.True(item.IsVisible);
+        Assert.Equal("Update to 1.2.0…", item.Header);
+
+        Click(item);
+        Assert.Equal(new[] { "https://github.com/owner/repo/releases/tag/v1.2.0" }, opened);   // opens the page, installs nothing
+    }
+
+    [AvaloniaFact]
+    public void TheUpdateEntry_NeverOpensAnAddressOutsideGitHub_AndHidesWhenUpToDate()
+    {
+        var updates = new FakeUpdates { Last = Found("9.9.9", "https://evil.test/setup.exe") };
+        var opened = new List<string>();
+        var menu = new NativeMenu();
+        new TrayMenuBuilder(null, null, null, _ => { }, (_, fallback) => fallback, updates, opened.Add).AddTo(menu);
+
+        var item = Item(menu, 0);
+        Assert.False(item.IsVisible);                                    // an address we do not trust is not offered
+        Click(item);
+        Assert.Empty(opened);
+
+        updates.Raise(Found("1.2.0", "https://github.com/owner/repo/releases"));
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.True(item.IsVisible);
+
+        updates.Raise(new MasterHub.Core.Updates.UpdateResult(MasterHub.Core.Updates.UpdateOutcome.UpToDate, "1.2.0", null, null, null, DateTime.UtcNow));
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.False(item.IsVisible);
+    }
 }

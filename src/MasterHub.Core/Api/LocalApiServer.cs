@@ -53,7 +53,7 @@ public sealed class LocalApiOptions
 /// rejected (a web page must never drive the deck, cf. F-04) and so is any <c>Host</c> other than the loopback address
 /// with this port (DNS rebinding); bodies are capped; only JSON is accepted.
 /// </remarks>
-public sealed class LocalApiServer : ILocalApiServer
+public sealed partial class LocalApiServer : ILocalApiServer
 {
     private readonly IProfileService _profiles;
     private readonly ISecretProtectionService _secrets;
@@ -308,6 +308,8 @@ public sealed class LocalApiServer : ILocalApiServer
                 return PostState(body);
             case "agent" when seg.Length == 2 && method == "POST":
                 return PostAgent(body);
+            case "preview" when seg.Length == 2:
+                return method == "POST" ? PostPreview(body, assistant) : (405, new { error = "method not allowed" });
             case "lights" when seg.Length == 2:
                 return method == "POST" ? PostLights(body) : (405, new { error = "method not allowed" });
             case "profiles":

@@ -32,17 +32,20 @@ public sealed partial class TrayService : ITrayService
     private readonly MasterHub.Core.Profiles.IProfileService? _profileStore;
     private readonly MasterHub.Avalonia.ViewModels.Pages.ProfilesPageViewModel? _profilesPage;
     private readonly MasterHub.Core.SystemControl.IStartupService? _startup;
+    private readonly MasterHub.Core.Updates.IUpdateService? _updates;
 
     public TrayService(CanvasViewModel canvas, MasterHub.Core.Profiles.ISmartProfileService? smartProfiles = null,
         MasterHub.Core.Profiles.IProfileService? profileStore = null,
         MasterHub.Avalonia.ViewModels.Pages.ProfilesPageViewModel? profilesPage = null,
-        MasterHub.Core.SystemControl.IStartupService? startup = null)
+        MasterHub.Core.SystemControl.IStartupService? startup = null,
+        MasterHub.Core.Updates.IUpdateService? updates = null)
     {
         _canvas = canvas ?? throw new ArgumentNullException(nameof(canvas));
         _smart = smartProfiles;
         _profileStore = profileStore;
         _profilesPage = profilesPage;
         _startup = startup;
+        _updates = updates;
     }
 
     /// <summary>Switches to a profile picked in the tray menu, the same way a click on the Profiles page does.</summary>
@@ -77,7 +80,7 @@ public sealed partial class TrayService : ITrayService
 
         menu.Add(openItem);
         menu.Add(new NativeMenuItemSeparator());
-        new TrayMenuBuilder(_profileStore, _profilesPage != null ? ActivateFromTray : null, _startup).AddTo(menu);
+        new TrayMenuBuilder(_profileStore, _profilesPage != null ? ActivateFromTray : null, _startup, updates: _updates).AddTo(menu);
         AddAutoSwitchItem(menu);
         menu.Add(new NativeMenuItemSeparator());
         menu.Add(exitItem);

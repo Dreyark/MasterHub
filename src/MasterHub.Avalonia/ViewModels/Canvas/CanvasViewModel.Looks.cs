@@ -30,7 +30,7 @@ public partial class CanvasViewModel
         var demand = LookDemandResult.None;
         foreach (var key in Keys)
             demand = demand.Merge(LookDemand.For(key.LookRules, key.CustomTitle, key.CustomSubtitle, key.ActiveCustomTitle, key.ActiveCustomSubtitle));
-        return demand;
+        return demand.Merge(CollectControlLookDemand());   // T-12: the rules of the knobs and the dial too
     }
 
     /// <summary>Starts the evaluator only when some key on the view has rules or tokens; stops it when none has (then it costs nothing).</summary>
@@ -65,6 +65,8 @@ public partial class CanvasViewModel
         {
             if (RefreshLook(key, signals)) RenderKeyVisual(key, sendToHardware: true);
         }
+
+        EvaluateControlLooks(signals);
     }
 
     /// <summary>Evaluates the rules and the tokens of one key. <c>true</c> = its look changed and the picture has to be redrawn.</summary>

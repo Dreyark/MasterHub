@@ -90,6 +90,7 @@ public partial class App
         services.AddSingleton<MasterHub.Core.Profiles.Auto.IAssistSettingsStore>(sp =>
             new MasterHub.Core.Profiles.Auto.AssistSettingsStore(sp.GetRequiredService<IProfileService>()));
         services.AddSingleton<MasterHub.Core.Profiles.Auto.IAppUsageService>(_ => new MasterHub.Core.Profiles.Auto.AppUsageService());
+        services.AddSingleton<MasterHub.Core.Apps.IRecentAppsService>(_ => new MasterHub.Core.Apps.RecentAppsService());
         services.AddSingleton<MasterHub.Core.Profiles.Auto.IPressCounter>(sp =>
         {
             var store = sp.GetRequiredService<MasterHub.Core.Profiles.Auto.IAssistSettingsStore>();

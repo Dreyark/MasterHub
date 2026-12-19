@@ -25,6 +25,8 @@
   <ItemGroup>
     <EmbeddedResource Include="Profiles\Templates\*.json" />
     <EmbeddedResource Include="Rendering\Icons\lucide.txt.gz" LogicalName="MasterHub.Core.Rendering.Icons.lucide.txt.gz" />
+    <!-- "What's new" (T-32) reads the changelog of the program itself, so it needs no network -->
+    <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="MasterHub.Core.CHANGELOG.md" />
     <EmbeddedResource Include="Localization\Locales\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </EmbeddedResource>

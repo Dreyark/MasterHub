@@ -26,6 +26,11 @@ public partial class CanvasViewModel
     /// <summary>Runs what a recognised gesture of a key does: the tap is the key's own action, Hold and Double are its extra bindings.</summary>
     internal void RunGesture(int keyIndex, KeyGesture gesture)
     {
+        if (keyIndex >= KnobGestureBase)
+        {
+            RunControlGesture(keyIndex, gesture);   // a knob's or the dial's click, not a key
+            return;
+        }
         if (keyIndex < 0 || keyIndex >= Keys.Count) return;
         var key = Keys[keyIndex];
         CountPress(key);   // T-37: counted only when the user turned counting on
@@ -79,6 +84,69 @@ public partial class CanvasViewModel
         {
             key.IsActiveToggleState = temp.IsActiveToggleState;
             RenderKeyVisual(key, sendToHardware: true);
+        }
+    }
+
+    // ── knob and dial clicks (T-05) ───────────────────────────────────────────────────────────
+    // The gesture engine tells controls apart by a number. Keys use 0..14, so a knob is 100 + its index and the dial is 200.
+
+    internal const int KnobGestureBase = 100;
+    internal const int DialGestureId = 200;
+
+    /// <summary>Runs what a recognised gesture of a knob's or the dial's click does: the tap is its own action, Hold and Double are its extra bindings.</summary>
+    internal void RunControlGesture(int controlId, KeyGesture gesture)
+    {
+        ControlGestures? extra;
+        DeckActionType tapAction;
+        string tapParameter;
+
+        if (controlId == DialGestureId && Dial != null)
+        {
+            extra = Dial.Gestures;
+            tapAction = Dial.PressAction;
+            tapParameter = Dial.PressActionParameter;
+        }
+        else if (controlId >= KnobGestureBase && controlId - KnobGestureBase < Knobs.Count)
+        {
+            var knob = Knobs[controlId - KnobGestureBase];
+            extra = knob.Gestures;
+            tapAction = knob.PressAction;
+            tapParameter = knob.PressActionParameter;
+        }
+        else
+        {
+            return;
+        }
+
+        switch (gesture)
+        {
+            case KeyGesture.Press:
+                RunControlBinding(tapAction, tapParameter, confirmedByHold: false);
+                break;
+            case KeyGesture.Hold:
+                RunControlBinding(extra.HoldAction, extra.HoldParameter, confirmedByHold: true);
+                break;
+            case KeyGesture.Double:
+                RunControlBinding(extra.DoubleAction, extra.DoubleParameter, confirmedByHold: false);
+                break;
+        }
+    }
+
+    /// <summary>Runs an action through the normal dispatcher on the shared virtual key. A destructive Hold was held for the confirmation time, so it needs no second question.</summary>
+    private void RunControlBinding(DeckActionType action, string parameter, bool confirmedByHold)
+    {
+        if (action == DeckActionType.None) return;
+
+        _virtualActionKey.AssignedAction = action;
+        _virtualActionKey.ActionParameter = parameter;
+        if (confirmedByHold && PowerActionGuard.IsDestructive(action)) _holdConfirmedKey = _virtualActionKey;
+        try
+        {
+            ExecuteKeyAction(_virtualActionKey);
+        }
+        finally
+        {
+            _holdConfirmedKey = null;
         }
     }
 }

@@ -457,7 +457,13 @@ public static partial class ButtonImageRenderer
         canvas.Restore();
 
         // 6. Ramka na krawędzi – tylko karta (kolor + tekst) albo włączony stan klawisza z obrazkiem bez własnej drugiej grafiki
-        if (!overlay && frame.ShouldDrawOutline(isPressed, isActiveState, showsActivePicture))
+        // A key with nothing on it (no action, picture or text, black background) is plain black, like the LCD of a deck that has no
+        // profile yet: the backlight is on and the key shows black, not a faint outline of a card.
+        bool isBlankKey = !hasValidImage && action == DeckActionType.None && !isPressed && !isActiveState &&
+                          string.IsNullOrWhiteSpace(finalTitle) && string.IsNullOrWhiteSpace(finalSub) &&
+                          bg.Red == 0 && bg.Green == 0 && bg.Blue == 0;
+
+        if (!overlay && !isBlankKey && frame.ShouldDrawOutline(isPressed, isActiveState, showsActivePicture))
         {
             float strokeWidth = (isPressed ? 3f : (isActiveState ? 2f : 1.5f)) * Scale;
             using var borderPaint = new SKPaint

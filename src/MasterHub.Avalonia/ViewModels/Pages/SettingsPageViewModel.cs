@@ -771,6 +771,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
 
     /// <summary>Karta kopii zapasowych (T-02).</summary>
     public BackupsCardViewModel Backups { get; }
+    public CrashGuardCardViewModel CrashGuard { get; }
 
     public SettingsPageViewModel(
         IMasterHubDeviceService deviceService,
@@ -804,6 +805,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
         _systemControl = systemControl ?? throw new ArgumentNullException(nameof(systemControl));
         _startupService = startupService ?? throw new ArgumentNullException(nameof(startupService));
         Backups = new BackupsCardViewModel(profileService, confirmDialog);
+        CrashGuard = new CrashGuardCardViewModel(profileService);
 
         var appSettings = _profileService.GetAppSettings();
         // T-34 #4: renew the autostart entry for the current program path at every start, and log what it is

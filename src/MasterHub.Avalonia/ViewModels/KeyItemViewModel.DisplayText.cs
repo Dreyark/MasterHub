@@ -99,6 +99,7 @@ public partial class KeyItemViewModel
                 DeckActionType.ForegroundAppVolumeDown => loc.GetString("Deck_AppVolDown", "APP −"),
                 DeckActionType.ForegroundAppMute => loc.GetString("Deck_AppMute", "APP MUTE"),
                 DeckActionType.HttpRequest => loc.GetString("Deck_Http", "URL"),
+                DeckActionType.LightingEffect => loc.GetString("Deck_Lighting", "LED"),
                 DeckActionType.VolumeUp => loc.GetString("Deck_VolUp", "GŁOŚNIEJ"),
                 DeckActionType.VolumeDown => loc.GetString("Deck_VolDown", "CISZEJ"),
                 DeckActionType.Screenshot => loc.GetString("Deck_Screenshot", "ZRZUT"),
@@ -444,6 +445,7 @@ public partial class KeyItemViewModel
         DeckActionType.ForegroundAppVolumeDown => "🔉",
         DeckActionType.ForegroundAppMute => "🔇",
         DeckActionType.HttpRequest => "🌐",
+        DeckActionType.LightingEffect => "💡",
         DeckActionType.VolumeUp => "🔊",
         DeckActionType.VolumeDown => "🔉",
         DeckActionType.Screenshot => "📸",
@@ -650,7 +652,7 @@ public partial class KeyItemViewModel
     };
 
     public bool RequiresActionParameter => AssignedAction is
-        DeckActionType.TypeText or DeckActionType.HttpRequest or
+        DeckActionType.TypeText or DeckActionType.HttpRequest or DeckActionType.LightingEffect or
         DeckActionType.MediaSeekForward or DeckActionType.MediaSeekBackward or
         DeckActionType.ForegroundAppVolumeUp or DeckActionType.ForegroundAppVolumeDown or
         DeckActionType.OpenApplication or
@@ -710,6 +712,7 @@ public partial class KeyItemViewModel
                 DeckActionType.Delay => loc.GetString("ParamLabel_Delay", "Czas opóźnienia w milisekundach (ms):"),
                 DeckActionType.TypeText => loc.GetString("ParamLabel_TypeText", "Text to type (the clipboard is not used):"),
                 DeckActionType.HttpRequest => loc.GetString("ParamLabel_Http", "[METHOD] URL [| body]:"),
+                DeckActionType.LightingEffect => loc.GetString("ParamLabel_Lighting", "target:effect[:#rrggbb][:speed]"),
                 DeckActionType.MediaSeekForward or DeckActionType.MediaSeekBackward => loc.GetString("ParamLabel_Seek", "Player (empty = the program on top; e.g. vlc-short):"),
                 DeckActionType.ForegroundAppVolumeUp or DeckActionType.ForegroundAppVolumeDown => loc.GetString("ParamLabel_AppVolStep", "Step in % (empty = 5):"),
                 DeckActionType.GoToPage => loc.GetString("ParamLabel_GoToPage", "Numer strony (np. 1, 2, 3):"),
@@ -756,6 +759,7 @@ public partial class KeyItemViewModel
                 DeckActionType.Delay => loc.GetString("ParamWatermark_Delay", "np. 500 lub 1000"),
                 DeckActionType.TypeText => loc.GetString("ParamWatermark_TypeText", "e.g. Hello, thanks for watching!"),
                 DeckActionType.HttpRequest => loc.GetString("ParamWatermark_Http", "e.g. POST http://127.0.0.1:8080/api | {\"on\":true}"),
+                DeckActionType.LightingEffect => loc.GetString("ParamWatermark_Lighting", "e.g. base:breathing:#ff0000:60  or  all:profile"),
                 DeckActionType.MediaSeekForward or DeckActionType.MediaSeekBackward => loc.GetString("ParamWatermark_Seek", "empty, vlc, vlc-short, youtube, spotify…"),
                 DeckActionType.ForegroundAppVolumeUp or DeckActionType.ForegroundAppVolumeDown => "5",
                 DeckActionType.GoToPage => loc.GetString("ParamWatermark_GoToPage", "np. 2"),

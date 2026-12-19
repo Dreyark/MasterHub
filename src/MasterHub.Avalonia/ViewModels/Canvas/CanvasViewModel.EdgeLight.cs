@@ -13,9 +13,9 @@ public partial class CanvasViewModel
     private bool _lightsOverride;
 
     /// <summary>Colour, effect and speed of the profile's own edge light go to the base (the status light, if any, wins).</summary>
-    private void ApplyBaseEdge()
+    internal void ApplyBaseEdge()
     {
-        if (_statusLight != null || _lightsOverride) return;
+        if (_statusLight != null || _lightsOverride || _lightingTargets.Contains(MasterHub.Core.Actions.LightingTarget.Base)) return;
 
         if (global::Avalonia.Media.Color.TryParse(BaseStation.ColorHex, out var col))
         {
@@ -71,6 +71,7 @@ public partial class CanvasViewModel
             MicMuted = vm.StatusMicMuted,
             ObsLive = vm.StatusObsLive,
             DiscordMuted = vm.StatusDiscordMuted,
+            Calls = vm.StatusCalls,
             Attention = settings.StatusLights.Attention,
             Ready = settings.StatusLights.Ready
         };

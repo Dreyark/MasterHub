@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MasterHub.Avalonia.ViewModels"
+             xmlns:loc="using:MasterHub.Avalonia.Localization"
+             x:Class="MasterHub.Avalonia.Views.Inspector.ControlGesturesView"
+             x:DataType="vm:ControlGestures">
+    <!-- T-05: Hold i Double kliknięcia pokrętła / dialu obok zwykłego kliknięcia (Press). -->
+    <StackPanel Spacing="6">
+        <TextBlock Text="{loc:Loc Gesture_Hold}" Classes="caption" />
+        <ComboBox ItemsSource="{x:Static vm:ControlGestures.Options}" SelectedItem="{Binding SelectedHoldOption, Mode=TwoWay}"
+                  HorizontalAlignment="Stretch" FontSize="11" />
+        <TextBox Text="{Binding HoldParameter, Mode=TwoWay}" PlaceholderText="{loc:Loc ActionParam_Label}" IsVisible="{Binding HasHold}" />
+        <TextBlock Text="{loc:Loc Gesture_HoldHint}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" IsVisible="{Binding HasHold}" />
+
+        <TextBlock Text="{loc:Loc Gesture_Double}" Classes="caption" Margin="0,4,0,0" />
+        <ComboBox ItemsSource="{x:Static vm:ControlGestures.Options}" SelectedItem="{Binding SelectedDoubleOption, Mode=TwoWay}"
+                  HorizontalAlignment="Stretch" FontSize="11" />
+        <TextBox Text="{Binding DoubleParameter, Mode=TwoWay}" PlaceholderText="{loc:Loc ActionParam_Label}" IsVisible="{Binding HasDouble}" />
+        <TextBlock Text="{loc:Loc Gesture_DoubleHint}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" IsVisible="{Binding HasDouble}" />
+
+        <TextBlock Text="{loc:Loc ControlGesture_Waits}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" IsVisible="{Binding HasAny}" />
+    </StackPanel>
+</UserControl>

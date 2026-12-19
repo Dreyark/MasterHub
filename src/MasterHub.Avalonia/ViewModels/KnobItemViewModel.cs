@@ -40,9 +40,34 @@ public partial class KnobItemViewModel : ObservableObject, IDisposable
     public Action<KnobItemViewModel, byte>? BrightnessChangedCallback { get; set; }
     public Action<KnobItemViewModel, KnobLedMode>? LedModeChangedCallback { get; set; }
 
+    /// <summary>T-05: hold and double-press of the push button, next to the tap (<see cref="PressAction"/>).</summary>
+    public ControlGestures Gestures { get; } = new();
+
+    private bool _ledFollowsValue;
+
+    /// <summary>T-18 LED level: for a knob that sets the main volume, the ring's brightness follows the volume.</summary>
+    public bool LedFollowsValue
+    {
+        get => _ledFollowsValue;
+        set { if (SetField(ref _ledFollowsValue, value)) LedLevelChangedCallback?.Invoke(this); }
+    }
+
+    /// <summary>What the knob sets, 0-100 (not saved): the main volume. 100 until it is read.</summary>
+    public byte LedLevel { get; set; } = 100;
+
+    public Action<KnobItemViewModel>? LedLevelChangedCallback { get; set; }
+
+    /// <summary>T-12: "When" rules of the LED ring.</summary>
+    public ControlLooks Looks { get; } = new(() => LocalizationService.Instance.GetString("ControlLook_KnobHint", "While a condition holds the LED ring lights in this colour."));
+
+    /// <summary>The rules changed: the canvas shows the ring as it should be now and refreshes what the rules need.</summary>
+    public Action<KnobItemViewModel>? LooksChangedCallback { get; set; }
+
     public KnobItemViewModel()
     {
         _onLanguageChanged = _ => NotifyLanguageChanged();
+        Gestures.Changed = () => ActionChangedCallback?.Invoke(this);
+        Looks.Changed = () => LooksChangedCallback?.Invoke(this);
         LocalizationService.Instance.LanguageChanged += _onLanguageChanged;
     }
 

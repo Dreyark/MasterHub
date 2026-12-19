@@ -48,6 +48,7 @@ public sealed partial class AppPickerViewModel : ObservableObject
 {
     private readonly IInstalledAppsService? _installed;
     private readonly IAppIconExtractorService? _icons;
+    private readonly IRecentAppsService? _recent;
     private readonly List<AppPickerItemViewModel> _all = new();
     private readonly SemaphoreSlim _iconGate = new(2);
     private CancellationTokenSource _iconCts = new();
@@ -63,10 +64,11 @@ public sealed partial class AppPickerViewModel : ObservableObject
     /// <summary>Raised when the user picks an app.</summary>
     public event Action<AppPickerItemViewModel>? Picked;
 
-    public AppPickerViewModel(IInstalledAppsService? installed = null, IAppIconExtractorService? icons = null)
+    public AppPickerViewModel(IInstalledAppsService? installed = null, IAppIconExtractorService? icons = null, IRecentAppsService? recent = null)
     {
         _installed = installed;
         _icons = icons;
+        _recent = recent;
         if (_installed != null) _installed.Changed += () => Dispatcher.UIThread.Post(() => { if (IsOpen) Reload(); });
     }
 
@@ -128,6 +130,18 @@ public sealed partial class AppPickerViewModel : ObservableObject
         {
             if (seen.Add(app.ProcessName))
                 _all.Add(new AppPickerItemViewModel(app.ProcessName, app.ProcessName, app.ExePath, running));
+        }
+
+        // Programs that were in front lately but are not running now (a portable program, a game that was closed).
+        if (_recent != null)
+        {
+            string recentLabel = loc.GetString("Picker_Recent", "recently seen");
+            foreach (var app in _recent.Recent)
+            {
+                if (!seen.Add(app.ProcessName)) continue;
+                string title = string.IsNullOrWhiteSpace(app.LastTitle) ? app.ProcessName : app.LastTitle;
+                _all.Add(new AppPickerItemViewModel(title, app.ProcessName, app.ExePath, recentLabel));
+            }
         }
 
         if (_installed != null)

@@ -88,6 +88,9 @@ public class LiveValueSettings
     /// <summary>The largest sensible value (a dial draws a ring up to it).</summary>
     public double? Maximum { get; set; }
 
+    /// <summary>"Press opens": a web address, file, folder or program that a press opens besides refreshing the value (empty = nothing).</summary>
+    public string PressOpens { get; set; } = "";
+
     public bool IsConfigured => Kind switch
     {
         LiveValueSourceKind.WebAddress or LiveValueSourceKind.CalendarNext => !string.IsNullOrWhiteSpace(Url),
@@ -121,7 +124,8 @@ public class LiveValueSettings
 /// <param name="Raw">The value as text.</param>
 /// <param name="Numeric">The value as a number when it is one (thresholds and decimals use it).</param>
 /// <param name="Caption">Short explanation (weather word, event title).</param>
-public sealed record LiveReading(LiveReadingState State, string? Raw = null, double? Numeric = null, string? Caption = null)
+/// <param name="Imminent">A calendar event starts within <see cref="LiveValueFormatter.ImminentMinutes"/> minutes: the key blinks orange.</param>
+public sealed record LiveReading(LiveReadingState State, string? Raw = null, double? Numeric = null, string? Caption = null, bool Imminent = false)
 {
     public static LiveReading Loading { get; } = new(LiveReadingState.Loading);
     public static LiveReading SetUp { get; } = new(LiveReadingState.SetUp);
@@ -130,7 +134,8 @@ public sealed record LiveReading(LiveReadingState State, string? Raw = null, dou
 }
 
 /// <summary>What a key shows for a reading.</summary>
-public sealed record LiveDisplay(string Text, LiveSeverity Severity, double? Percent);
+/// <param name="Blink">The key blinks (orange, then its normal colour): the next calendar event is about to start.</param>
+public sealed record LiveDisplay(string Text, LiveSeverity Severity, double? Percent, bool Blink = false);
 
 /// <summary>Reads a value out of JSON by path (<c>a.b.0.c</c> and <c>a.b[0].c</c> both work).</summary>
 public static class JsonPathReader
@@ -185,6 +190,9 @@ public static class JsonPathReader
 /// <summary>Turns a reading into what the key shows: Before/After/Decimals, thresholds and the dial percentage.</summary>
 public static class LiveValueFormatter
 {
+    /// <summary>A calendar key blinks when the next event starts within this many minutes.</summary>
+    public const int ImminentMinutes = 5;
+
     public static LiveDisplay Render(LiveReading reading, LiveValueSettings settings)
     {
         switch (reading.State)
@@ -207,7 +215,7 @@ public static class LiveValueFormatter
         if (!string.IsNullOrWhiteSpace(reading.Caption)) text += " " + reading.Caption;
 
         double? percent = number is double v && settings.Maximum is > 0 ? Math.Clamp(v / settings.Maximum.Value, 0, 1) : null;
-        return new(text, number is double sev ? Evaluate(sev, settings) : LiveSeverity.Normal, percent);
+        return new(text, number is double sev ? Evaluate(sev, settings) : LiveSeverity.Normal, percent, reading.Imminent);
     }
 
     /// <summary>Warning / alert by the thresholds in the direction given by <see cref="LiveValueSettings.Worse"/>.</summary>

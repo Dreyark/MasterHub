@@ -262,6 +262,8 @@ public partial class CanvasViewModel
     {
         _timerTick?.Stop();
         _timerTick = null;
+        DisposeLiveBlink();
+        DisposeLedLevel();
         _timers.Expired -= OnTimerExpired;
     }
 }

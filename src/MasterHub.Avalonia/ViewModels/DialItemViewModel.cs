@@ -37,9 +37,20 @@ public partial class DialItemViewModel : ObservableObject, IDisposable
     public Action<DialItemViewModel, string?>? ImageChangedCallback { get; set; }
     public Action<DialItemViewModel, string>? ColorChangedCallback { get; set; }
 
+    /// <summary>T-05: hold and double-press of the dial click, next to the tap (<see cref="PressAction"/>).</summary>
+    public ControlGestures Gestures { get; } = new();
+
+    /// <summary>T-12: "When" rules of the dial.</summary>
+    public ControlLooks Looks { get; } = new(() => LocalizationService.Instance.GetString("ControlLook_DialHint", "While a condition holds the dial shows this colour."));
+
+    /// <summary>The rules changed: the canvas shows the dial as it should be now and refreshes what the rules need.</summary>
+    public Action<DialItemViewModel>? LooksChangedCallback { get; set; }
+
     public DialItemViewModel()
     {
         _onLanguageChanged = _ => NotifyLanguageChanged();
+        Gestures.Changed = () => ActionChangedCallback?.Invoke(this);
+        Looks.Changed = () => LooksChangedCallback?.Invoke(this);
         LocalizationService.Instance.LanguageChanged += _onLanguageChanged;
     }
 

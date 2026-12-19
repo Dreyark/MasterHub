@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MasterHub.Avalonia.ViewModels"
              xmlns:loc="using:MasterHub.Avalonia.Localization"
+             xmlns:ins="using:MasterHub.Avalonia.Views.Inspector"
              x:Class="MasterHub.Avalonia.Views.Inspector.DialInspectorView"
              x:DataType="vm:DialItemViewModel">
 
@@ -51,6 +52,8 @@
                 <TextBlock Text="{Binding PressActionDisplayName}" FontWeight="SemiBold" FontSize="11.5"
                            Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" />
             </Border>
+            <!-- T-05: Hold i Double kliknięcia obok zwykłego kliknięcia -->
+            <ins:ControlGesturesView DataContext="{Binding Gestures}" Margin="0,6,0,0" />
         </StackPanel>
 
         <!-- Ekran IPS 240x240: Grafika, Kolor, Jasność -->
@@ -100,6 +103,11 @@
                 </Grid>
                 <Slider Minimum="0" Maximum="100" Value="{Binding Brightness}" />
             </StackPanel>
+        </Border>
+
+        <!-- T-12: reguły "Gdy..." -->
+        <Border Classes="inspectorSection">
+            <ins:ControlLooksView DataContext="{Binding Looks}" />
         </Border>
     </StackPanel>
 </UserControl>

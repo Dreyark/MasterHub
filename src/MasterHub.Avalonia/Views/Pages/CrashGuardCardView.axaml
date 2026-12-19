@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MasterHub.Avalonia.ViewModels.Pages"
+             xmlns:loc="using:MasterHub.Avalonia.Localization"
+             x:Class="MasterHub.Avalonia.Views.Pages.CrashGuardCardView"
+             x:DataType="vm:CrashGuardCardViewModel">
+    <!-- Odzyskiwanie po awarii (T-35): ponowny start w trayu po prawdziwej awarii, najwyżej 3 razy na 10 minut. -->
+    <Border Classes="glassCard" Padding="18">
+        <StackPanel Spacing="12">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource IconSettings}" Width="16" Height="16"
+                          Foreground="{StaticResource AccentPrimaryBrush}" VerticalAlignment="Center" />
+                <TextBlock Text="{loc:Loc Crash_CardTitle}" Classes="h3" VerticalAlignment="Center" />
+            </StackPanel>
+
+            <Border Classes="statusBadgeCard" Padding="14,10">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="{loc:Loc Crash_RestartTitle}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBlock Text="{loc:Loc Crash_RestartDesc}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding RestartAfterCrash, Mode=TwoWay}" OnContent="" OffContent="" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <TextBlock Text="{Binding LastCrashText}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
+        </StackPanel>
+    </Border>
+</UserControl>

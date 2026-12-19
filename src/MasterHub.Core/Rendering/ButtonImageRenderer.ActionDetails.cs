@@ -90,6 +90,7 @@ public static partial class ButtonImageRenderer
         DeckActionType.ForegroundAppVolumeDown => ("🔉", "APP −"),
         DeckActionType.ForegroundAppMute => ("🔇", "APP MUTE"),
         DeckActionType.HttpRequest => ("🌐", "URL"),
+        DeckActionType.LightingEffect => ("💡", "LED"),
         DeckActionType.VolumeUp => ("▲", "VOL +"),
         DeckActionType.VolumeDown => ("▼", "VOL -"),
         DeckActionType.Screenshot => ("✂", "ZRZUT"),

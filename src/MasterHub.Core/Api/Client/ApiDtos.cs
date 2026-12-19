@@ -39,3 +39,6 @@ public sealed record ApiModules(bool Keys, bool Faders, bool Rollers, bool Knobs
 
 /// <summary>Answer of <c>POST /api/profiles/{id}/controls</c>.</summary>
 public sealed record ControlsResult(int Changed, List<string>? Warnings);
+
+/// <summary>What <c>POST /api/preview</c> answers: the key as a PNG (base64) and how many bytes the deck would get.</summary>
+public sealed record KeyPreviewResult(string Format, int Width, int Height, int HardwareBytes, string Data, List<string>? Warnings);

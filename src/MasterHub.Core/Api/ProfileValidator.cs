@@ -178,6 +178,8 @@ public static partial class ProfileValidator
 
         if (action is DeckActionType.HttpRequest && Actions.HttpAction.Parse(c.Parameter) == null)
             result.Errors.Add($"{at}.parameter must be '[METHOD] http(s)://… [| body]' for HttpRequest.");
+        if (action is DeckActionType.LightingEffect && Actions.LightingAction.Problem(c.Parameter) is { } lightingProblem)
+            result.Errors.Add($"{at}.parameter for LightingEffect: {lightingProblem}");
         if (action is DeckActionType.OpenWebsite && !IsHttpUrl(c.Parameter))
             result.Errors.Add($"{at}.parameter must be an http(s) URL for OpenWebsite.");
 

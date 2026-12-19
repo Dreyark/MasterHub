@@ -38,3 +38,7 @@ Tokens and passwords are encrypted with Windows DPAPI for your user account.
 ## Your data
 
 The assistant stores `usage.json` (time in apps) and `presses.json` (key press counts) only while you have switched it on. Turning it off and choosing "Delete data" in Settings removes them.
+
+While a Smart Profile rule is active (or the assistant is on), MasterHub remembers the programs that came to the front lately in `apps.json` (program name, where it was seen running, and the last window title, at most 40 programs) so you can pick them in "Link app…". The file stays on your computer, nothing is sent anywhere, and deleting `apps.json` in the data folder clears it.
+
+While the status lights are on and "Red during a call" is checked, MasterHub looks every few seconds at which programs are recording your microphone, only to tell whether one of them is a call app or a browser. Only the program names are read, they stay in memory, and nothing is stored or sent.

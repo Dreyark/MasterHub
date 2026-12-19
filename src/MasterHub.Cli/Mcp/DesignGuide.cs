@@ -11,11 +11,13 @@ internal static class DesignGuide
         - **Faders, knobs, dial, rollers** exist on other modules; the API edits keys only for now.
         - **The roller module has no lights.** Never plan colour for it.
         - Lights: the base's edge light and the faders/knobs can be set with `set_lights` (profile, off, color, rainbow). It is not saved in a profile and stays until another profile is applied.
+        - A key can also set the lights: the action `LightingEffect` with the parameter `target:effect[:#rrggbb][:speed]` (target `all`, `knobs`, `faders` or `base`; effect `static`, `breathing`, `strobe`, `rainbow` … or `off`; `all:profile` gives the lights back). Use it for meaning, not decoration: base breathing orange for "needs attention", red for "live".
 
         ## Making a key
         - One key = an action (`list_actions`) + how it looks (`title`, `subtitle`, `background`, `text_color` as `#rrggbb`).
         - A change without `action` only changes the look and keeps what the key does.
         - `keys.N:hold` and `keys.N:double` are extra bindings of the same key (press and hold, double press). They take an action and parameter only; the look belongs to the key.
+        - **Look before you save:** `preview_key` takes the same fields as `set_control` and returns the 72×72 picture the deck would show, without changing anything. Check that the label fits and the contrast is readable.
         - Keep contrast: a light background needs dark text. Prefer a few calm colours and one accent over every key in a different colour.
         - **Orange means "needs your attention", red means "live or muted", green means "ready".** Do not use them for decoration.
 

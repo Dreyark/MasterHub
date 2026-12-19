@@ -20,6 +20,9 @@ public class StatusLightSettings
     /// <summary>Red while Discord is muted.</summary>
     public bool DiscordMuted { get; set; } = true;
 
+    /// <summary>Red while a call app (Zoom, Teams, Discord, Slack, Webex, Skype or a browser) is recording the microphone: you are live.</summary>
+    public bool Calls { get; set; } = true;
+
     /// <summary>Orange pulse for something that needs attention (notifications from the local API, later).</summary>
     public bool Attention { get; set; } = true;
 
@@ -28,7 +31,8 @@ public class StatusLightSettings
 }
 
 /// <summary>What is going on right now (the inputs of the priority stack).</summary>
-public readonly record struct StatusInputs(bool Attention, bool MicMuted, bool ObsLive, bool DiscordMuted, bool Ready);
+/// <param name="CallApp">The call program that is recording the microphone (see <see cref="CallDetector"/>), or <c>null</c> when there is none.</param>
+public readonly record struct StatusInputs(bool Attention, bool MicMuted, bool ObsLive, bool DiscordMuted, bool Ready, string? CallApp = null);
 
 /// <summary>A colour and effect for the base's edge light, with the reason (for the log and the inspector).</summary>
 public readonly record struct StatusLight(byte R, byte G, byte B, LedEffect Effect, string Reason);
@@ -52,7 +56,8 @@ public static class StatusLightResolver
 
         bool live = (settings.MicMuted && inputs.MicMuted) ||
                     (settings.ObsLive && inputs.ObsLive) ||
-                    (settings.DiscordMuted && inputs.DiscordMuted);
+                    (settings.DiscordMuted && inputs.DiscordMuted) ||
+                    (settings.Calls && inputs.CallApp != null);
         if (live) return LiveLight with { Reason = LiveReason(inputs, settings) };
 
         if (settings.Ready && inputs.Ready) return ReadyLight;
@@ -61,12 +66,13 @@ public static class StatusLightResolver
 
     private static string LiveReason(StatusInputs i, StatusLightSettings s) =>
         s.ObsLive && i.ObsLive ? "OBS is live" :
-        s.MicMuted && i.MicMuted ? "microphone muted" : "Discord muted";
+        s.MicMuted && i.MicMuted ? "microphone muted" :
+        s.Calls && i.CallApp != null ? $"in a call ({i.CallApp})" : "Discord muted";
 }
 
 /// <summary>
-/// Watches the sources (microphone mute, OBS streaming / recording, Discord mute) and reports the light the base should show.
-/// Nothing runs while the feature is off; the microphone is polled every 2 s only while its reaction is on.
+/// Watches the sources (microphone mute, a call using the microphone, OBS streaming / recording, Discord mute) and reports the light the base should show.
+/// Nothing runs while the feature is off; the microphone is polled every 2 s only while one of its two reactions (muted, in a call) is on.
 /// </summary>
 public sealed class DeckStatusLightService : IDisposable
 {
@@ -120,7 +126,7 @@ public sealed class DeckStatusLightService : IDisposable
     public void Refresh()
     {
         var settings = _settings();
-        bool pollMic = settings.Enabled && settings.MicMuted && _audio != null;
+        bool pollMic = settings.Enabled && (settings.MicMuted || settings.Calls) && _audio != null;
 
         lock (_lock)
         {
@@ -143,7 +149,8 @@ public sealed class DeckStatusLightService : IDisposable
             bool mic = settings.MicMuted && Safe(() => _audio?.IsMasterRecordingMuted() ?? false);
             bool obs = settings.ObsLive && Safe(() => (_obs?.IsStreaming ?? false) || (_obs?.IsRecording ?? false));
             bool discord = settings.DiscordMuted && Safe(() => _discord?.IsMuted ?? false);
-            light = StatusLightResolver.Resolve(new StatusInputs(_attention, mic, obs, discord, Ready: false), settings);
+            string? call = settings.Calls ? SafeText(() => CallDetector.Detect(_audio?.GetMicrophoneUsers())) : null;
+            light = StatusLightResolver.Resolve(new StatusInputs(_attention, mic, obs, discord, Ready: false, CallApp: call), settings);
         }
 
         lock (_lock)
@@ -158,6 +165,11 @@ public sealed class DeckStatusLightService : IDisposable
     private static bool Safe(Func<bool> read)
     {
         try { return read(); } catch { return false; }
+    }
+
+    private static string? SafeText(Func<string?> read)
+    {
+        try { return read(); } catch { return null; }
     }
 
     public void Dispose()

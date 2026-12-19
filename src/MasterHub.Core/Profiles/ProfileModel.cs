@@ -145,6 +145,9 @@ public class SliderAssignmentModel
     public string DisplayTarget { get; set; } = "⚪ Brak (Nieprzypisany)";
     public string ColorHex { get; set; } = "#000000";
     public int Brightness { get; set; } = 0;
+
+    /// <summary>T-18 LED level: the LED's brightness follows the fader position (the brightness above is the most it gets).</summary>
+    public bool LedFollowsValue { get; set; }
 }
 
 public class RollerAssignmentModel
@@ -175,6 +178,15 @@ public class KnobAssignmentModel
     public RollerActionType RotateAction { get; set; } = RollerActionType.None;
     public DeckActionType PressAction { get; set; } = DeckActionType.None;
     public string PressActionParameter { get; set; } = "";
+    /// <summary>T-05: hold and double-press of the knob's push button next to the tap (<see cref="PressAction"/>). Null = tap only, as in every older profile.</summary>
+    public KeyGestures? Gestures { get; set; }
+
+    /// <summary>T-18 LED level: for a knob that sets the main volume, the ring's brightness follows the volume (the brightness below is the most it gets).</summary>
+    public bool LedFollowsValue { get; set; }
+
+    /// <summary>T-12: "When" rules of the LED ring: while a condition holds the ring lights in the rule's colour (<c>BackgroundColorHex</c>). Null = no rules, as in every older profile.</summary>
+    public List<Looks.KeyLookRule>? LookRules { get; set; }
+
     public KnobLedMode LedMode { get; set; } = KnobLedMode.Static;
     public string ColorHex { get; set; } = "#00E5A3";
     public int Brightness { get; set; } = 100; // 0..100
@@ -189,6 +201,12 @@ public class DialAssignmentModel
     public RollerActionType RotateAction { get; set; } = RollerActionType.None;
     public DeckActionType PressAction { get; set; } = DeckActionType.None;
     public string PressActionParameter { get; set; } = "";
+    /// <summary>T-05: hold and double-press of the dial's push button next to the tap (<see cref="PressAction"/>). Null = tap only, as in every older profile.</summary>
+    public KeyGestures? Gestures { get; set; }
+
+    /// <summary>T-12: "When" rules of the dial: while a condition holds the dial shows the rule's colour (<c>BackgroundColorHex</c>) when it shows a colour and not a picture. Null = no rules.</summary>
+    public List<Looks.KeyLookRule>? LookRules { get; set; }
+
     public byte Brightness { get; set; } = 100; // 0..100
     public string ColorHex { get; set; } = "#00E5A3";
     public string? ImagePath { get; set; }
@@ -458,9 +476,10 @@ public class ProfileModel
                 Index = i,
                 RotateAction = RollerActionType.None,
                 PressAction = DeckActionType.None,
+                // A new empty profile is a dark deck: the knob LEDs are off until the user picks a colour (picking one raises the brightness)
                 LedMode = KnobLedMode.Static,
-                ColorHex = "#00E5A3",
-                Brightness = 100,
+                ColorHex = "#000000",
+                Brightness = 0,
                 Speed = 50
             });
         }
@@ -469,8 +488,8 @@ public class ProfileModel
         {
             RotateAction = RollerActionType.None,
             PressAction = DeckActionType.None,
-            Brightness = 100,
-            ColorHex = "#00E5A3",
+            Brightness = 100,      // the backlight stays on (0 would lock the module): the dial is lit, and black
+            ColorHex = "#000000",
             DisplayWidget = "Image"
         };
 

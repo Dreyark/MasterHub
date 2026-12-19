@@ -187,4 +187,30 @@ public sealed class SmartProfilesPageTests : IDisposable
         public Task RefreshAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public event Action? Changed { add { } remove { } }
     }
+
+    private sealed class FakeRecent : IRecentAppsService
+    {
+        public FakeRecent(params RecentApp[] apps) => Recent = apps;
+        public IReadOnlyList<RecentApp> Recent { get; }
+        public void Record(string processName, string windowTitle) { }
+        public void Flush() { }
+        public void Clear() { }
+        public void Dispose() { }
+    }
+
+    [AvaloniaFact]
+    public void Picker_OffersRecentlySeenPrograms_OnceEach_AndShowsTheirLastWindow()
+    {
+        var installed = new FakeInstalled(new InstalledApp("startmenu:notepad", "Notepad", InstalledAppKind.StartMenu, @"C:\n.lnk", @"C:\Windows\notepad.exe"));
+        var recent = new FakeRecent(
+            new RecentApp("portable-tool", @"D:\Tools\portable-tool.exe", "Report 2026 - portable-tool", DateTime.UtcNow),
+            new RecentApp("notepad", @"C:\Windows\notepad.exe", "todo.txt", DateTime.UtcNow));   // also installed: listed once
+        var picker = new AppPickerViewModel(installed, null, recent);
+        picker.Open("Profile");
+
+        var seen = picker.Items.Single(i => i.ProcessName == "portable-tool");
+        Assert.Equal("Report 2026 - portable-tool", seen.Title);
+        Assert.Equal(@"D:\Tools\portable-tool.exe", seen.ExePath);
+        Assert.Single(picker.Items, i => i.ProcessName == "notepad");
+    }
 }

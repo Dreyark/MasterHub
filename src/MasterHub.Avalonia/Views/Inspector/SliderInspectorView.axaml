@@ -72,6 +72,7 @@
                            Foreground="{StaticResource AccentPrimaryBrush}" VerticalAlignment="Center" />
             </Grid>
             <Slider Minimum="0" Maximum="100" Value="{Binding Brightness}" />
+            <CheckBox IsChecked="{Binding LedFollowsValue, Mode=TwoWay}" Content="{loc:Loc Led_FollowsValue}" ToolTip.Tip="{loc:Loc Led_FollowsValueSlider}" />
         </StackPanel>
     </StackPanel>
 </UserControl>

@@ -87,6 +87,9 @@ public interface ILocalApiClient : IDisposable
     Task<ControlsResult> SetControlsAsync(string profileId, IReadOnlyList<ControlChange> changes, CancellationToken ct = default);
     Task SetLightsAsync(string mode, string? color, CancellationToken ct = default);
 
+    /// <summary>Draws a key the way the deck would show it, without saving anything (T-04 <c>/api/preview</c>).</summary>
+    Task<KeyPreviewResult> PreviewKeyAsync(ControlChange change, CancellationToken ct = default);
+
     /// <summary>Tells the app what a Claude Code hook reported (T-25). Only the fields of <see cref="MasterHub.Core.Status.AgentRequest"/> exist.</summary>
     Task PostAgentAsync(MasterHub.Core.Status.AgentRequest request, CancellationToken ct = default);
 
@@ -127,6 +130,9 @@ public sealed class LocalApiClient : ILocalApiClient
 
     public Task SetLightsAsync(string mode, string? color, CancellationToken ct = default) =>
         SendAsync<JsonElement>(HttpMethod.Post, "api/lights", new LightsRequest { Mode = mode, Color = color }, ct);
+
+    public Task<KeyPreviewResult> PreviewKeyAsync(ControlChange change, CancellationToken ct = default) =>
+        SendAsync<KeyPreviewResult>(HttpMethod.Post, "api/preview", change, ct);
 
     public Task PostAgentAsync(MasterHub.Core.Status.AgentRequest request, CancellationToken ct = default) =>
         SendAsync<JsonElement>(HttpMethod.Post, "api/agent", request, ct);

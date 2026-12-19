@@ -74,7 +74,8 @@ public partial class CanvasViewModel
                     TargetProcessName = slider.TargetProcessName,
                     DisplayTarget = slider.SelectedTarget,
                     ColorHex = slider.ColorHex,
-                    Brightness = slider.Brightness
+                    Brightness = slider.Brightness,
+                    LedFollowsValue = slider.LedFollowsValue
                 });
             }
 
@@ -103,6 +104,9 @@ public partial class CanvasViewModel
                     RotateModes = knob.RotateModes,
                     PressAction = knob.PressAction,
                     PressActionParameter = knob.PressActionParameter,
+                    Gestures = knob.Gestures.ToModel(),
+                    LookRules = knob.Looks.ToModel(),
+                    LedFollowsValue = knob.LedFollowsValue,
                     LedMode = knob.LedMode,
                     ColorHex = knob.ColorHex,
                     Brightness = knob.Brightness,
@@ -119,6 +123,8 @@ public partial class CanvasViewModel
                     RotateModes = Dial.RotateModes,
                     PressAction = Dial.PressAction,
                     PressActionParameter = Dial.PressActionParameter,
+                    Gestures = Dial.Gestures.ToModel(),
+                    LookRules = Dial.Looks.ToModel(),
                     Brightness = Dial.Brightness,
                     ColorHex = Dial.ColorHex,
                     ImagePath = Dial.ImagePath,

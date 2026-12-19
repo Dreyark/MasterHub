@@ -125,6 +125,7 @@ public partial class CanvasViewModel
         SavePanoramaToProfile();
         SyncPanoramicWallpaperStateToKeys();
         StopPanorama();
+        BlankPanelAfterWallpaper();   // the gaps between the keys still show the last wallpaper frame
 
         for (int i = 0; i < Keys.Count; i++)
         {
@@ -150,6 +151,7 @@ public partial class CanvasViewModel
         void Show(IReadOnlyList<byte[]> frames)
         {
             if (version != _panoramaVersion || _disposed) return;
+            _panelHoldsWallpaper = true;
             for (int i = 0; i < Keys.Count; i++) RenderKeyVisual(Keys[i], sendToHardware: false);   // the overlays
             panorama.SetSource(frames, PanoramaFps);
         }
@@ -198,6 +200,22 @@ public partial class CanvasViewModel
     {
         _panorama?.SetPaused(standby);
         if (!standby) _panorama?.Refresh();   // the screen was blanked: the wallpaper goes out again
+    }
+
+    /// <summary>True while the panel shows a wallpaper frame: the whole 480 x 272 panel, not only the key windows.</summary>
+    private bool _panelHoldsWallpaper;
+
+    /// <summary>
+    /// A wallpaper is one picture for the whole panel, but a key picture only covers its own window, so after the wallpaper the margins around
+    /// the keys would keep showing it. One black panel picture clears them; the key pictures are sent over it.
+    /// </summary>
+    private void BlankPanelAfterWallpaper()
+    {
+        if (!_panelHoldsWallpaper) return;
+        _panelHoldsWallpaper = false;
+
+        try { _deviceService.SetPanoramicWallpaper(ButtonImageRenderer.GetBlankPanoramicJpeg()); }
+        catch (Exception ex) { MasterHub.Core.Diagnostics.AppLog.Write($"[Wallpaper] panel not cleared: {ex.GetType().Name}"); }
     }
 
     private void StopPanorama()

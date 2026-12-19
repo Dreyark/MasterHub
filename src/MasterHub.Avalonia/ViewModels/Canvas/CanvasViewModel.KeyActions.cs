@@ -71,6 +71,7 @@ public partial class CanvasViewModel
                 || TryExecuteTimerAction(key)
                 || TryExecuteSoundAction(key)
                 || TryExecuteBrightnessAction(key)
+                || TryExecuteLightingAction(key)   // T-18
                 || TryExecuteSmallAction(key);   // T-17 c–j
         }
         catch (Exception ex)

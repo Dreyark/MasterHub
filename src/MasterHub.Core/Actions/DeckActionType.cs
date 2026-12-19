@@ -265,7 +265,10 @@ public enum DeckActionType
     ForegroundAppVolumeUp = 303,      // 🔊 Głośniej: program na wierzchu (ActionParameter = krok w %, domyślnie 5)
     ForegroundAppVolumeDown = 304,    // 🔉 Ciszej: program na wierzchu
     ForegroundAppMute = 305,          // 🔇 Wycisz / odcisz program na wierzchu
-    HttpRequest = 306                 // 🌐 Wywołaj adres URL (GET/POST… URL | treść)
+    HttpRequest = 306,                // 🌐 Wywołaj adres URL (GET/POST… URL | treść)
+
+    // --- ŚWIATŁA (T-18) ---
+    LightingEffect = 307              // 💡 Efekt świetlny: cel:efekt[:#kolor][:prędkość] (np. base:breathing:#ff0000, all:profile)
 }
 
 public enum RollerActionType

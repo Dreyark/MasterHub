@@ -296,4 +296,76 @@ public sealed class LocalApiTests : IDisposable
         Assert.True(_server.IsRunning);
         Assert.Equal(HttpStatusCode.OK, (await Send(Request(HttpMethod.Get, "/api/state"))).Status);
     }
+
+    // ── POST /api/preview ───────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Preview_DrawsTheKey_AsA72PixelPng_WithoutSavingAnything()
+    {
+        var before = _profiles.GetActiveProfile();
+        string beforeJson = _profiles.ExportProfileToJson(before.Id);
+
+        var (status, body) = await Send(Request(HttpMethod.Post, "/api/preview",
+            """{"control":"keys.2","action":"MediaPlayPause","title":"Play","backgroundColorHex":"#223344","textColorHex":"#ffffff"}"""));
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal("png", body.GetProperty("format").GetString());
+        Assert.Equal(72, body.GetProperty("width").GetInt32());
+        byte[] png = Convert.FromBase64String(body.GetProperty("data").GetString()!);
+        Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, png[..4]);
+
+        using var bitmap = SkiaSharp.SKBitmap.Decode(png);
+        Assert.Equal(72, bitmap.Width);
+        Assert.Equal(72, bitmap.Height);
+        Assert.True(body.GetProperty("hardwareBytes").GetInt32() > 100);
+
+        Assert.Equal(beforeJson, _profiles.ExportProfileToJson(before.Id));   // a preview never writes
+        Assert.Empty(_host.Changed);
+    }
+
+    [Fact]
+    public async Task Preview_ShowsTheColourAndTheLabelYouAskedFor()
+    {
+        async Task<SkiaSharp.SKBitmap> Draw(string json)
+        {
+            var (status, body) = await Send(Request(HttpMethod.Post, "/api/preview", json));
+            Assert.Equal(HttpStatusCode.OK, status);
+            return SkiaSharp.SKBitmap.Decode(Convert.FromBase64String(body.GetProperty("data").GetString()!));
+        }
+
+        using var red = await Draw("""{"action":"MediaPlayPause","backgroundColorHex":"#ff0000"}""");
+        using var blue = await Draw("""{"action":"MediaPlayPause","backgroundColorHex":"#0000ff"}""");
+
+        var corner = red.GetPixel(10, 10);
+        Assert.True(corner.Red > 200 && corner.Blue < 60, "a red key is red inside its frame");
+        var other = blue.GetPixel(10, 10);
+        Assert.True(other.Blue > 200 && other.Red < 60, "a blue key is blue inside its frame");
+    }
+
+    [Fact]
+    public async Task Preview_UsesTheSameValidationAsAWrite_AndDrawsNothingWhenItFails()
+    {
+        foreach (string json in new[]
+        {
+            """{"action":"NoSuchAction"}""",
+            """{"action":"MediaPlayPause","backgroundColorHex":"red"}""",
+            """{"control":"keys.99","action":"MediaPlayPause"}""",
+            """{"control":"keys.0","clear":true}""",
+        })
+        {
+            var (status, body) = await Send(Request(HttpMethod.Post, "/api/preview", json));
+            Assert.Equal((HttpStatusCode)422, status);
+            Assert.True(body.GetProperty("errors").GetArrayLength() > 0, json);
+            Assert.False(body.TryGetProperty("data", out _));
+        }
+
+        Assert.Equal((HttpStatusCode)400, (await Send(Request(HttpMethod.Post, "/api/preview", "{ not json"))).Status);
+    }
+
+    [Fact]
+    public async Task Preview_NeedsTheTokenAndPost()
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(Request(HttpMethod.Post, "/api/preview", "{}", auth: false))).Status);
+        Assert.Equal((HttpStatusCode)405, (await Send(Request(HttpMethod.Get, "/api/preview"))).Status);
+    }
 }

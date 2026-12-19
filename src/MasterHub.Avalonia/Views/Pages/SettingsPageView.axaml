@@ -81,6 +81,9 @@
             <!-- Karta: Aktualizacje (T-32) - wyłączone, dopóki użytkownik nie włączy -->
             <pages:UpdatesCardView DataContext="{Binding Updates}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
+            <!-- Karta: Odzyskiwanie po awarii (T-35) -->
+            <pages:CrashGuardCardView DataContext="{Binding CrashGuard}" />
+
             <!-- Karta 4: Integracja z Discord -->
             <pages:DiscordSettingsCardView />
 

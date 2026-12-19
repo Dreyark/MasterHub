@@ -4,6 +4,29 @@ All notable changes to MasterHub. Format: [Keep a Changelog](https://keepachange
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-19
+
+### Added
+- Live value keys: a calendar key blinks orange in the last 5 minutes before the next event, and a new "Press opens" field makes a press open a web address, file or program besides refreshing the value.
+- The tray menu shows "Update to x.y.z…" when the update check found a newer version; it only opens the release page.
+- "Link app…" also offers programs that were in front lately (kept in `apps.json`, only while a Smart Profile rule is active or the assistant is on; see PRIVACY.md).
+- `POST /api/preview` and the MCP tool `preview_key` draw a key the way the deck would show it (a 72×72 PNG) without saving anything, with the same checks as a write.
+- Crash guard: after a real crash (an unhandled exception or a Windows exception such as an access violation) MasterHub is started again in the tray, at most 3 times in 10 minutes; it is not restarted after Task Manager "End task", a normal quit or a Windows shutdown. The next start shows a banner and `last-crash.json` in the data folder holds a report with names, paths, addresses and secrets removed.
+- A knob's click and the dial's click can now have a Hold and a Double binding next to the tap (Inspector, under the click action). Without one the click works as before; with one the tap waits for the release so the gestures can be told apart. A Hold that shuts the PC down is held as long as a power key.
+- "When" rules for the knobs' LED rings and for the dial (Inspector, "Looks"): while a condition holds (CPU/RAM/GPU load or temperature, music, muted microphone or speakers, a program in front, time of day, an app waiting) the ring lights in the rule's colour, or the dial shows it when it shows a colour and not a picture. They share the timer and the signals of the key rules and cost nothing without a rule; nothing is lit until you add one.
+- New key action "Lighting effect" (Action library → System): a key puts the base's edge light, the faders or the knobs in an effect (static, breathing, strobe, spring, cycling, random, wave, water, rainbow, off) with an optional colour and speed, or gives them back to the profile (`all:profile`). It also works inside a multi-action and as a toggle. The parameter is `target:effect[:#rrggbb][:speed]`, e.g. `base:breathing:#ff0000:60`. An effect is "for now": it ends when the key says `profile`, another profile is applied, or the deck wakes up.
+- Status lights: "Red during a call" - the base's edge turns red while Zoom, Teams, Discord, Slack, Webex, Skype or a browser is recording the microphone (checked every few seconds, only while the status lights and this option are on; see PRIVACY.md).
+- LED level: a fader's LED, or the ring of a knob that sets the main volume, can follow the value it sets ("LED follows the value" in the Inspector): dark at the bottom or when muted, up to the chosen brightness at the top. Off by default.
+- Settings → "Crash recovery": a switch for starting MasterHub again after a crash (on by default).
+- "What's new": after an update the changes since the version you last saw are shown once, from the changelog built into the program. A new install only remembers the version; while the app sits in the tray the window waits until you open it. Notes are in English.
+
+### Changed
+- A deck with no saved profile now starts dark: every LED is off, and the keys and the dial are backlit and black (the new empty profile no longer lights the knobs and the dial green, and an empty black key is plain black instead of a card with a faint outline). A profile you already saved keeps its own colours.
+- Avalonia, the UI toolkit, is updated to 12.2.1.
+
+### Fixed
+- When MasterHub starts with Windows and goes straight to the tray, clicking the tray icon (or "Open MasterHub") now brings the window up. Before, the window was hidden again at once, so only the tray worked.
+
 ## [0.1.4] - 2026-11-15
 
 ### Fixed

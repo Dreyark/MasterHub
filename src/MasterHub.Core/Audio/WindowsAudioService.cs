@@ -168,6 +168,39 @@ public class WindowsAudioService : IAudioService, IDisposable
             .ToList();
     }
 
+    private bool _micReadFailed;
+
+    /// <summary>The programs with an active session on the default capture device: the ones that are recording the microphone.</summary>
+    public IReadOnlyList<string> GetMicrophoneUsers()
+    {
+        var names = new List<string>();
+        try
+        {
+            using var dev = _deviceEnumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
+            dev.AudioSessionManager.RefreshSessions();   // a call that started a moment ago is not in the cached list
+            var sessions = dev.AudioSessionManager.Sessions;
+            for (int i = 0; i < sessions.Count; i++)
+            {
+                var s = sessions[i];
+                int pid = (int)s.GetProcessID;
+                if (pid <= 0 || pid == Environment.ProcessId || s.State != NAudio.CoreAudioApi.Interfaces.AudioSessionState.AudioSessionStateActive) continue;
+                try
+                {
+                    using var proc = Process.GetProcessById(pid);
+                    names.Add(proc.ProcessName);
+                }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { /* the program ended meanwhile */ }
+            }
+            _micReadFailed = false;   // readable again: a later failure is worth one new log line
+        }
+        catch (Exception ex)
+        {
+            if (!_micReadFailed) Diagnostics.AppLog.Write($"[Calls] microphone sessions not read: {ex.GetType().Name}");   // once, not every poll
+            _micReadFailed = true;
+        }
+        return names;
+    }
+
     public void SetProcessVolume(string processName, float volume)
     {
         if (string.IsNullOrWhiteSpace(processName)) return;

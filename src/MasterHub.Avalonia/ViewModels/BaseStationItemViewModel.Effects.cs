@@ -21,6 +21,7 @@ public partial class BaseStationItemViewModel
     private bool _statusMic = true;
     private bool _statusObs = true;
     private bool _statusDiscord = true;
+    private bool _statusCalls = true;
 
     public Action<BaseStationItemViewModel>? EffectChangedCallback { get; set; }
     public Action<BaseStationItemViewModel>? StatusLightsChangedCallback { get; set; }
@@ -88,6 +89,13 @@ public partial class BaseStationItemViewModel
         set { if (SetField(ref _statusDiscord, value)) StatusLightsChangedCallback?.Invoke(this); }
     }
 
+    /// <summary>Red while a call app is recording the microphone (T-18).</summary>
+    public bool StatusCalls
+    {
+        get => _statusCalls;
+        set { if (SetField(ref _statusCalls, value)) StatusLightsChangedCallback?.Invoke(this); }
+    }
+
     /// <summary>Loads values without raising the callbacks (a profile or the settings were applied).</summary>
     public void LoadEdge(LedEffect effect, int speed)
     {
@@ -106,9 +114,11 @@ public partial class BaseStationItemViewModel
         _statusMic = settings.MicMuted;
         _statusObs = settings.ObsLive;
         _statusDiscord = settings.DiscordMuted;
+        _statusCalls = settings.Calls;
         OnPropertyChanged(nameof(StatusLightsEnabled));
         OnPropertyChanged(nameof(StatusMicMuted));
         OnPropertyChanged(nameof(StatusObsLive));
         OnPropertyChanged(nameof(StatusDiscordMuted));
+        OnPropertyChanged(nameof(StatusCalls));
     }
 }

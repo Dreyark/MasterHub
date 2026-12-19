@@ -31,6 +31,7 @@ Claude Desktop (`claude_desktop_config.json`; keep a copy of the file first):
 | `list_actions` | The actions a key can run, with the limits an assistant has for each (`search` narrows it). |
 | `list_profiles`, `get_profile` | See what exists. Credentials are never included. |
 | `activate_profile` | Put a profile on the deck. |
+| `preview_key` | The picture of a key as the deck would show it (72×72 PNG), without saving anything. Same fields and the same checks as `set_control`. |
 | `set_control`, `clear_control` | Change or empty a key (`keys.0` … `keys.14`, optional `:hold` / `:double`, optional `page`). All or nothing; the app takes a backup first. |
 | `set_lights` | `profile`, `off`, `color` or `rainbow`, until another profile is applied. |
 

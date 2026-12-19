@@ -102,14 +102,15 @@ public partial class ProfilesPageViewModel : ObservableObject
         IAppIconExtractorService? iconExtractor = null,
         MasterHub.Core.Profiles.Packages.ProfilePackageService? packages = null,
         MasterHub.Core.Profiles.Templates.IProfileTemplateService? templates = null,
-        MasterHub.Core.Profiles.Auto.IAutoProfileService? autoProfiles = null)
+        MasterHub.Core.Profiles.Auto.IAutoProfileService? autoProfiles = null,
+        IRecentAppsService? recentApps = null)
     {
         _auto = autoProfiles;
         _profileService = profileService ?? throw new ArgumentNullException(nameof(profileService));
         _confirmDialog = confirmDialog ?? new AutoConfirmDialogService();
         _smart = smartProfiles;
         _packages = packages;
-        Picker = new AppPickerViewModel(installedApps, iconExtractor);
+        Picker = new AppPickerViewModel(installedApps, iconExtractor, recentApps);
         Picker.Picked += LinkApp;
 
         // "New profile -> From a ready-made profile" (T-10)

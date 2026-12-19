@@ -368,6 +368,7 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         // T-17 c–j
         Add(DeckActionType.TypeText, "Cat_System", "⌨️");
         Add(DeckActionType.HttpRequest, "Cat_System", "🌐");
+        Add(DeckActionType.LightingEffect, "Cat_System", "💡");   // T-18
         Add(DeckActionType.ForegroundAppVolumeUp, "Cat_Audio", "🔊");
         Add(DeckActionType.ForegroundAppVolumeDown, "Cat_Audio", "🔉");
         Add(DeckActionType.ForegroundAppMute, "Cat_Audio", "🔇");

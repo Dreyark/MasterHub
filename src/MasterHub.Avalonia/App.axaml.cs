@@ -50,9 +50,7 @@ public partial class App : Application
             var appSettings = Services.GetRequiredService<IProfileService>().GetAppSettings();
             if (!string.IsNullOrWhiteSpace(appSettings.LanguageCode))
                 LocalizationService.Instance.SetLanguage(appSettings.LanguageCode);
-            bool isAutostart = desktop.Args?.Any(a => a.Equals("--autostart", StringComparison.OrdinalIgnoreCase) || a.Equals("--minimized", StringComparison.OrdinalIgnoreCase)) == true;
-            if (isAutostart && appSettings.StartMinimizedToTray)
-                mainWindow.Opened += (s, e) => Services.GetRequiredService<ITrayService>().MinimizeToTray();
+            ConfigureWindowStartup(desktop, mainWindow, appSettings);
         }
 
         // Poza klasycznym desktopem (np. headless UI testy renderujące widoki do PNG) nie startujemy usług runtime
@@ -66,6 +64,8 @@ public partial class App : Application
         AppDomain.CurrentDomain.ProcessExit += (s, e) => ShutdownHardware();
 
         base.OnFrameworkInitializationCompleted();
+
+        StartSmallServices();   // recently seen programs (T-01), the banner after a crash (T-35)
 
         // T-08: a draft that a crash left behind, or the setup tour on a deck with nothing set up (never forced)
         try { Services.GetRequiredService<MasterHub.Avalonia.ViewModels.MainViewModel>().OfferStartupHelp(); } catch { }
@@ -105,6 +105,7 @@ public partial class App : Application
         try { sp?.GetService<CanvasViewModel>()?.SaveCurrentStateToActiveProfile(); } catch { }
         try { sp?.GetService<MasterHub.Core.Profiles.Auto.IAppUsageService>()?.Stop(); } catch { }   // T-37: writes what was counted
         try { sp?.GetService<MasterHub.Core.Profiles.Auto.IPressCounter>()?.Flush(); } catch { }
+        try { sp?.GetService<MasterHub.Core.Apps.IRecentAppsService>()?.Flush(); } catch { }
         try { sp?.GetService<IMasterHubDeviceService>()?.Dispose(); } catch { }
         try { sp?.GetService<IMasterHubManager>()?.Dispose(); } catch { }
         try { MasterHubManager.ExtinguishAllHardware(); } catch { }

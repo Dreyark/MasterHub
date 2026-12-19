@@ -230,7 +230,7 @@ public sealed class McpTests : IDisposable
         var answer = await Ask(Server(), "tools/list");
         var names = answer["result"]!["tools"]!.AsArray().Select(t => t!["name"]!.GetValue<string>()).ToList();
 
-        Assert.Equal(new[] { "design_guide", "list_modules", "list_actions", "list_profiles", "get_profile", "activate_profile", "set_control", "clear_control", "set_lights" }, names);
+        Assert.Equal(new[] { "design_guide", "list_modules", "list_actions", "list_profiles", "get_profile", "activate_profile", "preview_key", "set_control", "clear_control", "set_lights" }, names);
         Assert.DoesNotContain(names, n => n.Contains("hid", StringComparison.OrdinalIgnoreCase) || n.Contains("raw", StringComparison.OrdinalIgnoreCase));
         Assert.All(answer["result"]!["tools"]!.AsArray(), t => Assert.Equal("object", t!["inputSchema"]!["type"]!.GetValue<string>()));
     }
@@ -367,6 +367,37 @@ public sealed class McpTests : IDisposable
 
         Assert.False(isError);
         Assert.Equal(DeckActionType.None, _profiles.GetActiveProfile().Keys.Single(k => k.Index == 1).Action);
+    }
+
+    [Fact]
+    public async Task PreviewKey_ReturnsAnImageTheModelCanLookAt_AndChangesNothing()
+    {
+        var server = Server();
+        string before = _profiles.ExportProfileToJson(ActiveId);
+
+        var answer = await Ask(server, "tools/call", new { name = "preview_key", arguments = new { control = "keys.4", action = "MediaPlayPause", title = "Play", background = "#112233", text_color = "#ffffff" } });
+        var result = answer["result"]!.AsObject();
+
+        Assert.False(result["isError"]!.GetValue<bool>());
+        var image = result["content"]![0]!.AsObject();
+        Assert.Equal("image", image["type"]!.GetValue<string>());
+        Assert.Equal("image/png", image["mimeType"]!.GetValue<string>());
+        Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, Convert.FromBase64String(image["data"]!.GetValue<string>())[..4]);
+        Assert.Contains("Nothing was saved", result["content"]![1]!["text"]!.GetValue<string>());
+
+        Assert.Equal(before, _profiles.ExportProfileToJson(ActiveId));
+    }
+
+    [Fact]
+    public async Task PreviewKey_RefusesWhatAWriteWouldRefuse_AndSaysWhy()
+    {
+        var server = Server();
+
+        // an assistant may not put "shut down" on a plain press: the preview must not show it as if it were fine
+        var (error, text) = await Call(server, "preview_key", new { control = "keys.0", action = "SystemShutdown" });
+
+        Assert.True(error);
+        Assert.Contains("keys.0:hold", text);
     }
 
     [Fact]

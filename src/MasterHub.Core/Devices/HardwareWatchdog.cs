@@ -56,6 +56,9 @@ public static class HardwareWatchdog
             MasterHubManager.ExtinguishAllHardware();
         }
         catch { }
+
+        // T-35 #6: leave a scrubbed report for the next start (the guard process adds whether it restarted)
+        CrashReporter.Write(e.ExceptionObject?.ToString() ?? "Unknown exception");
     }
 
     private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
@@ -90,36 +93,76 @@ public static class HardwareWatchdog
     {
         try
         {
-            string? procPath = Environment.ProcessPath;
-            if (string.IsNullOrEmpty(procPath)) return null;
-
-            var psi = new ProcessStartInfo
-            {
-                FileName = procPath,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                WindowStyle = ProcessWindowStyle.Hidden
-            };
-
-            if (procPath.EndsWith("dotnet.exe", StringComparison.OrdinalIgnoreCase) ||
-                procPath.EndsWith("dotnet", StringComparison.OrdinalIgnoreCase))
-            {
-                string dllPath = typeof(HardwareWatchdog).Assembly.Location;
-                string avaloniaDll = Path.Combine(Path.GetDirectoryName(dllPath) ?? "", "MasterHub.Avalonia.dll");
-                psi.Arguments = File.Exists(avaloniaDll)
-                    ? $"\"{avaloniaDll}\" --watchdog {currentPid}"
-                    : $"\"{dllPath}\" --watchdog {currentPid}";
-            }
-            else
-            {
-                psi.Arguments = $"--watchdog {currentPid}";
-            }
-
-            return Process.Start(psi);
+            var psi = BuildSelfStart($"--watchdog {currentPid}");
+            return psi == null ? null : Process.Start(psi);
         }
         catch
         {
             return null;
+        }
+    }
+
+    /// <summary>The command that starts this program again with <paramref name="args"/> (also through <c>dotnet MasterHub.Avalonia.dll</c> in a developer run).</summary>
+    private static ProcessStartInfo? BuildSelfStart(string args)
+    {
+        string? procPath = Environment.ProcessPath;
+        if (string.IsNullOrEmpty(procPath)) return null;
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = procPath,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden
+        };
+
+        if (procPath.EndsWith("dotnet.exe", StringComparison.OrdinalIgnoreCase) ||
+            procPath.EndsWith("dotnet", StringComparison.OrdinalIgnoreCase))
+        {
+            string dllPath = typeof(HardwareWatchdog).Assembly.Location;
+            string avaloniaDll = Path.Combine(Path.GetDirectoryName(dllPath) ?? "", "MasterHub.Avalonia.dll");
+            psi.Arguments = File.Exists(avaloniaDll) ? $"\"{avaloniaDll}\" {args}" : $"\"{dllPath}\" {args}";
+        }
+        else
+        {
+            psi.Arguments = args;
+        }
+        return psi;
+    }
+
+    /// <summary>Argument of an instance the crash guard started: it opens in the tray, whatever the "start minimised" setting says.</summary>
+    public const string RestartedArg = "--restarted";
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
+
+    private static bool IsWindowsShuttingDown() => GetSystemMetrics(0x2000 /* SM_SHUTTINGDOWN */) != 0;
+
+    /// <summary>
+    /// After an unclean end: decides by <see cref="CrashGuardPolicy"/> whether to start MasterHub again (in the tray, after the deck had
+    /// a moment to settle), and leaves the crash report. Everything is best effort - the guard must never fail loudly.
+    /// </summary>
+    private static void HandleUncleanEnd(int? exitCode)
+    {
+        try
+        {
+            var now = DateTime.UtcNow;
+            var history = new RestartHistory();
+            var verdict = CrashGuardPolicy.Decide(false, exitCode, IsWindowsShuttingDown(), history.Recent(now), now, CrashGuardSettings.IsRestartEnabled());
+
+            if (exitCode is int code && CrashGuardPolicy.IsCrashExit(code))
+                CrashReporter.Complete(new CrashReportStore(), code, verdict == RestartVerdict.Restart, now);
+
+            if (verdict != RestartVerdict.Restart) return;
+
+            Thread.Sleep(CrashGuardPolicy.SettleBeforeRestart);
+            history.Add(DateTime.UtcNow);
+            var psi = BuildSelfStart(RestartedArg);
+            if (psi != null) Process.Start(psi)?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[HardwareWatchdog] restart after a crash failed: {ex.Message}");
         }
     }
 
@@ -153,6 +196,7 @@ public static class HardwareWatchdog
             // Proces rodzica już nie żyje
         }
 
+        int? exitCode = null;
         if (parentProc != null)
         {
             try
@@ -160,6 +204,12 @@ public static class HardwareWatchdog
                 parentProc.WaitForExit();
             }
             catch { }
+        }
+
+        if (parentProc != null)
+        {
+            try { exitCode = parentProc.ExitCode; }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { /* unknown: no restart */ }
         }
 
         // Poczekaj na ewentualny sygnał czystego zamknięcia
@@ -196,6 +246,8 @@ public static class HardwareWatchdog
                 catch { }
                 Thread.Sleep(150);
             }
+
+            HandleUncleanEnd(exitCode);
         }
 
         try { if (File.Exists(flagFile)) File.Delete(flagFile); } catch { }

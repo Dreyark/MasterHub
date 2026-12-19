@@ -156,6 +156,8 @@ public partial class CanvasViewModel
     {
         try
         {
+            _lightingTargets.Clear();   // the deck gets its profile's lights again (T-18: effects of keys are "for now")
+            if (!_suppressAudioOnStartup) RefreshKnobLevels(push: false);   // the rings that follow the volume start from the real one
             _deviceService.SetBrightness(KeypadBrightness);
 
             foreach (var key in Keys)
@@ -165,11 +167,7 @@ public partial class CanvasViewModel
 
             foreach (var slider in Sliders)
             {
-                if (global::Avalonia.Media.Color.TryParse(slider.ColorHex, out var col))
-                {
-                    var (r, g, b) = ColorStudioHelper.CalibrateForHardwareLed(col.R, col.G, col.B, slider.Brightness);
-                    _deviceService.SetSliderLedColor(slider.Index, r, g, b);
-                }
+                PushSliderLed(slider);
             }
 
             foreach (var roller in Rollers)
@@ -185,13 +183,7 @@ public partial class CanvasViewModel
 
             foreach (var knob in Knobs)
             {
-                if (global::Avalonia.Media.Color.TryParse(knob.ColorHex, out var col))
-                {
-                    var (r, g, b) = ColorStudioHelper.CalibrateForHardwareLed(col.R, col.G, col.B, knob.Brightness);
-                    _deviceService.SetKnobLedColor(knob.Index, r, g, b);
-                }
-                _deviceService.SetKnobLedMode(knob.Index, knob.LedMode);
-                _deviceService.SetKnobLedBrightness(knob.Index, knob.Brightness);
+                PushKnobLed(knob);   // the ring's own colour, or the colour of a "When" rule that holds (T-12)
             }
 
             if (Dial != null)
@@ -202,7 +194,7 @@ public partial class CanvasViewModel
                     byte[] dialJpeg = ButtonImageRenderer.RenderDialImage(Dial.ImagePath, "Cover");
                     _ = _deviceService.SetDialImageAsync(dialJpeg);
                 }
-                else if (global::Avalonia.Media.Color.TryParse(Dial.ColorHex, out var dialCol))
+                else if (global::Avalonia.Media.Color.TryParse(Dial.Looks.AppliedColor ?? Dial.ColorHex, out var dialCol))
                 {
                     _deviceService.SetDialColor(dialCol.R, dialCol.G, dialCol.B);
                 }

@@ -39,7 +39,13 @@ public partial class CanvasViewModel
 
     private void OnKnobColorChanged(KnobItemViewModel knob, string hex)
     {
-        if (global::Avalonia.Media.Color.TryParse(hex, out var col))
+        if (knob.LedFollowsValue)
+        {
+            PushKnobLed(knob);   // the ring is drawn at the level it follows
+            ScheduleAutoSave();
+            return;
+        }
+        if (knob.Looks.AppliedColor == null && global::Avalonia.Media.Color.TryParse(hex, out var col))
         {
             var (r, g, b) = ColorStudioHelper.CalibrateForHardwareLed(col.R, col.G, col.B, knob.Brightness);
             _deviceService.SetKnobLedColor(knob.Index, r, g, b);
@@ -50,13 +56,13 @@ public partial class CanvasViewModel
     private void OnKnobBrightnessChanged(KnobItemViewModel knob, byte brightness)
     {
         OnKnobColorChanged(knob, knob.ColorHex);
-        _deviceService.SetKnobLedBrightness(knob.Index, brightness);
+        if (knob.Looks.AppliedColor == null && !knob.LedFollowsValue) _deviceService.SetKnobLedBrightness(knob.Index, brightness);
         ScheduleAutoSave();
     }
 
     private void OnKnobLedModeChanged(KnobItemViewModel knob, KnobLedMode mode)
     {
-        _deviceService.SetKnobLedMode(knob.Index, mode);
+        if (knob.Looks.AppliedColor == null) _deviceService.SetKnobLedMode(knob.Index, mode);
         ScheduleAutoSave();
     }
 
@@ -64,7 +70,7 @@ public partial class CanvasViewModel
 
     private void OnDialColorChanged(DialItemViewModel dial, string hex)
     {
-        if (global::Avalonia.Media.Color.TryParse(hex, out var col))
+        if (dial.Looks.AppliedColor == null && global::Avalonia.Media.Color.TryParse(hex, out var col))
         {
             _deviceService.SetDialColor(col.R, col.G, col.B);
         }
@@ -109,11 +115,7 @@ public partial class CanvasViewModel
 
     private void OnSliderColorChanged(SliderItemViewModel slider, string hex)
     {
-        if (global::Avalonia.Media.Color.TryParse(hex, out var col))
-        {
-            var (r, g, b) = ColorStudioHelper.CalibrateForHardwareLed(col.R, col.G, col.B, slider.Brightness);
-            _deviceService.SetSliderLedColor(slider.Index, r, g, b);
-        }
+        PushSliderLed(slider);
         ScheduleAutoSave();
     }
 

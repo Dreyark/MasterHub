@@ -64,6 +64,8 @@
                 <RadioButton GroupName="LiveWorse" Content="{loc:Loc Live_WorseHigher}" IsChecked="{Binding WorseWhenHigher, Mode=TwoWay}" />
                 <RadioButton GroupName="LiveWorse" Content="{loc:Loc Live_WorseLower}" IsChecked="{Binding WorseWhenLower, Mode=OneWay}" />
             </StackPanel>
+            <!-- Naciśnięcie otwiera dodatkowo adres / plik / program -->
+            <TextBox Text="{Binding PressOpens, Mode=TwoWay}" PlaceholderText="{loc:Loc Live_PressOpens}" />
             <TextBlock Text="{loc:Loc Live_PressHint}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
         </StackPanel>
     </StackPanel>

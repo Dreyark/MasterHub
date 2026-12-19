@@ -19,4 +19,7 @@ public interface IAudioService : IDisposable
     void SetProcessVolume(string processName, float volume);
     bool ToggleProcessMute(string processName);
     bool IsProcessMuted(string processName);
+
+    /// <summary>The programs that are recording the default microphone right now (T-18 call detection); empty when it cannot be read.</summary>
+    IReadOnlyList<string> GetMicrophoneUsers() => Array.Empty<string>();
 }

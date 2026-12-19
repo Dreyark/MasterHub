@@ -303,7 +303,8 @@ public sealed class LiveValueService : ILiveValueService
 
         bool running = next.IsRunning(now);
         double minutes = running ? 0 : Math.Max(0, (next.Start - now).TotalMinutes);
-        return new LiveReading(LiveReadingState.Ok, IcsSchedule.Describe(next.Start - now, running), minutes, next.Event.Summary);
+        bool imminent = !running && minutes <= LiveValueFormatter.ImminentMinutes;
+        return new LiveReading(LiveReadingState.Ok, IcsSchedule.Describe(next.Start - now, running), minutes, next.Event.Summary, imminent);
     }
 
     // ── HTTP / command helpers ─────────────────────────────────────────────────────────────

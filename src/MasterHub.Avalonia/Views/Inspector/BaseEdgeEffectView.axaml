@@ -29,6 +29,7 @@
                 <StackPanel Spacing="4" Margin="18,0,0,0" IsVisible="{Binding StatusLightsEnabled}">
                     <CheckBox IsChecked="{Binding StatusMicMuted, Mode=TwoWay}" Content="{loc:Loc Base_StatusMic}" />
                     <CheckBox IsChecked="{Binding StatusObsLive, Mode=TwoWay}" Content="{loc:Loc Base_StatusObs}" />
+                    <CheckBox IsChecked="{Binding StatusCalls, Mode=TwoWay}" Content="{loc:Loc Base_StatusCalls}" ToolTip.Tip="{loc:Loc Base_StatusCallsTip}" />
                     <CheckBox IsChecked="{Binding StatusDiscordMuted, Mode=TwoWay}" Content="{loc:Loc Base_StatusDiscord}" />
                 </StackPanel>
             </StackPanel>
