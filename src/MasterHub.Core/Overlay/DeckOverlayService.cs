@@ -21,6 +21,9 @@ public interface IDeckOverlayService : IDisposable
     event Action? Changed;
 
     void ShowValue(string caption, int percent);
+
+    /// <summary>A short note on the dial that needs no answer and lights nothing (the mode a turn control is now in).</summary>
+    void ShowCaption(string title, string text);
     void Notify(string title, string text, string? colorHex, TimeSpan duration);
     void SetStatus(string title, string text, string? colorHex);
     void ClearStatus();
@@ -96,6 +99,12 @@ public sealed class DeckOverlayService : IDeckOverlayService
             _valueUntil = _time.GetUtcNow() + ValueDuration;
         });
     }
+
+    public void ShowCaption(string title, string text) => Change(() =>
+    {
+        _value = new OverlayContent(OverlayKind.Value, title ?? "", text ?? "");
+        _valueUntil = _time.GetUtcNow() + ValueDuration;
+    });
 
     public void Notify(string title, string text, string? colorHex, TimeSpan duration) => Change(() =>
     {

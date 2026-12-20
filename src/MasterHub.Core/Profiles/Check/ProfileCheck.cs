@@ -161,6 +161,11 @@ public static class ProfileCheck
                 CheckAction(page, key, gesture, c.IfFalseAction, c.IfFalseParameter, null, env, add);
                 break;
             }
+
+            case DeckActionType.MultiState:
+                foreach (var (inner, innerParameter) in NestedActions.Of(action, parameter))
+                    CheckAction(page, key, gesture, inner, innerParameter, null, env, add);
+                break;
         }
     }
 

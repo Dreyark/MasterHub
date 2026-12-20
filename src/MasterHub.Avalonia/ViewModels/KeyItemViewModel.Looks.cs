@@ -193,7 +193,10 @@ public partial class KeyItemViewModel
     private void ResetLooks() => LoadLookRules(null);
 
     /// <summary>The text colour the key is drawn with (a rule that holds may change it).</summary>
-    public string RenderTextColorHex => AppliedLook.Text ?? TextColorHex;
+    public string RenderTextColorHex => AppliedLook.Text ?? NotEmpty(CurrentStateStep?.TextColorHex) ?? TextColorHex;
+
+    /// <summary>An empty value of a state means "as the key has it".</summary>
+    internal static string? NotEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
 
     public string RenderSubtitleColorHex => AppliedLook.SubtitleColor ?? SubtitleColorHex;
 }

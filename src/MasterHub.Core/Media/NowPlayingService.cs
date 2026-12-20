@@ -274,7 +274,7 @@ public sealed class NowPlayingService : INowPlayingService
                 TrackInfoChanged?.Invoke(info);
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);

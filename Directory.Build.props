@@ -7,5 +7,7 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/Dreyark/MasterHub</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
+    <!-- a release does not carry the folders of the machine that built it (the log names source files) -->
+    <PathMap Condition="'$(Configuration)' == 'Release'">$(MSBuildThisFileDirectory)=/_/</PathMap>
   </PropertyGroup>
 </Project>

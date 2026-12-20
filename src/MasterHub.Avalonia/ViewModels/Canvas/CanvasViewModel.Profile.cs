@@ -123,6 +123,7 @@ public partial class CanvasViewModel
                     targetKey.LoadSound(k.Sound);
                     targetKey.LoadHotkeyMode(k.HotkeySendMode, k.HotkeyHoldMs);
                     targetKey.LoadLookRules(k.LookRules);
+                    targetKey.LoadStyle(k.Style);
                     targetKey.StateMode = k.StateMode;
                     targetKey.CustomTitle = k.CustomTitle ?? "";
                     targetKey.CustomSubtitle = k.CustomSubtitle ?? "";

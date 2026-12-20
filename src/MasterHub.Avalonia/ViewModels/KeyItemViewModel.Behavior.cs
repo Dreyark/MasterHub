@@ -163,7 +163,7 @@ public partial class KeyItemViewModel
                     ImagePath = iconPath;
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
     }
 
@@ -179,6 +179,7 @@ public partial class KeyItemViewModel
                     _obsSceneName = value;
                 }
                 AutoExtractIconIfApplicable();
+                SyncStateItems();
                 OnPropertyChanged(nameof(ActionDisplayName));
                 OnPropertyChanged(nameof(DisplayTitle));
                 if (IsAudioSwitchAction) NotifyAudioSwitchChanged();

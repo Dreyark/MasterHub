@@ -83,6 +83,8 @@
             </ItemsControl>
         </StackPanel>
 
+        <ins:KeyStyleSettingsView />
+
         <!-- Własna grafika / Obrazek z dysku -->
         <StackPanel Spacing="4" Margin="0,2,0,0">
             <TextBlock Text="{loc:Loc Key_CustomImageLabel}" Classes="caption" />

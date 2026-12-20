@@ -49,7 +49,9 @@ A session that sends nothing for 6 hours is dropped (a closed terminal sends no 
 
 ## Show it on a key
 
-In the key's **Looks** ("When" rules) pick *An app waits for you*, *An app is working*, *An app is done* or *An app reports an error* and set a colour or a label. Labels understand `{status}` (the most urgent state), `{status_name}` (its project), `{waiting}` and `{working}` (counts). For example a rule *An app waits for you* with the title `{status_name}` turns the key orange and names the project that asks.
+The quickest way: give a key the action **App status** (category *Monitoring*). It shows the state, its colour and the project name, and pulses while something waits for you. Leave the parameter empty for everything, or type `claude`, another source, or `source/id`.
+
+To keep a key's own action and only change how it looks, use rules instead: in the key's **Looks** ("When" rules) pick *An app waits for you*, *An app is working*, *An app is done* or *An app reports an error* and set a colour or a label. Labels understand `{status}` (the most urgent state), `{status_name}` (its project), `{waiting}` and `{working}` (counts). For example a rule *An app waits for you* with the title `{status_name}` turns the key orange and names the project that asks.
 
 For the edge light turn on **Status lights** of the base station; a waiting session then pulses the edge orange (orange always means "needs your attention").
 
@@ -63,3 +65,15 @@ POST http://127.0.0.1:<port>/api/state      (Authorization: Bearer <token>, Cont
 ```
 
 States: `waiting`, `working`, `done`, `error`, `idle`, `offline`. Up to 50 items per request; one bad item refuses the whole request. `GET /api/status` lists everything. The port and token are in `%APPDATA%\MasterHub` (`api-port`, `api-token`; the token is DPAPI-protected). The source name `claude` is reserved for Claude Code.
+
+With `"merge": true` the items are added or updated and the other items of the source stay (at most 50 in all).
+
+From a script there is no need for the port or the token – the command line client does it:
+
+```
+masterhub-cli app-state ci working --id build --label "Build 12"
+masterhub-cli app-state ci done --id build
+masterhub-cli app-state ci --clear
+```
+
+Settings → *Your apps* lists who reports now and puts a status key on the deck.

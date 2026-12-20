@@ -189,7 +189,7 @@ public partial class ProfilesPageViewModel : ObservableObject
     [RelayCommand]
     public void CreateProfile()
     {
-        string name = string.IsNullOrWhiteSpace(NewProfileName) ? $"Profil {Profiles.Count + 1}" : NewProfileName.Trim();
+        string name = string.IsNullOrWhiteSpace(NewProfileName) ? string.Format(MasterHub.Core.Localization.LocalizationService.Instance.GetString("Default_ProfileName", "Profile {0}"), Profiles.Count + 1) : NewProfileName.Trim();
         var created = _profileService.CreateProfile(name, setAsActive: true);
         NewProfileName = "";
         RememberManualPick(created.Id);
@@ -244,7 +244,7 @@ public partial class ProfilesPageViewModel : ObservableObject
         catch (Exception ex)
         {
             StatusIsError = true;
-            StatusMessage = $"Błąd eksportu: {ex.Message}";
+            StatusMessage = string.Format(MasterHub.Core.Localization.LocalizationService.Instance.GetString("Profiles_ExportError", "Export error: {0}"), ex.Message);
         }
     }
 

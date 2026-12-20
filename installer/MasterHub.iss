@@ -27,6 +27,7 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
+ChangesAssociations=yes
 RestartApplications=no
 UninstallDisplayIcon={app}\MasterHub.Avalonia.exe
 OutputDir=..\installer-out
@@ -34,6 +35,7 @@ OutputBaseFilename=MasterHub-Setup-{#AppVersion}
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; Flags: unchecked
+Name: "assocmhdeck"; Description: "Open .mhdeck profile packages with MasterHub"
 
 [Files]
 Source: "{#SourceDir}\MasterHub.Avalonia.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -44,6 +46,14 @@ Source: "..\NOTICE.md"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{autoprograms}\MasterHub"; Filename: "{app}\MasterHub.Avalonia.exe"
 Name: "{autodesktop}\MasterHub"; Filename: "{app}\MasterHub.Avalonia.exe"; Tasks: desktopicon
+
+[Registry]
+; HKA = the current user's classes, or the machine's when installed for all users. The type is taken only when nothing else has it.
+Root: HKA; Subkey: "Software\Classes\.mhdeck"; ValueType: string; ValueData: "MasterHub.Package"; Flags: createvalueifdoesntexist uninsdeletevalue uninsdeletekeyifempty; Tasks: assocmhdeck
+Root: HKA; Subkey: "Software\Classes\.mhdeck\OpenWithProgids"; ValueType: string; ValueName: "MasterHub.Package"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: assocmhdeck
+Root: HKA; Subkey: "Software\Classes\MasterHub.Package"; ValueType: string; ValueData: "MasterHub profile package"; Flags: uninsdeletekey; Tasks: assocmhdeck
+Root: HKA; Subkey: "Software\Classes\MasterHub.Package\DefaultIcon"; ValueType: string; ValueData: "{app}\MasterHub.Avalonia.exe,0"; Tasks: assocmhdeck
+Root: HKA; Subkey: "Software\Classes\MasterHub.Package\shell\open\command"; ValueType: string; ValueData: """{app}\MasterHub.Avalonia.exe"" ""%1"""; Tasks: assocmhdeck
 
 [Run]
 Filename: "{app}\MasterHub.Avalonia.exe"; Description: "Start MasterHub"; Flags: nowait postinstall skipifsilent

@@ -4,6 +4,7 @@ using MasterHub.Avalonia.ViewModels;
 using MasterHub.Avalonia.ViewModels.Canvas;
 using MasterHub.Avalonia.Views.Controls;
 using MasterHub.Avalonia.Views.Inspector;
+using MasterHub.Core.Devices;
 using MasterHub.Core.Actions;
 using MasterHub.Core.Audio;
 using MasterHub.Core.Integrations.Discord;
@@ -49,7 +50,7 @@ public sealed class TimerKeyTests : IDisposable
 
     private void Advance(double seconds) => _now += TimeSpan.FromSeconds(seconds);
 
-    private (CanvasViewModel Canvas, TimerService Timers, ProfileService Profiles) Create()
+    private (CanvasViewModel Canvas, TimerService Timers, ProfileService Profiles) Create(DeckStatusLightService? lights = null)
     {
         var profiles = new ProfileService(_dir, new SecretProtectionService());
         var timers = new TimerService(() => _now);
@@ -57,7 +58,7 @@ public sealed class TimerKeyTests : IDisposable
             F<IAudioService>(), F<IRazerService>(), F<IWootingService>(), F<ISystemMonitorService>(), F<INowPlayingService>(),
             F<IObsService>(), F<IDiscordService>(), F<ITeamsService>(), F<ITwitchService>(), F<IKickService>(), F<IJetKvmService>(),
             F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IYouTubeService>(), F<IStreamlabsService>(), profiles,
-            timers: timers);
+            timers: timers, statusLights: lights);
         canvas.ApplyProfile(profiles.GetActiveProfile());
         return (canvas, timers, profiles);
     }
@@ -187,6 +188,24 @@ public sealed class TimerKeyTests : IDisposable
         canvas.OnTimerTick();
         Assert.Equal("00:50", key.LiveValueText);                  // paused at 49.7 s → shown rounded up (the same second)
         Assert.False(canvas.IsTimerTickRunning);                   // nothing runs: no more wake-ups
+    }
+
+    [AvaloniaFact]
+    public void AFinishedTimer_PulsesTheEdge_UntilItIsAnswered()
+    {
+        var lights = new DeckStatusLightService(null, null, null, () => new StatusLightSettings { Enabled = true });
+        var (canvas, _, _) = Create(lights);
+        var key = Timer(canvas, 2, DeckActionType.TimerCountdown, 5);
+
+        canvas.ExecuteKeyAction(key);
+        Assert.Null(lights.Current);
+
+        Advance(6);
+        canvas.OnTimerTick();
+        Assert.Equal(StatusLightResolver.AttentionLight, lights.Current);
+
+        canvas.ExecuteKeyAction(key);                              // press: the finished timer starts over
+        Assert.Null(lights.Current);
     }
 
     [AvaloniaFact]

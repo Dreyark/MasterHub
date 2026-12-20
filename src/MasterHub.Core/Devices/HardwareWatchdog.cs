@@ -34,7 +34,7 @@ public static class HardwareWatchdog
         {
             int currentPid = Environment.ProcessId;
             s_flagFilePath = GetFlagFilePath(currentPid);
-            try { if (File.Exists(s_flagFilePath)) File.Delete(s_flagFilePath); } catch { }
+            try { if (File.Exists(s_flagFilePath)) File.Delete(s_flagFilePath); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
             s_cleanExitEvent = new EventWaitHandle(false, EventResetMode.ManualReset, GetEventName(currentPid));
 
@@ -55,7 +55,7 @@ public static class HardwareWatchdog
         {
             MasterHubManager.ExtinguishAllHardware();
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         // T-35 #6: leave a scrubbed report for the next start (the guard process adds whether it restarted)
         CrashReporter.Write(e.ExceptionObject?.ToString() ?? "Unknown exception");
@@ -83,7 +83,7 @@ public static class HardwareWatchdog
                 File.WriteAllText(s_flagFilePath, "clean");
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     /// <summary>
@@ -183,7 +183,7 @@ public static class HardwareWatchdog
         }
         catch
         {
-            try { cleanExitEvent = new EventWaitHandle(false, EventResetMode.ManualReset, eventName); } catch { }
+            try { cleanExitEvent = new EventWaitHandle(false, EventResetMode.ManualReset, eventName); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         Process? parentProc = null;
@@ -203,7 +203,7 @@ public static class HardwareWatchdog
             {
                 parentProc.WaitForExit();
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         if (parentProc != null)
@@ -225,7 +225,7 @@ public static class HardwareWatchdog
                 wasCleanExit = true;
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         // Jeśli proces nie został zamknięty czysto (crash lub zabicie w Menadżerze zadań)
         if (!wasCleanExit)
@@ -243,15 +243,15 @@ public static class HardwareWatchdog
                         break;
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 Thread.Sleep(150);
             }
 
             HandleUncleanEnd(exitCode);
         }
 
-        try { if (File.Exists(flagFile)) File.Delete(flagFile); } catch { }
-        try { cleanExitEvent?.Dispose(); } catch { }
-        try { parentProc?.Dispose(); } catch { }
+        try { if (File.Exists(flagFile)) File.Delete(flagFile); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { cleanExitEvent?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { parentProc?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 }

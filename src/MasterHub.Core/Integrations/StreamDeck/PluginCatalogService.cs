@@ -117,7 +117,7 @@ public class PluginCatalogService : IPluginCatalogService, IDisposable
                         return list;
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
 
             if (_memoryCache != null) return _memoryCache;
@@ -189,7 +189,7 @@ public class PluginCatalogService : IPluginCatalogService, IDisposable
             // Nie zostawiamy w %TEMP% niedokończonych pobrań.
             if (tempFile != null)
             {
-                try { File.Delete(tempFile); } catch { }
+                try { File.Delete(tempFile); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
             return null;
         }
@@ -235,7 +235,7 @@ public class PluginCatalogService : IPluginCatalogService, IDisposable
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         return null;
     }

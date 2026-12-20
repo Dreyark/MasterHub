@@ -187,11 +187,11 @@ public sealed class MacroEngine : IDisposable
             // Ochrona przed przyklejonymi klawiszami/przyciskami po anulowaniu lub błędzie (zwalniamy w odwrotnej kolejności).
             for (int i = heldKeys.Count - 1; i >= 0; i--)
             {
-                try { _sim.KeyUp(heldKeys[i].Vk, heldKeys[i].Ext); } catch { }
+                try { _sim.KeyUp(heldKeys[i].Vk, heldKeys[i].Ext); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
             foreach (var b in heldButtons)
             {
-                try { _sim.MouseUp(b); } catch { }
+                try { _sim.MouseUp(b); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
         }
     }

@@ -194,7 +194,7 @@ public sealed partial class UpdateService : IUpdateService
     private UpdateResult Publish(UpdateResult result)
     {
         lock (_lock) _last = result;
-        try { Changed?.Invoke(result); } catch { }
+        try { Changed?.Invoke(result); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         return result;
     }
 

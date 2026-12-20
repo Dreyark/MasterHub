@@ -26,6 +26,7 @@ public partial class KeyDisplaySettingsView : UserControl
     {
         if (DataContext is KeyItemViewModel vm && sender is Flyout { Content: Border { Child: IconLibraryPickerView picker } })
         {
+            vm.IconPicker.ReloadSources();
             picker.DataContext = vm.IconPicker;
         }
     }
@@ -75,7 +76,7 @@ public partial class KeyDisplaySettingsView : UserControl
                 vm.NotifyCurrentEditProperties();
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private void OnClearImageClick(object? sender, RoutedEventArgs e)

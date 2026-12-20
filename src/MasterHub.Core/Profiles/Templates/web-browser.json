@@ -1,0 +1,62 @@
+{
+  "id": "web-browser",
+  "version": 1,
+  "ledColor": "#38BDF8",
+  "exes": [
+    "chrome",
+    "msedge"
+  ],
+  "checked": "2026-12-19",
+  "sources": [
+    "https://support.google.com/chrome/answer/157179",
+    "https://support.microsoft.com/en-us/microsoft-edge/keyboard-shortcuts-in-microsoft-edge-50d3edab-30d9-c7e4-21ce-37fe2713cfad"
+  ],
+  "name": {
+    "en": "Web browser",
+    "pl": "Przeglądarka",
+    "de": "Webbrowser",
+    "es": "Navegador web",
+    "fr": "Navigateur web",
+    "ja": "ウェブブラウザー"
+  },
+  "description": {
+    "en": "Tabs, back and forward, address bar, find, history and a private window – for Chrome and Edge.",
+    "pl": "Karty, wstecz i dalej, pasek adresu, szukanie, historia i okno prywatne – dla Chrome i Edge.",
+    "de": "Tabs, vor und zurück, Adressleiste, Suche, Verlauf und privates Fenster – für Chrome und Edge.",
+    "es": "Pestañas, atrás y adelante, barra de direcciones, búsqueda, historial y ventana privada, para Chrome y Edge.",
+    "fr": "Onglets, précédent et suivant, barre d’adresse, recherche, historique et fenêtre privée, pour Chrome et Edge.",
+    "ja": "タブ、戻る・進む、アドレスバー、検索、履歴、プライベートウィンドウ。Chrome と Edge 用です。"
+  },
+  "keys": [
+    {"index": 0, "action": "Hotkey", "parameter": "Ctrl+T", "title": "NEW TAB", "background": "#1B2A3D"},
+    {"index": 1, "action": "Hotkey", "parameter": "Ctrl+W", "title": "CLOSE TAB", "background": "#1B2A3D"},
+    {"index": 2, "action": "Hotkey", "parameter": "Ctrl+Shift+T", "title": "REOPEN", "background": "#1B2A3D"},
+    {"index": 3, "action": "Hotkey", "parameter": "Ctrl+Shift+Tab", "title": "PREV TAB", "background": "#1B2A3D"},
+    {"index": 4, "action": "Hotkey", "parameter": "Ctrl+Tab", "title": "NEXT TAB", "background": "#1B2A3D"},
+    {"index": 5, "action": "Hotkey", "parameter": "Alt+Left", "title": "BACK", "background": "#1F3A2E"},
+    {"index": 6, "action": "Hotkey", "parameter": "Alt+Right", "title": "FORWARD", "background": "#1F3A2E"},
+    {"index": 7, "action": "Hotkey", "parameter": "F5", "title": "RELOAD", "background": "#1F3A2E"},
+    {"index": 8, "action": "Hotkey", "parameter": "Ctrl+L", "title": "ADDRESS", "background": "#1F3A2E"},
+    {"index": 9, "action": "Hotkey", "parameter": "Ctrl+F", "title": "FIND", "background": "#1F3A2E"},
+    {"index": 10, "action": "Hotkey", "parameter": "Ctrl+D", "title": "BOOKMARK", "background": "#262A40"},
+    {"index": 11, "action": "Hotkey", "parameter": "Ctrl+H", "title": "HISTORY", "background": "#262A40"},
+    {"index": 12, "action": "Hotkey", "parameter": "Ctrl+J", "title": "DOWNLOADS", "background": "#262A40"},
+    {"index": 13, "action": "Hotkey", "parameter": "Ctrl+Shift+N", "title": "PRIVATE", "background": "#262A40"},
+    {"index": 14, "action": "Hotkey", "parameter": "F11", "title": "FULLSCREEN", "background": "#262A40"}
+  ],
+  "controls": [
+    {"control": "faders.0", "action": "MasterPlayback"},
+    {"control": "faders.1", "action": "MasterRecording"},
+    {"control": "faders.2", "action": "ForegroundApp"},
+    {"control": "faders.3", "action": "EverythingElse"},
+    {"control": "knobs.0", "action": "MasterVolume"},
+    {"control": "knobs.0:press", "action": "MasterMute"},
+    {"control": "knobs.1", "action": "MediaTrack"},
+    {"control": "knobs.1:press", "action": "MediaPlayPause"},
+    {"control": "knobs.2", "action": "ScrollVertical"},
+    {"control": "rollers.0", "action": "ScrollVertical"},
+    {"control": "rollers.1", "action": "MasterVolume"},
+    {"control": "dial", "action": "MasterVolume"},
+    {"control": "dial:press", "action": "MediaPlayPause"}
+  ]
+}

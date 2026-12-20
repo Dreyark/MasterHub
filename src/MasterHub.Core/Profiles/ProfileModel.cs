@@ -57,6 +57,11 @@ public class KeyAssignmentModel
 
     /// <summary>"When" rules that change the key's look while a condition holds (T-12). Empty = a plain key.</summary>
     public List<Looks.KeyLookRule>? LookRules { get; set; }
+
+    /// <summary>Background style, frame, badge and mirrored picture (T-21). Null for a key with none of these.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public KeyStyleModel? Style { get; set; }
+
     public string CustomTitle { get; set; } = "";
     public string CustomSubtitle { get; set; } = "";
     public string BackgroundColorHex { get; set; } = "";

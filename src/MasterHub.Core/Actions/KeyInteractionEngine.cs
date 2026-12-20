@@ -220,7 +220,7 @@ public sealed class KeyInteractionEngine : IKeyInteractionEngine
                 cts.Cancel();
                 cts.Dispose();
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
     }
 

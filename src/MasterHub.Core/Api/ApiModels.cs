@@ -87,7 +87,29 @@ public sealed class ControlChange
 
     /// <summary>1-based page of the profile the key is on; <c>null</c> = page 1.</summary>
     public int? Page { get; set; }
+
+    /// <summary>A key's picture: the id that <c>POST /api/images</c> gave, or <c>none</c> to take it off.</summary>
+    public string? Image { get; set; }
+
+    /// <summary>The file behind <see cref="Image"/>, filled in by the server only: a client cannot name a path.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? ImagePath { get; set; }
 }
+
+/// <summary>Body of <c>POST /api/images</c>: one picture, or the frames of an animation.</summary>
+public sealed class ImageRequest
+{
+    /// <summary>SVG text, or a PNG/JPEG in base64.</summary>
+    public string? Source { get; set; }
+
+    /// <summary>2–60 frames, each like <see cref="Source"/>.</summary>
+    public List<string>? Frames { get; set; }
+
+    /// <summary>Frames a second, 1–10.</summary>
+    public int? Fps { get; set; }
+}
+
+public sealed record ImageResult(string Image);
 
 /// <summary>Body of <c>POST /api/profiles/{id}/controls</c>: all changes apply or none does.</summary>
 public sealed class ControlsRequest

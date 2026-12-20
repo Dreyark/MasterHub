@@ -35,7 +35,7 @@ public sealed class KeyRenderer : IKeyRenderer
                 SetKeyImageFromBitmap(keyIndex, bmp);
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     public void SetKeyImageFromBitmap(int keyIndex, SKBitmap bmp)

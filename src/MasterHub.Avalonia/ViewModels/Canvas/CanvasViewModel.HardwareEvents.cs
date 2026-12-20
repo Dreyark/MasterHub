@@ -226,7 +226,7 @@ public partial class CanvasViewModel
                         await _discordService.ConnectAsync(dcCfg.ClientId, dcCfg.AccessToken);
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             });
 
             // Automatyczne podłączenie do OBS Studio WebSocket w tle
@@ -249,7 +249,7 @@ public partial class CanvasViewModel
                         }
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             });
 
             // Automatyczne podłączenie do Twitch w tle
@@ -263,7 +263,7 @@ public partial class CanvasViewModel
                         await _twitchService.ConnectAsync(twitchCfg.Channel, twitchCfg.OAuthToken, twitchCfg.BotUsername, twitchCfg.ClientId);
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             });
 
             // Automatyczne podłączenie do Kick w tle
@@ -277,7 +277,7 @@ public partial class CanvasViewModel
                         await _kickService.ConnectAsync(kickCfg.Channel, kickCfg.AuthToken, kickCfg.BotUsername);
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             });
 
             // Automatyczna konfiguracja i nasłuch JetKVM w tle
@@ -297,7 +297,7 @@ public partial class CanvasViewModel
                         await _jetKvmService.RefreshStateAsync();
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             });
 
             // Automatyczna konfiguracja i nasłuch Spotify w tle
@@ -312,7 +312,7 @@ public partial class CanvasViewModel
                         await _spotifyService.RefreshPlaybackStateAsync();
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             });
 
             // Automatyczna konfiguracja i nasłuch VLC w tle
@@ -327,7 +327,7 @@ public partial class CanvasViewModel
                         await _vlcService.RefreshPlaybackStateAsync();
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             });
 
             // Automatyczna konfiguracja i połączenie z Voicemod w tle
@@ -342,7 +342,7 @@ public partial class CanvasViewModel
                         await _voicemodService.ConnectAsync();
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             });
 
             // Inicjalne pobranie metryk na start
@@ -351,6 +351,6 @@ public partial class CanvasViewModel
                 UpdateKeyMonitoringValue(key);
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 }

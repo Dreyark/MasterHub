@@ -90,6 +90,15 @@ public class NoticeCenterTests
         Assert.Equal(dropped, ElevatedInputGuard.InputWillBeDropped(self, new ForegroundTarget(1, "game", target)));
     }
 
+    [Theory]
+    [InlineData(MasterHub.Core.Actions.DeckActionType.Hotkey, true)]
+    [InlineData(MasterHub.Core.Actions.DeckActionType.TypeText, true)]
+    [InlineData(MasterHub.Core.Actions.DeckActionType.MediaSeekForward, true)]
+    [InlineData(MasterHub.Core.Actions.DeckActionType.MediaSeekBackward, true)]
+    [InlineData(MasterHub.Core.Actions.DeckActionType.MicMute, false)]
+    public void ActionsThatPressKeys_AreTheOnesWarnedAbout(MasterHub.Core.Actions.DeckActionType action, bool presses) =>
+        Assert.Equal(presses, ElevatedInputGuard.SendsKeystrokes(action));
+
     [Fact]
     public void AnUnknownForeground_IsNotWarnedAbout()
     {

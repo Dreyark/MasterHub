@@ -231,7 +231,7 @@ public sealed class LiveValueService : ILiveValueService
 
         if (changed)
         {
-            try { ReadingChanged?.Invoke(settings.SourceId()); } catch { }
+            try { ReadingChanged?.Invoke(settings.SourceId()); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
     }
 
@@ -368,7 +368,7 @@ public sealed class LiveValueService : ILiveValueService
         }
         catch (OperationCanceledException)
         {
-            try { process.Kill(entireProcessTree: true); } catch { }
+            try { process.Kill(entireProcessTree: true); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             return null;
         }
     }

@@ -65,7 +65,7 @@ public static class CoolerMasterMhzImporter
                     entryStream.CopyTo(destStream);
                     images[baseName] = destPath;
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
             else if (normalized.StartsWith("gifPools/", StringComparison.OrdinalIgnoreCase))
             {
@@ -496,11 +496,13 @@ public static class CoolerMasterMhzImporter
                 return (DeckActionType.ObsToggleRecord, "");
 
             case "stream":
-            case "streamlabs-stream":
                 return (DeckActionType.ObsToggleStream, "");
 
+            case "streamlabs-stream":
+                return (DeckActionType.StreamlabsStreamToggle, "");
+
             case "streamlabs-record":
-                return (DeckActionType.ObsToggleRecord, "");
+                return (DeckActionType.StreamlabsRecordToggle, "");
 
             case "replay-buffer-save":
             case "replay-buffer":

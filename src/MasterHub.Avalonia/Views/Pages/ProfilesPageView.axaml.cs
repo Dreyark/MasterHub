@@ -48,7 +48,7 @@ public partial class ProfilesPageView : UserControl
                 vm.ImportProfile(files[0].Path.LocalPath);
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private async void OnExportProfileClick(object? sender, RoutedEventArgs e)
@@ -84,6 +84,6 @@ public partial class ProfilesPageView : UserControl
                 vm.ExportProfile(item, file.Path.LocalPath);
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 }

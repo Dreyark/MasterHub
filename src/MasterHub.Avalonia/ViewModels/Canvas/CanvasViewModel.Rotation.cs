@@ -122,7 +122,7 @@ public partial class CanvasViewModel
             if (_profileService.GetVlcSettings().AutoConnect || _vlcService.IsConnected) _vlcService.StartMonitoring();
             if (_profileService.GetJetKvmSettings().AutoConnect || _jetKvmService.IsConnected) _jetKvmService.StartMonitoring();
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private void OnStandbyStateChanged(bool isStandby)

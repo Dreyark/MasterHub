@@ -1,3 +1,4 @@
+using MasterHub.Core.Localization;
 using System;
 using System.Collections.Concurrent;
 using System.IO;
@@ -72,7 +73,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private void SaveGlobalSettingsToDisk()
@@ -94,7 +95,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
             string json = JsonSerializer.Serialize(dict, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(_globalSettingsFilePath, json);
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     public void Start()
@@ -123,7 +124,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
 
         if (!started)
         {
-            throw new InvalidOperationException("Nie udało się uruchomić serwera WebSocket Stream Deck na porcie loopback.");
+            throw new InvalidOperationException(ServiceText.Of("PluginServer"));
         }
 
         _listenTask = Task.Run(AcceptClientsAsync);
@@ -138,7 +139,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
                 var context = await _listener.GetContextAsync();
                 if (_cts == null || _cts.IsCancellationRequested || context.Request.Url?.AbsolutePath == "/__shutdown")
                 {
-                    try { context.Response.Close(); } catch { }
+                    try { context.Response.Close(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                     break;
                 }
                 if (context.Request.IsWebSocketRequest)
@@ -152,7 +153,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
                             context.Response.StatusCode = 403;
                             context.Response.Close();
                         }
-                        catch { }
+                        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                         continue;
                     }
                     _ = ProcessWebSocketRequestAsync(context);
@@ -164,7 +165,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
             }
             catch (HttpListenerException) { break; }
             catch (ObjectDisposedException) { break; }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
     }
 
@@ -366,7 +367,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
                 httpContext.Response.StatusCode = 500;
                 httpContext.Response.Close();
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
     }
 
@@ -403,7 +404,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
                                     await webSocket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "Closing", CancellationToken.None).ConfigureAwait(false);
                                 }
                             }
-                            catch { }
+                            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                             finally
                             {
                                 sendLock.Release();
@@ -428,7 +429,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         finally
         {
             if (associatedPluginUuid != null)
@@ -457,7 +458,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
             {
                 sl.Dispose();
             }
-            try { webSocket?.Dispose(); } catch { }
+            try { webSocket?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
     }
 
@@ -488,8 +489,8 @@ public sealed class StreamDeckWebSocketServer : IDisposable
                                     if (oldPi.State == WebSocketState.Open)
                                         _ = oldPi.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "Replaced", CancellationToken.None);
                                 }
-                                catch { }
-                                try { oldPi.Dispose(); } catch { }
+                                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+                                try { oldPi.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                             }
                             _piSockets[uuid] = socket;
                             if (_contextToPluginMap.TryGetValue(uuid, out var plUuid))
@@ -513,8 +514,8 @@ public sealed class StreamDeckWebSocketServer : IDisposable
                                     if (oldPl.State == WebSocketState.Open)
                                         _ = oldPl.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "Replaced", CancellationToken.None);
                                 }
-                                catch { }
-                                try { oldPl.Dispose(); } catch { }
+                                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+                                try { oldPl.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                             }
                             _pluginSockets[uuid] = socket;
                             PluginRegistered?.Invoke(uuid, eventName);
@@ -770,7 +771,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         return currentUuid;
     }
@@ -912,10 +913,10 @@ public sealed class StreamDeckWebSocketServer : IDisposable
             }
             finally
             {
-                try { sendLock.Release(); } catch { }
+                try { sendLock.Release(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     public async Task SendRawJsonToPluginAsync(string pluginUuid, string json)
@@ -1136,7 +1137,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
 
             SettingsUpdated?.Invoke(context, settingsJson);
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     public async Task UpdateGlobalSettingsAsync(string pluginUuid, string globalSettingsJson)
@@ -1169,7 +1170,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
 
             GlobalSettingsUpdated?.Invoke(pluginUuid, globalSettingsJson);
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     public string? GetGlobalSettings(string pluginUuid)
@@ -1196,7 +1197,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
                 using var doc = JsonDocument.Parse(initialSettingsJson);
                 _keySettings[context] = doc.RootElement.Clone();
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
     }
 
@@ -1215,15 +1216,15 @@ public sealed class StreamDeckWebSocketServer : IDisposable
                         using var closeCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
                         await ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "Plugin stopping", closeCts.Token).ConfigureAwait(false);
                     }
-                    catch { }
+                    catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                     finally
                     {
                         sendLock.Release();
                     }
                 }
             }
-            catch { }
-            try { ws.Dispose(); } catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+            try { ws.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
     }
 
@@ -1242,15 +1243,15 @@ public sealed class StreamDeckWebSocketServer : IDisposable
                         using var closeCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
                         await ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "Inspector stopping", closeCts.Token).ConfigureAwait(false);
                     }
-                    catch { }
+                    catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                     finally
                     {
                         sendLock.Release();
                     }
                 }
             }
-            catch { }
-            try { ws.Dispose(); } catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+            try { ws.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
     }
 
@@ -1281,30 +1282,30 @@ public sealed class StreamDeckWebSocketServer : IDisposable
                                 using var closeCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(150));
                                 ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "Host shutdown", closeCts.Token).Wait(200);
                             }
-                            catch { }
+                            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                             finally
                             {
-                                try { sendLock.Release(); } catch { }
+                                try { sendLock.Release(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                             }
                         }
                     }
                 }
-                catch { }
-                try { ws.Dispose(); } catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+                try { ws.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
 
             foreach (var kvp in _socketSendLocks)
             {
-                try { kvp.Value.Dispose(); } catch { }
+                try { kvp.Value.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
             _socketSendLocks.Clear();
 
             // 2. Anuluj pętlę roboczą i zamknij listener
             _cts?.Cancel();
 
-            try { _listener.Stop(); } catch { }
-            try { _listener.Close(); } catch { }
+            try { _listener.Stop(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+            try { _listener.Close(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 }

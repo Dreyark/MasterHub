@@ -178,7 +178,7 @@ public partial class RollerItemViewModel : ObservableObject, IDisposable
                     return new SolidColorBrush(c);
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             return new SolidColorBrush(Color.FromRgb(0xA7, 0x8B, 0xFA));
         }
     }

@@ -128,7 +128,7 @@ public static class ProcessHelper
         {
             for (int i = 0; i < procs.Length; i++)
             {
-                try { procs[i].Dispose(); } catch { }
+                try { procs[i].Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
         }
     }

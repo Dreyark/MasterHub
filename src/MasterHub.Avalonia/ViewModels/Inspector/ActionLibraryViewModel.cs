@@ -102,7 +102,7 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
     private string _contextTitle = "Akcje dla przycisku LCD";
 
     [ObservableProperty]
-    private string _manipulatorBadge = "⌨️ Klawisz LCD";
+    private string _manipulatorBadge = UiText.Clean(MasterHub.Core.Localization.LocalizationService.Instance.GetString("Deck_ViewKeys", "LCD keys"));
 
     public Action<ActionCatalogItem>? ActionSelected { get; set; }
 
@@ -191,7 +191,7 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         {
             foreach (var b in bitmaps)
             {
-                try { b!.Dispose(); } catch { }
+                try { b!.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
         }, global::Avalonia.Threading.DispatcherPriority.Background);
     }
@@ -351,6 +351,8 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         Add(DeckActionType.SystemShowDesktop, "Cat_System", "🖥️");
         Add(DeckActionType.SystemClipboardHistory, "Cat_System", "📋");
         Add(DeckActionType.ConditionalAction, "Cat_System", "🔀");
+        Add(DeckActionType.MultiState, "Cat_System", "🔂");
+        Add(DeckActionType.AppStatus, "Cat_Monitor", "🚦");
         Add(DeckActionType.TimerCountdown, "Cat_System", "⏱");
         Add(DeckActionType.TimerPomodoro, "Cat_System", "🍅");
         Add(DeckActionType.TimerStopwatch, "Cat_System", "⏲");
@@ -471,6 +473,14 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         // Streaming
         Add(DeckActionType.YouTubeLiveViewers, "Cat_Streaming", "▶️");
         Add(DeckActionType.StreamlabsSceneSwitch, "Cat_Streaming", "🎥");
+        Add(DeckActionType.StreamlabsStreamToggle, "Cat_Streaming", "📡");
+        Add(DeckActionType.StreamlabsRecordToggle, "Cat_Streaming", "🔴");
+        Add(DeckActionType.StreamlabsReplayToggle, "Cat_Streaming", "⏺️");
+        Add(DeckActionType.StreamlabsReplaySave, "Cat_Streaming", "💾");
+        Add(DeckActionType.StreamlabsStudioMode, "Cat_Streaming", "🎭");
+        Add(DeckActionType.StreamlabsTransition, "Cat_Streaming", "🔀");
+        Add(DeckActionType.StreamlabsSourceToggle, "Cat_Streaming", "👁️");
+        Add(DeckActionType.StreamlabsMuteToggle, "Cat_Streaming", "🔇");
 
         // Discord
         Add(DeckActionType.DiscordMuteToggle, "Cat_Discord", "🎙️");

@@ -80,6 +80,12 @@ public static class AssistantGuard
             result.Errors.Add($"{at}: '{action}'{(action == DeckActionType.Hotkey ? $" ({change.Parameter})" : "")} closes or shuts something down, so it is only accepted on a hold. " +
                               $"Use the control id '{id}:hold' instead of '{change.Control}'.");
         }
+
+        // a conditional or multi-state action carries other actions: each of them follows the same rules
+        foreach (var (inner, parameter) in NestedActions.Of(action, change.Parameter))
+        {
+            Check(new ControlChange { Control = change.Control, Parameter = parameter }, inner, gesture, $"{at} (inside {action})", limits, result);
+        }
     }
 
     public static bool IsRiskyTarget(string? target)

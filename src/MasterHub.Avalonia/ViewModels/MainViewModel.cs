@@ -89,8 +89,11 @@ public partial class MainViewModel : ObservableObject
         MasterHub.Core.Profiles.Auto.IAutoProfileService? autoProfiles = null,
         MasterHub.Core.Profiles.Auto.INudgeService? nudges = null,
         MasterHub.Core.Updates.IUpdateService? updateService = null,
-        MasterHub.Avalonia.ViewModels.Pages.DiagnosticsPageViewModel? diagnostics = null)
+        MasterHub.Avalonia.ViewModels.Pages.DiagnosticsPageViewModel? diagnostics = null,
+        MasterHub.Core.Status.IStatusBoard? statusBoard = null)
     {
+        if (statusBoard != null)
+            settings.YourApps = new MasterHub.Avalonia.ViewModels.Pages.YourAppsCardViewModel(statusBoard, canvas.PutAppStatusKey);
         Diagnostics = diagnostics;
         if (diagnostics != null)
         {
@@ -125,7 +128,7 @@ public partial class MainViewModel : ObservableObject
         // T-08: drafts, the setup tour, the template try-out
         Draft = new DraftSessionViewModel(profileService, canvas);
         Tour = new TourViewModel(Draft, profileService, templates, installedApps, deviceService);
-        Draft.Ended += () => _profiles.RefreshProfiles();
+        Draft.Ended += () => { _profiles.EndImportPreview(); _profiles.RefreshProfiles(); };
         Tour.Kept += _ => _profiles.RefreshProfiles();
         // T-37: prepared profiles, suggestions, counting – all off until the user agrees
         if (assistStore != null && appUsage != null && pressCounter != null && autoProfiles != null && nudges != null)
@@ -151,6 +154,8 @@ public partial class MainViewModel : ObservableObject
             };
         }
 
+        _profiles.PreviewOnDeck = () => Tour.IsOpen ? null : profile => Draft.Start(profile, MasterHub.Core.Profiles.Draft.DraftMode.Preview);
+        _profiles.ShowDeck = () => _navigation.SelectPage(MasterHub.Avalonia.Services.NavigationPage.Studio);
         _settings.RunTourRequested = () => { _navigation.SelectPage(MasterHub.Avalonia.Services.NavigationPage.Studio); Tour.Run(); };
         _profiles.Templates.PreviewRequested += profile =>
         {

@@ -366,7 +366,7 @@ public partial class KeyItemViewModel
             using var doc = System.Text.Json.JsonDocument.Parse(toSave);
             toSave = System.Text.Json.JsonSerializer.Serialize(doc.RootElement, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         StreamDeckSettingsJson = toSave;
         var host = GetService<IStreamDeckPluginHost>();
@@ -394,7 +394,7 @@ public partial class KeyItemViewModel
         get
         {
             var gpus = GetService<ISystemMonitorService>()?.AvailableGpuNames;
-            return gpus != null && gpus.Count > 0 ? gpus : new[] { "Domyślna karta graficzna GPU" };
+            return gpus != null && gpus.Count > 0 ? gpus : new[] { MasterHub.Core.Localization.LocalizationService.Instance.GetString("Default_GpuName", "Default graphics card") };
         }
     }
 

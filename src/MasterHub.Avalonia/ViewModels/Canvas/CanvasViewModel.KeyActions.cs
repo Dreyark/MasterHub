@@ -46,7 +46,8 @@ public partial class CanvasViewModel
 
         try
         {
-            _ = TryExecuteMediaAction(key)
+            _ = TryExecuteMultiStateAction(key)
+                || TryExecuteMediaAction(key)
                 || TryExecuteAudioAction(key)
                 || TryExecuteSystemToolsAction(key)
                 || TryExecutePowerAction(key)
@@ -379,7 +380,7 @@ public partial class CanvasViewModel
         DeckActionType targetAction = conditionMet ? model.IfTrueAction : model.IfFalseAction;
         string targetParam = conditionMet ? model.IfTrueParameter : model.IfFalseParameter;
 
-        if (targetAction == DeckActionType.None || targetAction == DeckActionType.ConditionalAction)
+        if (targetAction is DeckActionType.None or DeckActionType.ConditionalAction or DeckActionType.MultiState)
         {
             return;
         }

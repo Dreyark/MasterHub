@@ -230,7 +230,7 @@ public sealed class McpTests : IDisposable
         var answer = await Ask(Server(), "tools/list");
         var names = answer["result"]!["tools"]!.AsArray().Select(t => t!["name"]!.GetValue<string>()).ToList();
 
-        Assert.Equal(new[] { "design_guide", "list_modules", "list_actions", "list_profiles", "get_profile", "activate_profile", "preview_key", "set_control", "clear_control", "set_lights", "create_profile", "add_page", "delete_page", "list_apps", "read_controls", "notify", "show_status", "ask_physical" }, names);
+        Assert.Equal(new[] { "design_guide", "list_modules", "list_actions", "list_profiles", "get_profile", "activate_profile", "preview_key", "set_control", "clear_control", "set_lights", "create_profile", "add_page", "delete_page", "add_image", "add_animation", "list_apps", "read_controls", "notify", "show_status", "ask_physical" }, names);
         Assert.DoesNotContain(names, n => n.Contains("hid", StringComparison.OrdinalIgnoreCase) || n.Contains("raw", StringComparison.OrdinalIgnoreCase));
         Assert.All(answer["result"]!["tools"]!.AsArray(), t => Assert.Equal("object", t!["inputSchema"]!["type"]!.GetValue<string>()));
     }

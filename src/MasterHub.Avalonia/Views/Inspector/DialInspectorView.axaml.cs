@@ -38,7 +38,7 @@ public partial class DialInspectorView : UserControl
 
             var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "Wybierz obraz dla tarczy Dial IPS (240x240)",
+                Title = MasterHub.Core.Localization.LocalizationService.Instance.GetString("Pick_DialImage", "Choose a picture for the dial (240x240)"),
                 AllowMultiple = false,
                 FileTypeFilter = new[] { FilePickerFileTypes.ImageAll }
             });
@@ -48,7 +48,7 @@ public partial class DialInspectorView : UserControl
                 vm.ImagePath = MasterHub.Avalonia.Services.MediaPaths.ToStore(files[0].Path.LocalPath);
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private void OnClearImageClick(object? sender, RoutedEventArgs e)

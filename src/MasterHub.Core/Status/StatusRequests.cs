@@ -10,6 +10,9 @@ public sealed class StateRequest
 {
     public string Source { get; set; } = "";
     public List<StateItemRequest> Items { get; set; } = new();
+
+    /// <summary>True = add or update these items and keep the other items of the source. False = these are all it has.</summary>
+    public bool Merge { get; set; }
 }
 
 public sealed class StateItemRequest

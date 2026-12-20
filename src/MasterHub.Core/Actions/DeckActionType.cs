@@ -281,6 +281,16 @@ public enum DeckActionType
     TwitchShieldMode = 410,        // 🛡️ Twitch Shield Mode on / off
     TwitchSetTitle = 411,          // ✏️ Set the Twitch stream title
     TwitchSetCategory = 412,       // 🎮 Set the Twitch category
+    MultiState = 420,              // 🔂 2-8 states: a press runs the shown state's action and shows the next one
+    StreamlabsStreamToggle = 440,   // Streamlabs Desktop: go live / end the stream
+    StreamlabsRecordToggle = 441,
+    StreamlabsReplayToggle = 442,   // replay buffer on / off
+    StreamlabsReplaySave = 443,
+    StreamlabsStudioMode = 444,
+    StreamlabsTransition = 445,
+    StreamlabsSourceToggle = 446,   // show / hide a source of the scene on air
+    StreamlabsMuteToggle = 447,
+    AppStatus = 430,               // 🚦 Shows what an app or a Claude Code session reports (waiting, working, done, error)
 }
 
 public enum RollerActionType

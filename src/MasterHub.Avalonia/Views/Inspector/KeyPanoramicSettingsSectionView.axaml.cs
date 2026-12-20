@@ -45,7 +45,7 @@ public partial class KeyPanoramicSettingsSectionView : UserControl
                 vm.RequestApplyPanoramicWallpaper(files[0].Path.LocalPath, vm.PanoramicWallpaperFitMode ?? "Cover");
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private void OnClearPanoramicClick(object? sender, RoutedEventArgs e)

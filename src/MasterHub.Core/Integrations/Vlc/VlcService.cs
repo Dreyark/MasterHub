@@ -1,5 +1,6 @@
 namespace MasterHub.Core.Integrations.Vlc;
 
+using MasterHub.Core.Localization;
 using System;
 using System.Diagnostics;
 using System.Net;
@@ -135,35 +136,35 @@ public class VlcService : IVlcService
             if (resp.StatusCode == HttpStatusCode.Unauthorized)
             {
                 SetConnected(false);
-                return (false, "Błąd 401 Unauthorized: Niepoprawne hasło VLC Web Interface.");
+                return (false, ServiceText.Of("VlcPassword"));
             }
 
             if (!resp.IsSuccessStatusCode)
             {
                 SetConnected(false);
-                return (false, $"Błąd HTTP {(int)resp.StatusCode}: {resp.ReasonPhrase}");
+                return (false, ServiceText.Of("HttpError", (int)resp.StatusCode, resp.ReasonPhrase));
             }
 
             string json = await resp.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
             ParseVlcStatus(json);
             SetConnected(true);
 
-            return (true, $"Połączono pomyślnie z VLC {VlcVersion ?? "Media Player"} (Stan: {PlaybackState}).");
+            return (true, ServiceText.Of("VlcConnected", VlcVersion ?? "Media Player", PlaybackState));
         }
         catch (OperationCanceledException)
         {
             SetConnected(false);
-            return (false, $"Przekroczono limit czasu połączenia z VLC ({host}:{port}).");
+            return (false, ServiceText.Of("VlcTimeout", host, port));
         }
         catch (HttpRequestException ex)
         {
             SetConnected(false);
-            return (false, $"Nie można połączyć się z VLC na {host}:{port}. Upewnij się, że VLC działa i ma włączony interfejs HTTP: {ex.Message}");
+            return (false, ServiceText.Of("VlcUnreachable", host, port, ex.Message));
         }
         catch (Exception ex)
         {
             SetConnected(false);
-            return (false, $"Błąd połączenia z VLC: {ex.Message}");
+            return (false, ServiceText.Of("VlcError", ex.Message));
         }
     }
 

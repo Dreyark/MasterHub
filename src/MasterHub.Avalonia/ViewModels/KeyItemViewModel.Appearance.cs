@@ -114,7 +114,7 @@ public partial class KeyItemViewModel
                     return new SolidColorBrush(col);
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             return new SolidColorBrush(Color.FromRgb(0, 0, 0));
         }
     }
@@ -152,7 +152,7 @@ public partial class KeyItemViewModel
                     return new SolidColorBrush(col);
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             return new SolidColorBrush(Colors.White);
         }
     }
@@ -196,7 +196,7 @@ public partial class KeyItemViewModel
                     return new SolidColorBrush(col);
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             return new SolidColorBrush(Color.FromRgb(161, 161, 170));
         }
     }
@@ -271,7 +271,7 @@ public partial class KeyItemViewModel
     }
 
     public bool HasCustomImage => !string.IsNullOrWhiteSpace(ImagePath) && File.Exists(ImagePath);
-    public string ImageFileName => HasCustomImage ? Path.GetFileName(ImagePath) : "Brak grafiki";
+    public string ImageFileName => HasCustomImage ? Path.GetFileName(ImagePath) : MasterHub.Core.Localization.LocalizationService.Instance.GetString("Image_None", "No picture");
     public Bitmap? CustomImageBitmap => _cachedBitmap;
 
     public string ActiveImagePath
@@ -296,7 +296,7 @@ public partial class KeyItemViewModel
     }
 
     public bool HasActiveImage => !string.IsNullOrWhiteSpace(ActiveImagePath) && File.Exists(ActiveImagePath);
-    public string ActiveImageFileName => HasActiveImage ? Path.GetFileName(ActiveImagePath) : "Brak grafiki";
+    public string ActiveImageFileName => HasActiveImage ? Path.GetFileName(ActiveImagePath) : MasterHub.Core.Localization.LocalizationService.Instance.GetString("Image_None", "No picture");
     public Bitmap? ActiveImageBitmap => _cachedActiveBitmap;
 
     private string? _mediaValidationMessage;
@@ -382,7 +382,7 @@ public partial class KeyItemViewModel
         }
     }
 
-    public string ToggleStateLabel => IsActiveToggleState ? "Stan 2 (Aktywny)" : "Stan 1 (Domyślny)";
+    public string ToggleStateLabel => IsActiveToggleState ? MasterHub.Core.Localization.LocalizationService.Instance.GetString("State_Active", "State 2 (active)") : MasterHub.Core.Localization.LocalizationService.Instance.GetString("State_Default", "State 1 (default)");
 
     public string ActiveCustomTitle
     {

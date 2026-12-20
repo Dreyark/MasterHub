@@ -79,6 +79,7 @@ public class LocalizationService : ILocalizationService
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CurrentLanguageCode)));
+        MasterHub.Core.Rendering.ButtonImageRenderer.ClearCache();   // the words on the keys change too
         LanguageChanged?.Invoke(_currentLanguageCode);
     }
 
@@ -116,13 +117,13 @@ public class LocalizationService : ILocalizationService
                         rootObj = parsedObj;
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
 
             rootObj["Language"] = code;
             File.WriteAllText(path, rootObj.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private void LoadSavedLanguage()
@@ -150,7 +151,7 @@ public class LocalizationService : ILocalizationService
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private void InitializeTranslations()
@@ -218,7 +219,7 @@ public class LocalizationService : ILocalizationService
             LoadLanguageFolder(UserLanguagesFolder);
             LoadLanguageFolder(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Locales"));
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     /// <summary>

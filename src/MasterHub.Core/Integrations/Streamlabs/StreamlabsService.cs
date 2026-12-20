@@ -17,11 +17,14 @@ namespace MasterHub.Core.Integrations.Streamlabs;
 /// Obsługuje połączenie WebSocket na porcie 59650 (ws://127.0.0.1:59650/api/websocket z autoryzacją TcpServerService.auth)
 /// oraz lokalny fallback Named Pipe (\\.\pipe\slobs), a także wstrzykiwany handler RPC do testów jednostkowych.
 /// </summary>
-public sealed class StreamlabsService : IStreamlabsService
+public sealed partial class StreamlabsService : IStreamlabsService
 {
     public const int DefaultPort = 59650;
     public const string DefaultHost = "127.0.0.1";
-    private const string PipeName = "slobs";
+    private const string DefaultPipeName = "slobs";
+    private static readonly JsonElement NoResult = JsonDocument.Parse("null").RootElement.Clone();
+
+    private readonly string _pipeName;
 
     private readonly Func<string, string, object?[], CancellationToken, Task<JsonElement?>>? _customRpcHandler;
     private readonly ConcurrentDictionary<long, TaskCompletionSource<JsonElement?>> _pendingRequests = new();
@@ -54,8 +57,10 @@ public sealed class StreamlabsService : IStreamlabsService
     public event Action<string>? ActiveSceneChanged;
     public event Action<string>? LogMessage;
 
-    public StreamlabsService(Func<string, string, object?[], CancellationToken, Task<JsonElement?>>? customRpcHandler = null)
+    public StreamlabsService(Func<string, string, object?[], CancellationToken, Task<JsonElement?>>? customRpcHandler = null,
+        string pipeName = DefaultPipeName)
     {
+        _pipeName = pipeName;
         _customRpcHandler = customRpcHandler;
     }
 
@@ -101,6 +106,10 @@ public sealed class StreamlabsService : IStreamlabsService
             }
         }
 
+        // Without a token only the local pipe answers (the socket accepts the connection and then refuses every call).
+        bool pipeFirst = trimmedToken.Length == 0 && IsLocalHost(_host);
+        if (pipeFirst && await TryConnectLocalPipeAsync(trimmedToken, cancellationToken).ConfigureAwait(false)) return true;
+
         // 1. Próba połączenia przez WebSocket na porcie 59650 (ws://{host}:{port}/api/websocket)
         bool connectedViaWebSocket = await TryConnectWebSocketAsync(_host, _port, trimmedToken, cancellationToken).ConfigureAwait(false);
         if (connectedViaWebSocket)
@@ -112,21 +121,21 @@ public sealed class StreamlabsService : IStreamlabsService
         }
 
         // 2. Fallback: Lokalne połączenie Named Pipe (\\.\pipe\slobs) na komputerze lokalnym
-        if (IsLocalHost(_host))
-        {
-            bool connectedViaPipe = await TryConnectNamedPipeAsync(trimmedToken, cancellationToken).ConfigureAwait(false);
-            if (connectedViaPipe)
-            {
-                await RefreshScenesAndActiveStateAsync(cancellationToken).ConfigureAwait(false);
-                await SubscribeToSceneEventsAsync(cancellationToken).ConfigureAwait(false);
-                LogMessage?.Invoke($"[Streamlabs] Połączono przez lokalny potok Named Pipe (\\\\.\\pipe\\{PipeName}). Sceny: {_scenes.Count}, Aktywna: {_activeSceneName ?? "-"}");
-                return true;
-            }
-        }
+        if (!pipeFirst && IsLocalHost(_host) && await TryConnectLocalPipeAsync(trimmedToken, cancellationToken).ConfigureAwait(false)) return true;
 
         LogMessage?.Invoke($"[Streamlabs] Nie udało się połączyć ze Streamlabs Desktop ({_host}:{_port}). Upewnij się, że aplikacja jest uruchomiona.");
         await DisconnectAsync().ConfigureAwait(false);
         return false;
+    }
+
+    private async Task<bool> TryConnectLocalPipeAsync(string apiToken, CancellationToken cancellationToken)
+    {
+        if (!await TryConnectNamedPipeAsync(apiToken, cancellationToken).ConfigureAwait(false)) return false;
+
+        await RefreshScenesAndActiveStateAsync(cancellationToken).ConfigureAwait(false);
+        await SubscribeToSceneEventsAsync(cancellationToken).ConfigureAwait(false);
+        LogMessage?.Invoke($"[Streamlabs] Połączono przez lokalny potok Named Pipe (\\\\.\\pipe\\{_pipeName}). Sceny: {_scenes.Count}, Aktywna: {_activeSceneName ?? "-"}");
+        return true;
     }
 
     private async Task<bool> TryConnectWebSocketAsync(string host, int port, string apiToken, CancellationToken cancellationToken)
@@ -160,7 +169,7 @@ public sealed class StreamlabsService : IStreamlabsService
         }
         catch
         {
-            try { _webSocket?.Dispose(); } catch { }
+            try { _webSocket?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             _webSocket = null;
             return false;
         }
@@ -170,7 +179,7 @@ public sealed class StreamlabsService : IStreamlabsService
     {
         try
         {
-            var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
             using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             connectCts.CancelAfter(TimeSpan.FromMilliseconds(1500));
 
@@ -194,7 +203,7 @@ public sealed class StreamlabsService : IStreamlabsService
         }
         catch
         {
-            try { _pipeStream?.Dispose(); } catch { }
+            try { _pipeStream?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             _pipeStream = null;
             _pipeWriter = null;
             _pipeReader = null;
@@ -208,7 +217,7 @@ public sealed class StreamlabsService : IStreamlabsService
         {
             _receiveCts?.Cancel();
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         foreach (var kv in _pendingRequests)
         {
@@ -226,19 +235,19 @@ public sealed class StreamlabsService : IStreamlabsService
                     await _webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Disconnect", closeCts.Token).ConfigureAwait(false);
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             finally
             {
-                try { _webSocket.Dispose(); } catch { }
+                try { _webSocket.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 _webSocket = null;
             }
         }
 
         if (_pipeStream != null)
         {
-            try { _pipeWriter?.Dispose(); } catch { }
-            try { _pipeReader?.Dispose(); } catch { }
-            try { _pipeStream.Dispose(); } catch { }
+            try { _pipeWriter?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+            try { _pipeReader?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+            try { _pipeStream.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             _pipeWriter = null;
             _pipeReader = null;
             _pipeStream = null;
@@ -246,11 +255,11 @@ public sealed class StreamlabsService : IStreamlabsService
 
         if (_receiveLoopTask != null)
         {
-            try { await _receiveLoopTask.ConfigureAwait(false); } catch { }
+            try { await _receiveLoopTask.ConfigureAwait(false); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             _receiveLoopTask = null;
         }
 
-        try { _receiveCts?.Dispose(); } catch { }
+        try { _receiveCts?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         _receiveCts = null;
 
         SetConnectedState(false);
@@ -374,7 +383,7 @@ public sealed class StreamlabsService : IStreamlabsService
         {
             await SendRpcRequestAsync("ScenesService", "sceneSwitched", Array.Empty<object?>(), cancellationToken).ConfigureAwait(false);
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private async Task<JsonElement?> SendRpcRequestAsync(
@@ -474,7 +483,7 @@ public sealed class StreamlabsService : IStreamlabsService
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         finally
         {
             if (!cancellationToken.IsCancellationRequested)
@@ -502,7 +511,7 @@ public sealed class StreamlabsService : IStreamlabsService
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         finally
         {
             if (!cancellationToken.IsCancellationRequested)
@@ -534,7 +543,8 @@ public sealed class StreamlabsService : IStreamlabsService
                     }
                     else
                     {
-                        tcs.TrySetResult(null);
+                        // a method that returns nothing answers with neither result nor error
+                        tcs.TrySetResult(NoResult);
                     }
                 }
                 return;
@@ -558,7 +568,7 @@ public sealed class StreamlabsService : IStreamlabsService
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private void UpdateActiveSceneInternal(string? id, string? name)
@@ -600,7 +610,7 @@ public sealed class StreamlabsService : IStreamlabsService
     {
         if (_disposed) return;
         _disposed = true;
-        try { DisconnectAsync().GetAwaiter().GetResult(); } catch { }
+        try { DisconnectAsync().GetAwaiter().GetResult(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         _sendLock.Dispose();
     }
 

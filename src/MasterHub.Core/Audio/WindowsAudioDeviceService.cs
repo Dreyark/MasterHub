@@ -109,14 +109,14 @@ public sealed class WindowsAudioDeviceService : IAudioDeviceService
 
     private void RaiseChanged()
     {
-        try { DefaultDeviceChanged?.Invoke(); } catch { }
+        try { DefaultDeviceChanged?.Invoke(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
-        try { _notifications?.Dispose(); } catch { }
+        try { _notifications?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         _enumerator.Dispose();
     }
 

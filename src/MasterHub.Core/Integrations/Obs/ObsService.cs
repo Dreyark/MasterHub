@@ -1,5 +1,6 @@
 namespace MasterHub.Core.Integrations.Obs;
 
+using MasterHub.Core.Localization;
 using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -222,7 +223,7 @@ public sealed class ObsService : IObsService
 
             if (isLocal && !IsObsProcessRunning())
             {
-                LastError = "Aplikacja OBS Studio nie jest uruchomiona na komputerze.";
+                LastError = ServiceText.Of("ObsNotRunning");
                 return false;
             }
 
@@ -254,7 +255,7 @@ public sealed class ObsService : IObsService
                 {
                     if (string.IsNullOrEmpty(LastError))
                     {
-                        LastError = "Nie otrzymano potwierdzenia autoryzacji (Identified) od serwera OBS.";
+                        LastError = ServiceText.Of("ObsNotIdentified");
                     }
                     await DisconnectInternalAsync();
                     return false;
@@ -276,13 +277,13 @@ public sealed class ObsService : IObsService
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested == false)
             {
-                LastError = $"Przekroczono limit czasu połączenia z {Host}:{Port} (brak odpowiedzi).";
+                LastError = ServiceText.Of("ObsTimeout", Host, Port);
                 await DisconnectInternalAsync();
                 return false;
             }
             catch (System.Net.WebSockets.WebSocketException wsex)
             {
-                LastError = $"Błąd połączenia WebSocket: {wsex.Message} (sprawdź adres {Host}:{Port}).";
+                LastError = ServiceText.Of("ObsSocket", wsex.Message, Host, Port);
                 await DisconnectInternalAsync();
                 return false;
             }
@@ -290,7 +291,7 @@ public sealed class ObsService : IObsService
             {
                 if (string.IsNullOrEmpty(LastError))
                 {
-                    LastError = $"Błąd połączenia: {ex.Message}";
+                    LastError = ServiceText.Of("ConnectError", ex.Message);
                 }
                 await DisconnectInternalAsync();
                 return false;
@@ -761,15 +762,15 @@ public sealed class ObsService : IObsService
                 {
                     if (_webSocket?.CloseStatus == (WebSocketCloseStatus)4009)
                     {
-                        LastError = "Błędne hasło! Serwer OBS odrzucił uwierzytelnienie (kod 4009: Authentication failed).";
+                        LastError = ServiceText.Of("ObsWrongPassword");
                     }
                     else if (_webSocket?.CloseStatus == (WebSocketCloseStatus)4008)
                     {
-                        LastError = "Serwer OBS wymaga hasła (kod 4008: Authentication required), a hasło nie zostało podane.";
+                        LastError = ServiceText.Of("ObsPasswordRequired");
                     }
                     else if (_webSocket?.CloseStatus != null)
                     {
-                        LastError = $"Serwer OBS zamknął połączenie (kod {(int)_webSocket.CloseStatus}: {_webSocket.CloseStatusDescription}).";
+                        LastError = ServiceText.Of("ObsClosed", (int)_webSocket.CloseStatus, _webSocket.CloseStatusDescription);
                     }
                     break;
                 }
@@ -948,7 +949,7 @@ public sealed class ObsService : IObsService
 
             if (string.IsNullOrEmpty(password))
             {
-                LastError = "Serwer OBS wymaga hasła, a pole hasła w konfiguracji MasterHub jest puste.";
+                LastError = ServiceText.Of("ObsPasswordEmpty");
                 tcsIdentified.TrySetResult(false);
                 return;
             }

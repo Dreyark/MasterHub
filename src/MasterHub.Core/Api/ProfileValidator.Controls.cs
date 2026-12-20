@@ -141,6 +141,8 @@ public static partial class ProfileValidator
 
         if (action.ToString().StartsWith("Timer", StringComparison.Ordinal))
             result.Errors.Add($"{at}.action '{action}' needs a key to show the timer; put it on keys.N.");
+        if (action == DeckActionType.MultiState)
+            result.Errors.Add($"{at}.action 'MultiState' needs a key to show its states; put it on keys.N.");
 
         var gesture = target.Part switch { ControlPart.Hold => KeyGesture.Hold, ControlPart.Double => KeyGesture.Double, _ => KeyGesture.Press };
         if (limits != null) AssistantGuard.Check(c, action, gesture, at, limits, result);

@@ -473,7 +473,7 @@ public class RazerService : IRazerService, IDisposable
                 _deviceHandle.Dispose();
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         finally
         {
             _deviceHandle = null;
@@ -543,7 +543,7 @@ public class RazerService : IRazerService, IDisposable
                     }
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
             return false;
         }
@@ -560,7 +560,7 @@ public class RazerService : IRazerService, IDisposable
                 if (x >= 100 && x <= 35000) return x;
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         return 0;
     }
@@ -595,7 +595,7 @@ public class RazerService : IRazerService, IDisposable
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private void QueryBattery()
@@ -629,7 +629,7 @@ public class RazerService : IRazerService, IDisposable
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private static byte HzToModernByte(int hz) => hz switch

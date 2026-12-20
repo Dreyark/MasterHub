@@ -32,7 +32,7 @@ public static partial class ButtonImageRenderer
         using (var fontHeader = new SKFont(s_segoeBold, 9.5f))
         using (var headerPaint = new SKPaint { Color = new SKColor(0x64, 0x74, 0x8B), Style = SKPaintStyle.Fill, IsAntialias = true })
         {
-            canvas.DrawText(header, ButtonWidth / 2f, 18, SKTextAlign.Center, fontHeader, headerPaint);
+            DrawWord(canvas, header, ButtonWidth / 2f, 18, SKTextAlign.Center, fontHeader, headerPaint);
         }
 
         // 2. Wartość główna (np. 42%, 8.4G)
@@ -40,7 +40,7 @@ public static partial class ButtonImageRenderer
         using (var fontValue = new SKFont(s_segoeBold, fontSize))
         using (var valPaint = new SKPaint { Color = isPressed ? new SKColor(0xFF, 0xFF, 0xFF) : accentColor, Style = SKPaintStyle.Fill, IsAntialias = true })
         {
-            canvas.DrawText(valueText, ButtonWidth / 2f, 43, SKTextAlign.Center, fontValue, valPaint);
+            DrawWord(canvas, valueText, ButtonWidth / 2f, 43, SKTextAlign.Center, fontValue, valPaint);
         }
 
         // 3. Pasek postępu (Gauge / Progress meter)
@@ -133,7 +133,7 @@ public static partial class ButtonImageRenderer
         using (var fontHeader = new SKFont(s_segoeBold, 9.5f))
         using (var headerPaint = new SKPaint { Color = new SKColor(0x64, 0x74, 0x8B), Style = SKPaintStyle.Fill, IsAntialias = true })
         {
-            canvas.DrawText("SIEĆ", ButtonWidth / 2f, 18, SKTextAlign.Center, fontHeader, headerPaint);
+            DrawWord(canvas, Word("Network"), ButtonWidth / 2f, 18, SKTextAlign.Center, fontHeader, headerPaint);
         }
 
         using (var fontVal = new SKFont(s_segoeBold, 13f))
@@ -142,13 +142,13 @@ public static partial class ButtonImageRenderer
             string downText = downMbps < 100
                 ? $"↓ {downMbps.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}"
                 : $"↓ {downMbps:0}";
-            canvas.DrawText(downText, ButtonWidth / 2f, 38, SKTextAlign.Center, fontVal, valPaint);
+            DrawWord(canvas, downText, ButtonWidth / 2f, 38, SKTextAlign.Center, fontVal, valPaint);
         }
 
         using (var fontSub = new SKFont(s_segoeBold, 9f))
         using (var subPaint = new SKPaint { Color = new SKColor(0x00, 0xF0, 0xB5), Style = SKPaintStyle.Fill, IsAntialias = true })
         {
-            canvas.DrawText("Mb/s", ButtonWidth / 2f, 54, SKTextAlign.Center, fontSub, subPaint);
+            DrawWord(canvas, "Mb/s", ButtonWidth / 2f, 54, SKTextAlign.Center, fontSub, subPaint);
         }
 
         canvas.Restore();
@@ -164,7 +164,7 @@ public static partial class ButtonImageRenderer
     public static byte[] RenderDiskUsageJpeg(float diskPercent, bool isPressed = false)
     {
         SKColor color = diskPercent > 85f ? new SKColor(0xEF, 0x44, 0x44) : new SKColor(0xF5, 0x9E, 0x0B);
-        return RenderMetricGaugeKeyJpeg("DYSK C:", $"{diskPercent:0}%", diskPercent, color, isPressed);
+        return RenderMetricGaugeKeyJpeg(Word("Disk") + " C:", $"{diskPercent:0}%", diskPercent, color, isPressed);
     }
 
     public static byte[] RenderClockJpeg(DateTime time, bool isPressed = false)
@@ -185,19 +185,19 @@ public static partial class ButtonImageRenderer
         using (var fontHeader = new SKFont(s_segoeBold, 9f))
         using (var headerPaint = new SKPaint { Color = new SKColor(0x64, 0x74, 0x8B), Style = SKPaintStyle.Fill, IsAntialias = true })
         {
-            canvas.DrawText(dayName, ButtonWidth / 2f, 17, SKTextAlign.Center, fontHeader, headerPaint);
+            DrawWord(canvas, dayName, ButtonWidth / 2f, 17, SKTextAlign.Center, fontHeader, headerPaint);
         }
 
         using (var fontTime = new SKFont(s_segoeBold, 18f))
         using (var timePaint = new SKPaint { Color = new SKColor(0x00, 0xF0, 0xB5), Style = SKPaintStyle.Fill, IsAntialias = true })
         {
-            canvas.DrawText(time.ToString("HH:mm"), ButtonWidth / 2f, 41, SKTextAlign.Center, fontTime, timePaint);
+            DrawWord(canvas, time.ToString("HH:mm"), ButtonWidth / 2f, 41, SKTextAlign.Center, fontTime, timePaint);
         }
 
         using (var fontSec = new SKFont(s_segoeBold, 9f))
         using (var secPaint = new SKPaint { Color = new SKColor(0x38, 0xBD, 0xF8), Style = SKPaintStyle.Fill, IsAntialias = true })
         {
-            canvas.DrawText($":{time.Second:D2}", ButtonWidth / 2f, 56, SKTextAlign.Center, fontSec, secPaint);
+            DrawWord(canvas, $":{time.Second:D2}", ButtonWidth / 2f, 56, SKTextAlign.Center, fontSec, secPaint);
         }
 
         canvas.Restore();
@@ -228,20 +228,20 @@ public static partial class ButtonImageRenderer
         using (var fontHeader = new SKFont(s_segoeBold, 9.5f))
         using (var headerPaint = new SKPaint { Color = new SKColor(0xEF, 0x44, 0x44), Style = SKPaintStyle.Fill, IsAntialias = true })
         {
-            canvas.DrawText(monthName, ButtonWidth / 2f, 17, SKTextAlign.Center, fontHeader, headerPaint);
+            DrawWord(canvas, monthName, ButtonWidth / 2f, 17, SKTextAlign.Center, fontHeader, headerPaint);
         }
 
         using (var fontDay = new SKFont(s_segoeBold, 22f))
         using (var dayPaint = new SKPaint { Color = new SKColor(0xFF, 0xFF, 0xFF), Style = SKPaintStyle.Fill, IsAntialias = true })
         {
-            canvas.DrawText(date.Day.ToString(), ButtonWidth / 2f, 43, SKTextAlign.Center, fontDay, dayPaint);
+            DrawWord(canvas, date.Day.ToString(), ButtonWidth / 2f, 43, SKTextAlign.Center, fontDay, dayPaint);
         }
 
         string dayOfWeek = date.ToString("ddd", System.Globalization.CultureInfo.CurrentCulture).ToUpperInvariant();
         using (var fontSub = new SKFont(s_segoeBold, 8.5f))
         using (var subPaint = new SKPaint { Color = new SKColor(0x64, 0x74, 0x8B), Style = SKPaintStyle.Fill, IsAntialias = true })
         {
-            canvas.DrawText(dayOfWeek, ButtonWidth / 2f, 56, SKTextAlign.Center, fontSub, subPaint);
+            DrawWord(canvas, dayOfWeek, ButtonWidth / 2f, 56, SKTextAlign.Center, fontSub, subPaint);
         }
 
         canvas.Restore();
@@ -275,7 +275,7 @@ public static partial class ButtonImageRenderer
         using (var fontHeader = new SKFont(s_segoeBold, 10f))
         using (var headerPaint = new SKPaint { Color = new SKColor(0x64, 0x74, 0x8B), Style = SKPaintStyle.Fill, IsAntialias = true })
         {
-            canvas.DrawText("FPS", ButtonWidth / 2f, 20, SKTextAlign.Center, fontHeader, headerPaint);
+            DrawWord(canvas, "FPS", ButtonWidth / 2f, 20, SKTextAlign.Center, fontHeader, headerPaint);
         }
 
         // 2. Wartość główna FPS bez sztucznego paska limitu
@@ -290,7 +290,7 @@ public static partial class ButtonImageRenderer
         using (var fontValue = new SKFont(s_segoeBold, fontSize))
         using (var valPaint = new SKPaint { Color = isPressed ? new SKColor(0xFF, 0xFF, 0xFF) : accentColor, Style = SKPaintStyle.Fill, IsAntialias = true })
         {
-            canvas.DrawText(valueText, ButtonWidth / 2f, 48, SKTextAlign.Center, fontValue, valPaint);
+            DrawWord(canvas, valueText, ButtonWidth / 2f, 48, SKTextAlign.Center, fontValue, valPaint);
         }
 
         canvas.Restore();
@@ -339,27 +339,27 @@ public static partial class ButtonImageRenderer
                     canvas.DrawRoundRect(buttonRect, scrimPaint);
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         using (var fontIcon = new SKFont(s_segoeBold, 14f))
         using (var iconPaint = new SKPaint { Color = isPlaying ? new SKColor(0x10, 0xB9, 0x81) : new SKColor(0x64, 0x74, 0x8B), Style = SKPaintStyle.Fill, IsAntialias = true })
         {
-            canvas.DrawText(isPlaying ? "▶ 🎵" : "⏸ 🎵", ButtonWidth / 2f, 20, SKTextAlign.Center, fontIcon, iconPaint);
+            DrawWord(canvas, isPlaying ? "▶ 🎵" : "⏸ 🎵", ButtonWidth / 2f, 20, SKTextAlign.Center, fontIcon, iconPaint);
         }
 
-        string cleanTitle = !string.IsNullOrWhiteSpace(title) ? (title.Length > 9 ? title.Substring(0, 8) + ".." : title) : "MUZYKA";
+        string cleanTitle = !string.IsNullOrWhiteSpace(title) ? (title.Length > 9 ? title.Substring(0, 8) + ".." : title) : Word("Music");
         using (var fontTitle = new SKFont(s_segoeBold, 10f))
         using (var titlePaint = new SKPaint { Color = new SKColor(0xFF, 0xFF, 0xFF), Style = SKPaintStyle.Fill, IsAntialias = true })
         {
-            canvas.DrawText(cleanTitle, ButtonWidth / 2f, 38, SKTextAlign.Center, fontTitle, titlePaint);
+            DrawWord(canvas, cleanTitle, ButtonWidth / 2f, 38, SKTextAlign.Center, fontTitle, titlePaint);
         }
 
-        string cleanArtist = !string.IsNullOrWhiteSpace(artist) ? (artist.Length > 10 ? artist.Substring(0, 9) + ".." : artist) : (isPlaying ? "GRA" : "PAUZA");
+        string cleanArtist = !string.IsNullOrWhiteSpace(artist) ? (artist.Length > 10 ? artist.Substring(0, 9) + ".." : artist) : (isPlaying ? Word("Playing") : Word("Pause"));
         using (var fontArtist = new SKFont(s_segoeBold, 8.5f))
         using (var artistPaint = new SKPaint { Color = new SKColor(0x38, 0xBD, 0xF8), Style = SKPaintStyle.Fill, IsAntialias = true })
         {
-            canvas.DrawText(cleanArtist, ButtonWidth / 2f, 54, SKTextAlign.Center, fontArtist, artistPaint);
+            DrawWord(canvas, cleanArtist, ButtonWidth / 2f, 54, SKTextAlign.Center, fontArtist, artistPaint);
         }
 
         canvas.Restore();

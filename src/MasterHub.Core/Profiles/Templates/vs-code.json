@@ -1,0 +1,60 @@
+{
+  "id": "vs-code",
+  "version": 1,
+  "ledColor": "#2F81F7",
+  "exes": [
+    "Code"
+  ],
+  "checked": "2026-12-19",
+  "sources": [
+    "https://code.visualstudio.com/docs/reference/default-keybindings"
+  ],
+  "name": {
+    "en": "Visual Studio Code",
+    "pl": "Visual Studio Code",
+    "de": "Visual Studio Code",
+    "es": "Visual Studio Code",
+    "fr": "Visual Studio Code",
+    "ja": "Visual Studio Code"
+  },
+  "description": {
+    "en": "Commands, files, search, terminal, side bar views and the everyday editing shortcuts.",
+    "pl": "Polecenia, pliki, szukanie, terminal, widoki paska bocznego i codzienne skróty edycji.",
+    "de": "Befehle, Dateien, Suche, Terminal, Seitenleisten-Ansichten und die alltäglichen Bearbeitungskürzel.",
+    "es": "Comandos, archivos, búsqueda, terminal, vistas de la barra lateral y los atajos de edición habituales.",
+    "fr": "Commandes, fichiers, recherche, terminal, vues de la barre latérale et raccourcis d’édition courants.",
+    "ja": "コマンド、ファイル、検索、ターミナル、サイドバーの表示、よく使う編集ショートカット。"
+  },
+  "keys": [
+    {"index": 0, "action": "Hotkey", "parameter": "Ctrl+Shift+P", "title": "COMMANDS", "background": "#1B2A3D"},
+    {"index": 1, "action": "Hotkey", "parameter": "Ctrl+P", "title": "OPEN FILE", "background": "#1B2A3D"},
+    {"index": 2, "action": "Hotkey", "parameter": "Ctrl+S", "title": "SAVE", "background": "#1B2A3D"},
+    {"index": 3, "action": "Hotkey", "parameter": "Ctrl+Shift+F", "title": "SEARCH", "background": "#1B2A3D"},
+    {"index": 4, "action": "Hotkey", "parameter": "Ctrl+G", "title": "GO TO LINE", "background": "#1B2A3D"},
+    {"index": 5, "action": "Hotkey", "parameter": "Ctrl+`", "title": "TERMINAL", "background": "#1F3A2E"},
+    {"index": 6, "action": "Hotkey", "parameter": "Ctrl+B", "title": "SIDEBAR", "background": "#1F3A2E"},
+    {"index": 7, "action": "Hotkey", "parameter": "Ctrl+Shift+E", "title": "EXPLORER", "background": "#1F3A2E"},
+    {"index": 8, "action": "Hotkey", "parameter": "Ctrl+Shift+G", "title": "GIT", "background": "#1F3A2E"},
+    {"index": 9, "action": "Hotkey", "parameter": "Ctrl+Shift+X", "title": "EXTENSIONS", "background": "#1F3A2E"},
+    {"index": 10, "action": "Hotkey", "parameter": "Ctrl+/", "title": "COMMENT", "background": "#262A40"},
+    {"index": 11, "action": "Hotkey", "parameter": "Shift+Alt+F", "title": "FORMAT", "background": "#262A40"},
+    {"index": 12, "action": "Hotkey", "parameter": "F2", "title": "RENAME", "background": "#262A40"},
+    {"index": 13, "action": "Hotkey", "parameter": "F12", "title": "DEFINITION", "background": "#262A40"},
+    {"index": 14, "action": "Hotkey", "parameter": "F5", "title": "DEBUG", "background": "#2A2A3A"}
+  ],
+  "controls": [
+    {"control": "faders.0", "action": "MasterPlayback"},
+    {"control": "faders.1", "action": "MasterRecording"},
+    {"control": "faders.2", "action": "ForegroundApp"},
+    {"control": "faders.3", "action": "EverythingElse"},
+    {"control": "knobs.0", "action": "MasterVolume"},
+    {"control": "knobs.0:press", "action": "MasterMute"},
+    {"control": "knobs.1", "action": "MediaTrack"},
+    {"control": "knobs.1:press", "action": "MediaPlayPause"},
+    {"control": "knobs.2", "action": "ScrollVertical"},
+    {"control": "rollers.0", "action": "ScrollVertical"},
+    {"control": "rollers.1", "action": "MasterVolume"},
+    {"control": "dial", "action": "MasterVolume"},
+    {"control": "dial:press", "action": "MediaPlayPause"}
+  ]
+}

@@ -18,11 +18,30 @@ public static class ProfilePaths
     {
         string? Fix(string? value) => string.IsNullOrWhiteSpace(value) ? value : rewrite(value);
 
+        // the states of a multi-state key keep their pictures inside the action parameter
+        string? States(DeckActionType action, string? parameter)
+        {
+            if (action != DeckActionType.MultiState) return parameter;
+
+            var model = MultiStateModel.Parse(parameter);
+            bool changed = false;
+            foreach (var state in model.States.Where(s => s.ImagePath != null))
+            {
+                string? next = Fix(state.ImagePath);
+                changed |= next != state.ImagePath;
+                state.ImagePath = next;
+            }
+            return changed ? model.ToParameterString() : parameter;
+        }
+
         void Keys(IEnumerable<KeyAssignmentModel>? keys)
         {
             if (keys == null) return;
             foreach (var k in keys)
             {
+                k.ActionParameter = States(k.Action, k.ActionParameter)!;
+                foreach (var gesture in new[] { k.Gestures?.Hold, k.Gestures?.Double })
+                    if (gesture != null) gesture.ActionParameter = States(gesture.Action, gesture.ActionParameter)!;
                 k.ImagePath = Fix(k.ImagePath) ?? "";
                 k.ActiveImagePath = Fix(k.ActiveImagePath) ?? "";
                 k.CustomIconPath = Fix(k.CustomIconPath);
@@ -170,7 +189,7 @@ public sealed partial class ProfilePackageService
         }
         finally
         {
-            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
     }
 
@@ -249,7 +268,16 @@ public sealed partial class ProfilePackageService
     }
 
     /// <summary>Saves a checked package as a <b>new</b> profile (a snapshot is taken first by the profile service).</summary>
-    public ProfileModel Commit(PackagePreview preview)
+    public ProfileModel Commit(PackagePreview preview) =>
+        _profiles.ImportProfileFromJson(JsonSerializer.Serialize(Unpack(preview), JsonOptions));
+
+    /// <summary>
+    /// The profile of a checked package, ready to be tried on the deck: the same as <see cref="Commit"/> makes, but not saved. Its
+    /// pictures go into the store (named after their content, so one that is thrown away costs a file and nothing else).
+    /// </summary>
+    public ProfileModel Prepare(PackagePreview preview) => _profiles.PrepareImport(Unpack(preview));
+
+    private ProfileModel Unpack(PackagePreview preview)
     {
         var profile = preview.Profile;
 
@@ -266,8 +294,7 @@ public sealed partial class ProfilePackageService
         profile.IsDefault = false;
         profile.SmartRules = new List<SmartProfileRule>();   // linked apps belong to the author's PC
         profile.AutoMade = false;
-        string json = JsonSerializer.Serialize(profile, JsonOptions);
-        return _profiles.ImportProfileFromJson(json);
+        return profile;
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────────────────────
@@ -324,7 +351,7 @@ public static class ProgramScanner
     {
         DeckActionType.OpenApplication, DeckActionType.OpenFile, DeckActionType.OpenWebsite, DeckActionType.CloseApplication,
         DeckActionType.TextPaste, DeckActionType.Hotkey, DeckActionType.HotkeySwitch, DeckActionType.MacroPlay,
-        DeckActionType.StreamDeckPluginAction, DeckActionType.MultiAction, DeckActionType.ConditionalAction,
+        DeckActionType.StreamDeckPluginAction, DeckActionType.MultiAction, DeckActionType.ConditionalAction, DeckActionType.MultiState,
         DeckActionType.TypeText, DeckActionType.HttpRequest   // T-17: types text / calls an address
     };
 
@@ -372,6 +399,13 @@ public static class ProgramScanner
             bool runs = Executing.Contains(model.IfTrueAction) || Executing.Contains(model.IfFalseAction);
             if (!runs) return;
             detail = $"{model.IfTrueAction}: {model.IfTrueParameter} / {model.IfFalseAction}: {model.IfFalseParameter}";
+        }
+
+        if (action == DeckActionType.MultiState)
+        {
+            var runs = NestedActions.Of(action, parameter).Where(i => Executing.Contains(i.Action)).ToList();
+            if (runs.Count == 0) return;
+            detail = string.Join(" / ", runs.Select(i => $"{i.Action}: {i.Parameter}"));
         }
 
         risks.Add(new ProgramRisk(page, key, action, Shorten(detail)));

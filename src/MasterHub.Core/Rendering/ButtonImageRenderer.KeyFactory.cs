@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using MasterHub.Core.Actions;
+using MasterHub.Core.Profiles;
 using SkiaSharp;
 
 namespace MasterHub.Core.Rendering;
@@ -72,11 +73,12 @@ public static partial class ButtonImageRenderer
         string subtitleAlignment = "Center",
         string subtitleVerticalPosition = "Bottom",
         int subtitleOffsetX = 0,
-        int subtitleOffsetY = 0)
+        int subtitleOffsetY = 0,
+        KeyStyleModel? style = null)
     {
-        string key = $"cust:{(s_overlayMode ? "ov" : "")}:{action}:{buttonNumber}:{customTitle}:{customSubtitle}:{bgColorHex}:{textColorHex}:{subtitleColorHex}:{imagePath}@{FileStamp(imagePath)}:{activeImagePath}@{FileStamp(activeImagePath)}:{isActiveState}:{fontFamily}:{fontSize}:{isPressed}:{isBold}:{isItalic}:{isStrikeThrough}:{activeCustomTitle}:{activeCustomSubtitle}:{activeBgColorHex}:{activeTextColorHex}:{activeSubtitleColorHex}:{imageFitMode}:{imageScale}:{imageOffsetX}:{imageOffsetY}:{activeImageFitMode}:{activeImageScale}:{activeImageOffsetX}:{activeImageOffsetY}:{isTextWrappingEnabled}:{titleFontFamily}:{titleFontSize}:{titleIsBold}:{titleIsItalic}:{titleIsStrikeThrough}:{titleIsTextWrappingEnabled}:{titleAlignment}:{titleVerticalPosition}:{titleOffsetX}:{titleOffsetY}:{subtitleFontFamily}:{subtitleFontSize}:{subtitleIsBold}:{subtitleIsItalic}:{subtitleIsStrikeThrough}:{subtitleIsTextWrappingEnabled}:{subtitleAlignment}:{subtitleVerticalPosition}:{subtitleOffsetX}:{subtitleOffsetY}";
+        string key = $"cust:{(s_overlayMode ? "ov" : "")}:{action}:{buttonNumber}:{customTitle}:{customSubtitle}:{bgColorHex}:{textColorHex}:{subtitleColorHex}:{imagePath}@{FileStamp(imagePath)}:{activeImagePath}@{FileStamp(activeImagePath)}:{isActiveState}:{fontFamily}:{fontSize}:{isPressed}:{isBold}:{isItalic}:{isStrikeThrough}:{activeCustomTitle}:{activeCustomSubtitle}:{activeBgColorHex}:{activeTextColorHex}:{activeSubtitleColorHex}:{imageFitMode}:{imageScale}:{imageOffsetX}:{imageOffsetY}:{activeImageFitMode}:{activeImageScale}:{activeImageOffsetX}:{activeImageOffsetY}:{isTextWrappingEnabled}:{titleFontFamily}:{titleFontSize}:{titleIsBold}:{titleIsItalic}:{titleIsStrikeThrough}:{titleIsTextWrappingEnabled}:{titleAlignment}:{titleVerticalPosition}:{titleOffsetX}:{titleOffsetY}:{subtitleFontFamily}:{subtitleFontSize}:{subtitleIsBold}:{subtitleIsItalic}:{subtitleIsStrikeThrough}:{subtitleIsTextWrappingEnabled}:{subtitleAlignment}:{subtitleVerticalPosition}:{subtitleOffsetX}:{subtitleOffsetY}:{style?.CacheKey}";
         return s_cache.GetOrAdd(key, _ =>
-            CreateCustomKeyJpeg(action, buttonNumber, customTitle, customSubtitle, bgColorHex, textColorHex, imagePath, fontFamily, fontSize, isPressed, activeImagePath, isActiveState, subtitleColorHex, isBold, isItalic, isStrikeThrough, activeCustomTitle, activeCustomSubtitle, activeBgColorHex, activeTextColorHex, activeSubtitleColorHex, imageFitMode, imageScale, imageOffsetX, imageOffsetY, activeImageFitMode, activeImageScale, activeImageOffsetX, activeImageOffsetY, isTextWrappingEnabled, titleFontFamily, titleFontSize, titleIsBold, titleIsItalic, titleIsStrikeThrough, titleIsTextWrappingEnabled, titleAlignment, titleVerticalPosition, titleOffsetX, titleOffsetY, subtitleFontFamily, subtitleFontSize, subtitleIsBold, subtitleIsItalic, subtitleIsStrikeThrough, subtitleIsTextWrappingEnabled, subtitleAlignment, subtitleVerticalPosition, subtitleOffsetX, subtitleOffsetY));
+            CreateCustomKeyJpeg(action, buttonNumber, customTitle, customSubtitle, bgColorHex, textColorHex, imagePath, fontFamily, fontSize, isPressed, activeImagePath, isActiveState, subtitleColorHex, isBold, isItalic, isStrikeThrough, activeCustomTitle, activeCustomSubtitle, activeBgColorHex, activeTextColorHex, activeSubtitleColorHex, imageFitMode, imageScale, imageOffsetX, imageOffsetY, activeImageFitMode, activeImageScale, activeImageOffsetX, activeImageOffsetY, isTextWrappingEnabled, titleFontFamily, titleFontSize, titleIsBold, titleIsItalic, titleIsStrikeThrough, titleIsTextWrappingEnabled, titleAlignment, titleVerticalPosition, titleOffsetX, titleOffsetY, subtitleFontFamily, subtitleFontSize, subtitleIsBold, subtitleIsItalic, subtitleIsStrikeThrough, subtitleIsTextWrappingEnabled, subtitleAlignment, subtitleVerticalPosition, subtitleOffsetX, subtitleOffsetY, style));
     }
 
     /// <summary>

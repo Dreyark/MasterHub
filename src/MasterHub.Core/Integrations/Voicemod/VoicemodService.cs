@@ -1,5 +1,6 @@
 namespace MasterHub.Core.Integrations.Voicemod;
 
+using MasterHub.Core.Localization;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -174,7 +175,7 @@ public class VoicemodService : IVoicemodService
         if (isLocal && !IsVoicemodProcessRunning())
         {
             _nextConnectAttemptUtc = DateTime.UtcNow.AddSeconds(5);
-            return (false, "Aplikacja Voicemod nie jest uruchomiona na komputerze.");
+            return (false, ServiceText.Of("VoicemodNotRunning"));
         }
 
         await DisconnectInternalAsync().ConfigureAwait(false);
@@ -218,7 +219,7 @@ public class VoicemodService : IVoicemodService
                             _settings.Port = port;
                         }
                         SetConnected(true);
-                        return (true, $"Połączono z Voicemod na {host}:{port} ({authMsg}).");
+                        return (true, ServiceText.Of("VoicemodConnectedAuth", host, port, authMsg));
                     }
                     else
                     {
@@ -241,22 +242,22 @@ public class VoicemodService : IVoicemodService
                         await GetVoicesAsync(CancellationToken.None).ConfigureAwait(false);
                         await GetSoundsAsync(CancellationToken.None).ConfigureAwait(false);
                     });
-                    return (true, $"Połączono z Voicemod na {host}:{port}.");
+                    return (true, ServiceText.Of("VoicemodConnected", host, port));
                 }
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
-                try { ws?.Dispose(); } catch { }
+                try { ws?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
             catch (Exception ex)
             {
                 Debug.WriteLine($"[VoicemodService] Port {port} connection failed: {ex.Message}");
-                try { ws?.Dispose(); } catch { }
+                try { ws?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
         }
 
         SetConnected(false);
-        return (false, $"Nie udało się połączyć z Voicemod na żadnym ze zdefiniowanych portów ({string.Join(", ", candidatePorts)}). Upewnij się, że Voicemod jest uruchomiony na komputerze.");
+        return (false, ServiceText.Of("VoicemodUnreachable", string.Join(", ", candidatePorts)));
     }
 
     public async Task DisconnectAsync()
@@ -285,7 +286,7 @@ public class VoicemodService : IVoicemodService
                     await _webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Closing", timeoutCts.Token).ConfigureAwait(false);
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             finally
             {
                 _webSocket.Dispose();
@@ -497,13 +498,13 @@ public class VoicemodService : IVoicemodService
                     return true;
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
             try
             {
                 Console.Beep();
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
             SoundPlayed?.Invoke(targetFileName);
             return true;
@@ -717,7 +718,7 @@ public class VoicemodService : IVoicemodService
                     }
                     else
                     {
-                        _registerTcs?.TrySetResult((false, $"Voicemod odrzucił autoryzację ({code}: {desc})."));
+                        _registerTcs?.TrySetResult((false, ServiceText.Of("VoicemodRefused", code, desc)));
                         SetConnected(false);
                     }
                     break;

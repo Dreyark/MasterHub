@@ -201,7 +201,7 @@ public partial class SliderItemViewModel : ObservableObject, IDisposable
                     };
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             return new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8));
         }
     }

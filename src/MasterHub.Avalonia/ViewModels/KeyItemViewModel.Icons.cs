@@ -23,8 +23,20 @@ namespace MasterHub.Avalonia.ViewModels;
 public partial class KeyItemViewModel
 {
 
-    public record IconPreset(string Glyph, string Label);
-    public record IconCategory(string CategoryName, System.Collections.Generic.IReadOnlyList<IconPreset> Icons);
+    /// <summary>A symbol and its name: <paramref name="Name"/> is a localization key (Glyph_…) or a text that is the same everywhere.</summary>
+    public record IconPreset(string Glyph, string Name)
+    {
+        public string Label => GlyphText(Name);
+    }
+
+    public record IconCategory(string Name, System.Collections.Generic.IReadOnlyList<IconPreset> Icons)
+    {
+        public string CategoryName => GlyphText(Name);
+    }
+
+    private static string GlyphText(string name) => name.StartsWith("Glyph", System.StringComparison.Ordinal)
+        ? MasterHub.Core.Localization.LocalizationService.Instance.GetString(name, name)
+        : name;
 
     public static readonly System.Collections.Generic.IReadOnlyList<string> AvailableFontFamilies = GetAvailableFontFamilies();
 
@@ -70,88 +82,88 @@ public partial class KeyItemViewModel
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         return curated.ToArray();
     }
 
     public static readonly System.Collections.Generic.IReadOnlyList<IconCategory> CategorizedIcons = new IconCategory[]
     {
-        new("Znaki i Symbole", new IconPreset[]
+        new("GlyphGroup_Symbols", new IconPreset[]
         {
-            new("★", "Gwiazda pełna"), new("☆", "Gwiazda pusta"), new("✦", "Błysk 1"), new("✧", "Błysk 2"),
-            new("◆", "Romb pełny"), new("◇", "Romb pusty"), new("▲", "Trójkąt góra"), new("▼", "Trójkąt dół"),
-            new("◄", "Trójkąt lewo"), new("►", "Trójkąt prawo"), new("■", "Kwadrat"), new("□", "Kwadrat pusty"),
-            new("●", "Kółko pełne"), new("○", "Kółko puste"), new("✓", "Zatwierdź"), new("✗", "Błąd"),
-            new("✕", "Anuluj"), new("✚", "Plus"), new("✱", "Gwiazdka"), new("⚙", "Zębatka"),
-            new("⚡", "Piorun"), new("♾", "Nieskończoność"), new("⚑", "Flaga"), new("⚓", "Kotwica"),
-            new("⚔", "Miecze"), new("🛡", "Tarcza"), new("⚜", "Lilijka"), new("⚠", "Uwaga"), new("⛔", "Stop")
+            new("★", "Glyph_StarFull"), new("☆", "Glyph_StarEmpty"), new("✦", "Glyph_Sparkle1"), new("✧", "Glyph_Sparkle2"),
+            new("◆", "Glyph_DiamondFull"), new("◇", "Glyph_DiamondEmpty"), new("▲", "Glyph_TriangleUp"), new("▼", "Glyph_TriangleDown"),
+            new("◄", "Glyph_TriangleLeft"), new("►", "Glyph_TriangleRight"), new("■", "Glyph_Square"), new("□", "Glyph_SquareEmpty"),
+            new("●", "Glyph_CircleFull"), new("○", "Glyph_CircleEmpty"), new("✓", "Glyph_Confirm"), new("✗", "Glyph_Error"),
+            new("✕", "Glyph_Cancel"), new("✚", "Plus"), new("✱", "Glyph_Asterisk"), new("⚙", "Glyph_Gear"),
+            new("⚡", "Glyph_Lightning"), new("♾", "Glyph_Infinity"), new("⚑", "Glyph_Flag"), new("⚓", "Glyph_Anchor"),
+            new("⚔", "Glyph_Swords"), new("🛡", "Glyph_Shield"), new("⚜", "Glyph_Fleur"), new("⚠", "Glyph_Warning"), new("⛔", "Stop")
         }),
-        new("Strzałki i Kierunki", new IconPreset[]
+        new("GlyphGroup_Arrows", new IconPreset[]
         {
-            new("↑", "Góra"), new("↓", "Dół"), new("←", "Lewo"), new("→", "Prawo"),
-            new("↔", "Poziomo"), new("↕", "Pionowo"), new("↖", "Góra-Lewo"), new("↗", "Góra-Prawo"),
-            new("↘", "Dół-Prawo"), new("↙", "Dół-Lewo"), new("↺", "Cofnij"), new("↻", "Ponów"),
-            new("↶", "Skręt lewo"), new("↷", "Skręt prawo"), new("⇒", "Podwójna w prawo"), new("⇐", "Podwójna w lewo"),
-            new("»", "Szybko w prawo"), new("«", "Szybko w lewo")
+            new("↑", "Glyph_Up"), new("↓", "Glyph_Down"), new("←", "Glyph_Left"), new("→", "Glyph_Right"),
+            new("↔", "Glyph_Horizontal"), new("↕", "Glyph_Vertical"), new("↖", "Glyph_UpLeft"), new("↗", "Glyph_UpRight"),
+            new("↘", "Glyph_DownRight"), new("↙", "Glyph_DownLeft"), new("↺", "Glyph_Undo"), new("↻", "Glyph_Redo"),
+            new("↶", "Glyph_TurnLeft"), new("↷", "Glyph_TurnRight"), new("⇒", "Glyph_DoubleRight"), new("⇐", "Glyph_DoubleLeft"),
+            new("»", "Glyph_FastRight"), new("«", "Glyph_FastLeft")
         }),
-        new("Klawisze i Etykiety", new IconPreset[]
+        new("GlyphGroup_Keys", new IconPreset[]
         {
-            new("ESC", "Escape"), new("TAB", "Tabulator"), new("CTRL", "Control"), new("ALT", "Alt"),
+            new("ESC", "Escape"), new("TAB", "Tab"), new("CTRL", "Control"), new("ALT", "Alt"),
             new("SHIFT", "Shift"), new("ENTER", "Enter"), new("DEL", "Delete"), new("WIN", "Windows"),
-            new("F1", "Klawisz F1"), new("F2", "Klawisz F2"), new("F3", "Klawisz F3"), new("F4", "Klawisz F4"),
-            new("F5", "Odśwież F5"), new("F6", "Klawisz F6"), new("F7", "Klawisz F7"), new("F8", "Klawisz F8"),
-            new("F9", "Klawisz F9"), new("F10", "Klawisz F10"), new("F11", "Pełny ekran F11"), new("F12", "DevTools F12")
+            new("F1", "Glyph_KeyF1"), new("F2", "Glyph_KeyF2"), new("F3", "Glyph_KeyF3"), new("F4", "Glyph_KeyF4"),
+            new("F5", "Glyph_RefreshF5"), new("F6", "Glyph_KeyF6"), new("F7", "Glyph_KeyF7"), new("F8", "Glyph_KeyF8"),
+            new("F9", "Glyph_KeyF9"), new("F10", "Glyph_KeyF10"), new("F11", "Glyph_FullScreenF11"), new("F12", "DevTools F12")
         }),
-        new("Cyfry i Indeksy", new IconPreset[]
+        new("GlyphGroup_Digits", new IconPreset[]
         {
             new("①", "1"), new("②", "2"), new("③", "3"), new("④", "4"),
             new("⑤", "5"), new("⑥", "6"), new("⑦", "7"), new("⑧", "8"),
-            new("⑨", "9"), new("⓪", "0"), new("❶", "1 ciemny"), new("❷", "2 ciemny"),
-            new("❸", "3 ciemny"), new("❹", "4 ciemny"), new("❺", "5 ciemny"), new("❻", "6 ciemny")
+            new("⑨", "9"), new("⓪", "0"), new("❶", "Glyph_Dark1"), new("❷", "Glyph_Dark2"),
+            new("❸", "Glyph_Dark3"), new("❹", "Glyph_Dark4"), new("❺", "Glyph_Dark5"), new("❻", "Glyph_Dark6")
         }),
-        new("Multimedia", new IconPreset[]
+        new("GlyphGroup_Media", new IconPreset[]
         {
-            new("▶", "Odtwórz"), new("⏸", "Wstrzymaj"), new("▶⏸", "Play/Pause"), new("■", "Stop"),
-            new("⏮", "Poprzedni"), new("⏭", "Następny"), new("⏪", "Przewiń tył"), new("⏩", "Przewiń przód"),
-            new("🔊", "Głośniej"), new("🔉", "Ciszej"), new("🔈", "Cicho"), new("🔇", "Wycisz"),
-            new("🎙️", "Mikrofon"), new("🎧", "Słuchawki"), new("🎵", "Nuta"), new("🎶", "Muzyka"),
-            new("📻", "Radio"), new("🔔", "Dzwonek"), new("🔕", "Brak dźwięku")
+            new("▶", "Glyph_Play"), new("⏸", "Glyph_Pause"), new("▶⏸", "Play/Pause"), new("■", "Stop"),
+            new("⏮", "Glyph_Previous"), new("⏭", "Glyph_Next"), new("⏪", "Glyph_Rewind"), new("⏩", "Glyph_FastForward"),
+            new("🔊", "Glyph_Louder"), new("🔉", "Glyph_Quieter"), new("🔈", "Glyph_Quiet"), new("🔇", "Glyph_Mute"),
+            new("🎙️", "Glyph_Microphone"), new("🎧", "Glyph_Headphones"), new("🎵", "Glyph_Note"), new("🎶", "Glyph_Music"),
+            new("📻", "Radio"), new("🔔", "Glyph_Bell"), new("🔕", "Glyph_NoSound")
         }),
-        new("Sprzęt i Gry", new IconPreset[]
+        new("GlyphGroup_Hardware", new IconPreset[]
         {
-            new("🎯", "DPI / Cel"), new("⚡", "Częstotliwość Hz / Turbo"), new("🐍", "Razer"),
-            new("⌨️", "Klawiatura"), new("🖱️", "Mysz"), new("🎮", "Pad / Gra"), new("🕹️", "Dżojstik"),
-            new("📊", "Zużycie"), new("🧠", "Pamięć RAM"), new("🌡️", "Temperatura"), new("🚀", "Boost / Launch"),
-            new("💻", "Laptop"), new("🖥️", "Monitor / PC"), new("💾", "Dysk / Zapisz"), new("🔋", "Bateria"),
-            new("🔌", "Zasilanie"), new("⚙️", "Ustawienia")
+            new("🎯", "Glyph_DpiTarget"), new("⚡", "Glyph_RateTurbo"), new("🐍", "Razer"),
+            new("⌨️", "Glyph_Keyboard"), new("🖱️", "Glyph_Mouse"), new("🎮", "Glyph_PadGame"), new("🕹️", "Glyph_Joystick"),
+            new("📊", "Glyph_Usage"), new("🧠", "Glyph_Ram"), new("🌡️", "Glyph_Temperature"), new("🚀", "Boost / Launch"),
+            new("💻", "Laptop"), new("🖥️", "Glyph_Monitor"), new("💾", "Glyph_DiskSave"), new("🔋", "Glyph_Battery"),
+            new("🔌", "Glyph_Power"), new("⚙️", "Glyph_Settings")
         }),
-        new("System i Narzędzia", new IconPreset[]
+        new("GlyphGroup_System", new IconPreset[]
         {
-            new("🔒", "Zablokuj"), new("🔓", "Odblokuj"), new("💤", "Uśpij"), new("⏻", "Zasilanie"),
-            new("🔄", "Restart"), new("📸", "Screenshot"), new("🧮", "Kalkulator"), new("🌐", "Internet / URL"),
-            new("📁", "Folder"), new("📂", "Otwarty folder"), new("📝", "Notatnik"), new("📋", "Wklej tekst"),
-            new("🗑️", "Kosz"), new("🔍", "Szukaj"), new("⏱️", "Stoper"), new("⏰", "Budzik"),
-            new("📅", "Kalendarz"), new("🛠️", "Narzędzia")
+            new("🔒", "Glyph_Lock"), new("🔓", "Glyph_Unlock"), new("💤", "Glyph_Sleep"), new("⏻", "Glyph_Power"),
+            new("🔄", "Restart"), new("📸", "Screenshot"), new("🧮", "Glyph_Calculator"), new("🌐", "Internet / URL"),
+            new("📁", "Folder"), new("📂", "Glyph_OpenFolder"), new("📝", "Glyph_Notepad"), new("📋", "Glyph_PasteText"),
+            new("🗑️", "Glyph_Trash"), new("🔍", "Glyph_Search"), new("⏱️", "Glyph_Stopwatch"), new("⏰", "Glyph_Alarm"),
+            new("📅", "Glyph_Calendar"), new("🛠️", "Glyph_Tools")
         }),
-        new("Transmisja i Czat", new IconPreset[]
+        new("GlyphGroup_Stream", new IconPreset[]
         {
-            new("📡", "Live / Stream"), new("🔴", "REC / Nagrywanie"), new("📹", "Kamera"), new("🎬", "Scena OBS"),
-            new("🎭", "Tryb studyjny"), new("💬", "Czat"), new("🗨️", "Dymek czatu"), new("📞", "Rozmowa"),
-            new("✋", "Podnieś rękę"), new("⭐", "Gwiazdka"), new("🌟", "Subskrypcja"), new("💥", "Wybuch"),
-            new("💡", "Światło / Pomysł"), new("🛡️", "Ochrona / Mod"), new("👑", "VIP / Korona"), new("🏆", "Puchar")
+            new("📡", "Live / Stream"), new("🔴", "Glyph_Recording"), new("📹", "Glyph_Camera"), new("🎬", "Glyph_ObsScene"),
+            new("🎭", "Glyph_StudioMode"), new("💬", "Glyph_Chat"), new("🗨️", "Glyph_ChatBubble"), new("📞", "Glyph_Call"),
+            new("✋", "Glyph_RaiseHand"), new("⭐", "Glyph_Asterisk"), new("🌟", "Glyph_Subscribe"), new("💥", "Glyph_Explosion"),
+            new("💡", "Glyph_LightIdea"), new("🛡️", "Glyph_ModShield"), new("👑", "Glyph_Crown"), new("🏆", "Glyph_Trophy")
         })
     };
 
     public static readonly System.Collections.Generic.IReadOnlyList<IconPreset> PresetIcons = new IconPreset[]
     {
-        new("▶⏸", "Play/Pause"), new("⏭", "Następny"), new("⏮", "Poprzedni"), new("■", "Stop"),
-        new("🔊", "Głośniej"), new("🔉", "Ciszej"), new("🔇", "Wycisz"), new("🎙️", "Mikrofon"),
-        new("★", "Gwiazdka"), new("✓", "Zatwierdź"), new("✕", "Anuluj"), new("⚡", "Błysk"),
-        new("↑", "Góra"), new("↓", "Dół"), new("←", "Lewo"), new("→", "Prawo"),
-        new("🎯", "DPI"), new("🐍", "Razer"), new("🎮", "Gra"), new("📊", "Zużycie"),
-        new("📸", "Zrzut"), new("🌐", "Web"), new("📁", "Folder"), new("🔒", "Blokada"),
-        new("💤", "Uśpij"), new("⏻", "Zasilanie"), new("🔄", "Restart"), new("🔴", "REC")
+        new("▶⏸", "Play/Pause"), new("⏭", "Glyph_Next"), new("⏮", "Glyph_Previous"), new("■", "Stop"),
+        new("🔊", "Glyph_Louder"), new("🔉", "Glyph_Quieter"), new("🔇", "Glyph_Mute"), new("🎙️", "Glyph_Microphone"),
+        new("★", "Glyph_Asterisk"), new("✓", "Glyph_Confirm"), new("✕", "Glyph_Cancel"), new("⚡", "Glyph_Flash"),
+        new("↑", "Glyph_Up"), new("↓", "Glyph_Down"), new("←", "Glyph_Left"), new("→", "Glyph_Right"),
+        new("🎯", "DPI"), new("🐍", "Razer"), new("🎮", "Glyph_Game"), new("📊", "Glyph_Usage"),
+        new("📸", "Glyph_Shot"), new("🌐", "Web"), new("📁", "Folder"), new("🔒", "Glyph_Locked"),
+        new("💤", "Glyph_Sleep"), new("⏻", "Glyph_Power"), new("🔄", "Restart"), new("🔴", "REC")
     };
 
     [RelayCommand]

@@ -34,7 +34,7 @@ public class WindowsAudioService : IAudioService, IDisposable
             using var dev = _deviceEnumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
             dev.AudioEndpointVolume.MasterVolumeLevelScalar = Math.Clamp(volume, 0f, 1f);
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     public bool ToggleMasterPlaybackMute()
@@ -85,7 +85,7 @@ public class WindowsAudioService : IAudioService, IDisposable
             using var dev = _deviceEnumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
             dev.AudioEndpointVolume.MasterVolumeLevelScalar = Math.Clamp(volume, 0f, 1f);
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     public bool ToggleMasterRecordingMute()
@@ -145,7 +145,7 @@ public class WindowsAudioService : IAudioService, IDisposable
                         dispName = proc.MainWindowTitle;
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
                 if (string.IsNullOrWhiteSpace(procName)) continue;
 
@@ -159,7 +159,7 @@ public class WindowsAudioService : IAudioService, IDisposable
                 });
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         return list
             .GroupBy(x => x.ProcessName, StringComparer.OrdinalIgnoreCase)
@@ -229,7 +229,7 @@ public class WindowsAudioService : IAudioService, IDisposable
                 catch (System.Runtime.InteropServices.COMException) { /* the session ended meanwhile */ }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     public bool ToggleProcessMute(string processName)
@@ -269,7 +269,7 @@ public class WindowsAudioService : IAudioService, IDisposable
 
             return anyMatched && newMuteState;
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         return false;
     }
@@ -296,7 +296,7 @@ public class WindowsAudioService : IAudioService, IDisposable
                 catch (System.Runtime.InteropServices.COMException) { /* the session ended meanwhile */ }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         return false;
     }

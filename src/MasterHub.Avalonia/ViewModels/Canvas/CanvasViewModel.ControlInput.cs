@@ -155,7 +155,7 @@ public partial class CanvasViewModel
         {
             var roller = Rollers[rollerIndex];
             roller.Steps += direction;
-            roller.LastDirection = direction > 0 ? "Góra ▲" : "Dół ▼";
+            roller.LastDirection = direction > 0 ? MasterHub.Core.Localization.LocalizationService.Instance.GetString("Dir_Up", "Up ▲") : MasterHub.Core.Localization.LocalizationService.Instance.GetString("Dir_Down", "Down ▼");
             ExecuteRollerAction(roller.AssignedAction, direction);
         }
     }

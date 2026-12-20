@@ -65,6 +65,7 @@ public partial class KeyItemViewModel
         get
         {
             if (IsActiveToggleState && ActiveCustomTitle != null) return ActiveCustomTitle;
+            if (IsMultiStateAction && string.IsNullOrEmpty(CustomTitle)) return ActionDisplayName;
             if (CustomTitle != null) return CustomTitle;
             return GetOriginalActionTitle();
         }
@@ -114,6 +115,8 @@ public partial class KeyItemViewModel
                 DeckActionType.Hotkey => !string.IsNullOrWhiteSpace(ActionParameter) ? ActionParameter : "HOTKEY",
                 DeckActionType.HotkeySwitch => !string.IsNullOrWhiteSpace(ActionParameter) ? ActionParameter : "TOGGLE",
                 DeckActionType.MultiAction => "MULTI",
+                DeckActionType.MultiState => "",
+                DeckActionType.AppStatus => "",
                 DeckActionType.Delay => !string.IsNullOrWhiteSpace(ActionParameter) ? $"{ActionParameter}MS" : "DELAY",
                 DeckActionType.SystemSleep => "SLEEP",
                 DeckActionType.SystemShutdown => "SHUTDOWN",
@@ -208,6 +211,14 @@ public partial class KeyItemViewModel
                 DeckActionType.JetKvmPowerStatus => IsActiveToggleState ? "SRV ON" : "SRV OFF",
                 DeckActionType.YouTubeLiveViewers => !string.IsNullOrWhiteSpace(ActionParameter) ? (ActionParameter.Length > 8 ? ActionParameter.Substring(0, 8) + ".." : ActionParameter.ToUpperInvariant()) : "YT LIVE",
                 DeckActionType.StreamlabsSceneSwitch => !string.IsNullOrWhiteSpace(ActionParameter) ? ActionParameter : "SL SCENE",
+                DeckActionType.StreamlabsStreamToggle => "SL LIVE",
+                DeckActionType.StreamlabsRecordToggle => "SL REC",
+                DeckActionType.StreamlabsReplayToggle => "SL BUFFER",
+                DeckActionType.StreamlabsReplaySave => "SL REPLAY",
+                DeckActionType.StreamlabsStudioMode => "SL STUDIO",
+                DeckActionType.StreamlabsTransition => "SL TRANS",
+                DeckActionType.StreamlabsSourceToggle => !string.IsNullOrWhiteSpace(ActionParameter) ? ActionParameter : "SL SOURCE",
+                DeckActionType.StreamlabsMuteToggle => !string.IsNullOrWhiteSpace(ActionParameter) ? ActionParameter : "SL MUTE",
                 DeckActionType.DiscordMuteToggle => "DC MUTE",
                 DeckActionType.DiscordDeafenToggle => "DC DEAF",
                 DeckActionType.DiscordCameraToggle => "DC CAM",
@@ -309,6 +320,8 @@ public partial class KeyItemViewModel
                 DeckActionType.OpenFile => loc.GetString("Sub_FileFolder", "Plik lub folder"),
                 DeckActionType.CloseApplication => loc.GetString("Sub_CloseApp", "Zamknij program"),
                 DeckActionType.MultiAction => loc.GetString("Sub_MultiAction", "Sekwencja akcji"),
+                DeckActionType.MultiState => loc.GetString("Sub_MultiState", "2-8 states"),
+                DeckActionType.AppStatus => loc.GetString("Sub_AppStatus", "Waiting, working, done"),
                 DeckActionType.Delay => loc.GetString("Sub_Delay", "Pauza / Opóźnienie"),
                 DeckActionType.TextPaste => loc.GetString("Sub_TextPaste", "Wklej tekst"),
                 DeckActionType.Hotkey => loc.GetString("Sub_Hotkey", "Skrót klawiszy"),
@@ -404,6 +417,14 @@ public partial class KeyItemViewModel
                 DeckActionType.JetKvmPowerStatus => IsActiveToggleState ? loc.GetString("Sub_JetKvmPowerOn", "● SERWER WŁ") : loc.GetString("Sub_JetKvmPowerOff", "● SERWER WYŁ"),
                 DeckActionType.YouTubeLiveViewers => loc.GetString("Sub_YtViewers", "Widzowie YouTube"),
                 DeckActionType.StreamlabsSceneSwitch => IsActiveToggleState ? loc.GetString("Sub_Active", "● AKTYWNA") : "Streamlabs",
+                DeckActionType.StreamlabsStreamToggle => "Streamlabs",
+                DeckActionType.StreamlabsRecordToggle => "Streamlabs",
+                DeckActionType.StreamlabsReplayToggle => "Streamlabs",
+                DeckActionType.StreamlabsReplaySave => "Streamlabs",
+                DeckActionType.StreamlabsStudioMode => "Streamlabs",
+                DeckActionType.StreamlabsTransition => "Streamlabs",
+                DeckActionType.StreamlabsSourceToggle => "Streamlabs",
+                DeckActionType.StreamlabsMuteToggle => "Streamlabs",
                 DeckActionType.DiscordMuteToggle => IsActiveToggleState ? loc.GetString("Sub_Muted", "● WYCISZONY") : "Discord Mic",
                 DeckActionType.DiscordDeafenToggle => IsActiveToggleState ? loc.GetString("Sub_Deafened", "● GŁUCHY") : "Discord Audio",
                 DeckActionType.DiscordCameraToggle => IsActiveToggleState ? loc.GetString("Sub_CamOn", "● KAMERA WŁ") : "Discord Video",
@@ -477,6 +498,8 @@ public partial class KeyItemViewModel
         DeckActionType.OpenFile => "📂",
         DeckActionType.CloseApplication => "❌",
         DeckActionType.MultiAction => "⚡",
+        DeckActionType.MultiState => "🔂",
+        DeckActionType.AppStatus => "🚦",
         DeckActionType.Delay => "⏳",
         DeckActionType.TextPaste => "📋",
         DeckActionType.Hotkey => "⌨️",
@@ -568,6 +591,14 @@ public partial class KeyItemViewModel
         DeckActionType.JetKvmPowerStatus => IsActiveToggleState ? "💡" : "🔌",
         DeckActionType.YouTubeLiveViewers => "▶️",
         DeckActionType.StreamlabsSceneSwitch => "🎥",
+        DeckActionType.StreamlabsStreamToggle => "📡",
+        DeckActionType.StreamlabsRecordToggle => "🔴",
+        DeckActionType.StreamlabsReplayToggle => "⏺️",
+        DeckActionType.StreamlabsReplaySave => "💾",
+        DeckActionType.StreamlabsStudioMode => "🎭",
+        DeckActionType.StreamlabsTransition => "🔀",
+        DeckActionType.StreamlabsSourceToggle => "👁️",
+        DeckActionType.StreamlabsMuteToggle => "🔇",
         DeckActionType.DiscordMuteToggle => IsActiveToggleState ? "🔇" : "🎙️",
         DeckActionType.DiscordDeafenToggle => IsActiveToggleState ? "🔕" : "🎧",
         DeckActionType.DiscordCameraToggle => IsActiveToggleState ? "🚫" : "📷",
@@ -657,6 +688,8 @@ public partial class KeyItemViewModel
         DeckActionType.KickChatSubOnly or DeckActionType.KickClearChat or
         DeckActionType.KickSendMessage or DeckActionType.KickCreateClip or
         DeckActionType.YouTubeLiveViewers or DeckActionType.StreamlabsSceneSwitch or
+        DeckActionType.StreamlabsStreamToggle or DeckActionType.StreamlabsRecordToggle or DeckActionType.StreamlabsReplayToggle or DeckActionType.StreamlabsReplaySave or
+        DeckActionType.StreamlabsStudioMode or DeckActionType.StreamlabsTransition or DeckActionType.StreamlabsSourceToggle or DeckActionType.StreamlabsMuteToggle or
         DeckActionType.DiscordMuteToggle or DeckActionType.DiscordDeafenToggle or
         DeckActionType.DiscordCameraToggle or DeckActionType.DiscordScreenShareToggle or
         DeckActionType.DiscordPushToTalk or
@@ -673,7 +706,7 @@ public partial class KeyItemViewModel
         DeckActionType.SystemVirtualDesktopNext or DeckActionType.SystemVirtualDesktopPrev or
         DeckActionType.SystemVirtualDesktopCreate or DeckActionType.SystemVirtualDesktopClose or
         DeckActionType.SystemTaskView or DeckActionType.SystemShowDesktop or
-        DeckActionType.SystemClipboardHistory or DeckActionType.ConditionalAction => LocalizationService.Instance.GetString("Cat_System", "System"),
+        DeckActionType.SystemClipboardHistory or DeckActionType.ConditionalAction or DeckActionType.MultiState or DeckActionType.AppStatus => LocalizationService.Instance.GetString("Cat_System", "System"),
         _ when AssignedAction.ToString().StartsWith("JetKvm") => LocalizationService.Instance.GetString("Cat_JetKvm", "JetKVM"),
         _ when AssignedAction.ToString().StartsWith("Razer") => LocalizationService.Instance.GetString("Cat_Razer", "Razer"),
         _ when AssignedAction.ToString().StartsWith("Wooting") => LocalizationService.Instance.GetString("Cat_Wooting", "Wooting"),
@@ -684,7 +717,10 @@ public partial class KeyItemViewModel
         _ => LocalizationService.Instance.GetString("Cat_All", "Inne")
     };
 
-    public bool RequiresActionParameter => AssignedAction is
+    public bool RequiresActionParameter => NeedsParameter(AssignedAction);
+
+    internal static bool NeedsParameter(DeckActionType action) => action is
+        DeckActionType.AppStatus or
         DeckActionType.TypeText or DeckActionType.HttpRequest or DeckActionType.LightingEffect or
         DeckActionType.MediaSeekForward or DeckActionType.MediaSeekBackward or
         DeckActionType.ForegroundAppVolumeUp or DeckActionType.ForegroundAppVolumeDown or
@@ -715,6 +751,8 @@ public partial class KeyItemViewModel
         DeckActionType.KickSendMessage or
         DeckActionType.YouTubeLiveViewers or
         DeckActionType.StreamlabsSceneSwitch or
+        DeckActionType.StreamlabsSourceToggle or
+        DeckActionType.StreamlabsMuteToggle or
         DeckActionType.DiscordJoinVoiceChannel or
         DeckActionType.SpotifyAddToQueue or
         DeckActionType.SpotifyPlayUri or
@@ -773,6 +811,8 @@ public partial class KeyItemViewModel
                 DeckActionType.KickSendMessage => loc.GetString("ParamLabel_KickMessage", "Treść wiadomości do wysłania na czat Kick:"),
                 DeckActionType.YouTubeLiveViewers => loc.GetString("ParamLabel_YouTubeViewers", "ID kanału (UC...), @handle lub ID/URL transmisji YouTube (opcjonalnie):"),
                 DeckActionType.StreamlabsSceneSwitch => loc.GetString("ParamLabel_StreamlabsScene", "Nazwa sceny w Streamlabs Desktop:"),
+                DeckActionType.StreamlabsSourceToggle => loc.GetString("ParamLabel_StreamlabsSource"),
+                DeckActionType.StreamlabsMuteToggle => loc.GetString("ParamLabel_StreamlabsAudio"),
                 DeckActionType.DiscordJoinVoiceChannel => loc.GetString("ParamLabel_DiscordVoice", "Link do kanału lub ID kanału Discord:"),
                 DeckActionType.SpotifyAddToQueue => loc.GetString("ParamLabel_SpotifyQueue", "URI lub URL utworu Spotify (spotify:track:...):"),
                 DeckActionType.SpotifyPlayUri => loc.GetString("ParamLabel_SpotifyPlayUri", "URI lub URL playlisty / albumu / utworu Spotify:"),
@@ -796,6 +836,7 @@ public partial class KeyItemViewModel
             return AssignedAction switch
             {
                 DeckActionType.OpenApplication => loc.GetString("ParamWatermark_OpenApp", "np. C:\\Program Files\\App\\app.exe"),
+                DeckActionType.AppStatus => loc.GetString("ParamWatermark_AppStatus", "empty = everything, claude, or app/item"),
                 DeckActionType.OpenWebsite => loc.GetString("ParamWatermark_OpenWebsite", "np. https://youtube.com"),
                 DeckActionType.OpenFile => loc.GetString("ParamWatermark_OpenFile", "np. D:\\Dokumenty\\plik.pdf"),
                 DeckActionType.CloseApplication => loc.GetString("ParamWatermark_CloseApp", "np. notepad.exe, chrome lub puste dla bieżącego okna"),
@@ -827,6 +868,8 @@ public partial class KeyItemViewModel
                 DeckActionType.KickSendMessage => loc.GetString("ParamWatermark_KickMessage", "np. Siema czat!, !sociale, GG!"),
                 DeckActionType.YouTubeLiveViewers => loc.GetString("ParamWatermark_YouTubeViewers", "np. @KanałYouTube, UC..., dQw4w9WgXcQ lub puste dla domyślnego"),
                 DeckActionType.StreamlabsSceneSwitch => loc.GetString("ParamWatermark_StreamlabsScene", "np. Starting Soon, In Game, Be Right Back"),
+                DeckActionType.StreamlabsSourceToggle => loc.GetString("ParamWatermark_StreamlabsSource"),
+                DeckActionType.StreamlabsMuteToggle => loc.GetString("ParamWatermark_StreamlabsAudio"),
                 DeckActionType.DiscordJoinVoiceChannel => loc.GetString("ParamWatermark_DiscordVoice", "np. https://discord.com/channels/... lub ID kanału"),
                 DeckActionType.SpotifyAddToQueue => loc.GetString("ParamWatermark_SpotifyQueue", "np. spotify:track:4cOdK2wGLETKBW3PvgPWqT lub link open.spotify.com"),
                 DeckActionType.SpotifyPlayUri => loc.GetString("ParamWatermark_SpotifyPlayUri", "np. spotify:playlist:37i9dQZF1DXcBWIGoYBM5M lub link open.spotify.com"),

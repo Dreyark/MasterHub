@@ -197,11 +197,11 @@ public partial class CanvasViewModel
     /// </summary>
     private byte[]? PanoramaOverlayFor(KeyItemViewModel key, byte[] opaqueJpeg, Func<byte[]> renderCustom)
     {
-        if (key.AssignedAction == DeckActionType.StreamDeckPluginAction || key.HasCustomImage) return opaqueJpeg;
+        if (key.AssignedAction == DeckActionType.StreamDeckPluginAction || key.HasCustomImage || key.CurrentStateStep?.ImagePath != null) return opaqueJpeg;
 
         bool hasText = !string.IsNullOrWhiteSpace(key.CustomTitle) || !string.IsNullOrWhiteSpace(key.CustomSubtitle) ||
                        key.AppliedLook.Title != null || key.AppliedLook.Subtitle != null || key.TimerTitleOverride != null;
-        if (!key.HasAction && !hasText) return null;
+        if (!key.HasAction && !hasText && !key.HasKeyStyle) return null;
 
         return ButtonImageRenderer.RenderOverlayPng(renderCustom);
     }

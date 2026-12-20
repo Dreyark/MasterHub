@@ -78,7 +78,7 @@ All modules connect magnetically to the MasterHub Base Dock and communicate via 
 ### 🔌 Third-Party Integrations & Streaming Suite
 - **Home Assistant**: Direct REST and live bidirectional WebSocket event-stream integration (Toggle lights, switches, triggers, sensors, and dial/roller light brightness).
 - **OBS Studio**: Direct WebSocket v5 integration (Record, Stream, Scene Switch, Source Mute, Replay Buffer, Studio Mode Toggle & Transitions), plus record pause, screenshot, source mute and visibility, scene collection, profile and filters.
-- **Streamlabs Desktop**: JSON-RPC 2.0 via WebSocket port 59650 and Named Pipe `\\.\pipe\slobs` for fast scene switching.
+- **Streamlabs Desktop**: JSON-RPC 2.0 via WebSocket port 59650 and Named Pipe `\\.\pipe\slobs`: scenes, stream, recording, replay buffer, studio mode, sources and mute.
 - **Twitch**: Helix API & chat client (Emote-Only, Slow Mode, Sub-Only, Clear Chat, Send Message, Clips, Markers, Raids, Commercials, Shield Mode, stream title and category).
 - **Kick**: Pusher WebSocket & Kick API (Chat modes, clear chat, send messages, create clips).
 - **YouTube Live**: Official YouTube Data API v3 and keyless public scraping fallback for live status and concurrent viewer counter.

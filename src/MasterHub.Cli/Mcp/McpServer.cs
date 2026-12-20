@@ -173,7 +173,8 @@ public sealed partial class McpServer
                     ["title"] = Str("Label, up to 12 characters fit the LCD."),
                     ["subtitle"] = Str("Second line."),
                     ["background"] = Str("#rrggbb"),
-                    ["text_color"] = Str("#rrggbb")
+                    ["text_color"] = Str("#rrggbb"),
+                    ["image"] = Str("A picture from add_image or add_animation (or 'none' to take it off). Give title and subtitle \"\" to show the picture alone.")
                 })),
             ("set_control", Schema("Change one control: a key, a fader, a roller, a knob or the dial. A change without 'action' only changes how it looks and keeps what it does. All or nothing: a refused change says why.",
                 new JsonObject
@@ -185,6 +186,7 @@ public sealed partial class McpServer
                     ["subtitle"] = Str("Second line."),
                     ["background"] = Str("#rrggbb"),
                     ["text_color"] = Str("#rrggbb"),
+                    ["image"] = Str("A picture from add_image or add_animation (or 'none' to take it off). Give title and subtitle \"\" to show the picture alone."),
                     ["color"] = Str("#rrggbb light of a fader, knob or the dial."),
                     ["brightness"] = new JsonObject { ["type"] = "integer", ["description"] = "0–100, fader, knob or dial (dial from 1)." },
                     ["page"] = new JsonObject { ["type"] = "integer", ["description"] = "Page of the profile, from 1." },
@@ -254,7 +256,7 @@ public sealed partial class McpServer
 
         switch (name)
         {
-            case "create_profile" or "add_page" or "delete_page" or "list_apps":
+            case "create_profile" or "add_page" or "delete_page" or "list_apps" or "add_image" or "add_animation":
                 return await CallDesignToolAsync(client, name, a, ct);
 
             case "list_modules":
@@ -295,6 +297,7 @@ public sealed partial class McpServer
                     Subtitle = clear ? null : Text(a, "subtitle"),
                     BackgroundColorHex = clear ? null : Text(a, "background"),
                     TextColorHex = clear ? null : Text(a, "text_color"),
+                    Image = clear ? null : Text(a, "image"),
                     Color = clear ? null : Text(a, "color"),
                     Brightness = !clear && a["brightness"] is JsonValue b && b.TryGetValue<int>(out int level) ? level : null,
                     Page = a["page"] is JsonValue v && v.TryGetValue<int>(out int page) ? page : null
@@ -326,7 +329,8 @@ public sealed partial class McpServer
             Title = Text(a, "title"),
             Subtitle = Text(a, "subtitle"),
             BackgroundColorHex = Text(a, "background"),
-            TextColorHex = Text(a, "text_color")
+            TextColorHex = Text(a, "text_color"),
+            Image = Text(a, "image")
         };
 
         var preview = await client.PreviewKeyAsync(change, ct);

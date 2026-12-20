@@ -46,11 +46,19 @@ public partial class KeyItemViewModel
                 }
                 _liveValueText = null;
                 ActionParameter = GetDefaultActionParameter(value);
-                if (value != DeckActionType.None)
+                if (value == DeckActionType.MultiState)
+                {
+                    CustomTitle = "";   // each state has its own label; a common one is optional
+                    CustomSubtitle = "";
+                }
+                else if (value != DeckActionType.None)
                 {
                     CustomTitle = GetOriginalActionTitle();
                     CustomSubtitle = GetOriginalActionSubtitle();
                 }
+                EditingStateSlot = null;
+                SyncStateItems();
+                OnPropertyChanged(nameof(IsMultiStateAction));
                 OnPropertyChanged(nameof(IsMonitoringAction));
                 OnPropertyChanged(nameof(IsPowerConfirmAction));
                 OnPropertyChanged(nameof(IsMuteAction));
@@ -122,6 +130,7 @@ public partial class KeyItemViewModel
 
     public static string GetDefaultActionParameter(DeckActionType action) => action switch
     {
+        DeckActionType.MultiState => NewMultiStateParameter(),
         DeckActionType.DisplayNetworkSpeed => "MB/s",
         DeckActionType.DisplayDiskUsage => "C:\\",
         DeckActionType.DisplayGpuUsage or DeckActionType.DisplayGpuTemp => "",

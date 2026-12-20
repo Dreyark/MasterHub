@@ -89,6 +89,7 @@ public partial class MasterHubManager : IDiagnosticsHardware
 
         _holds.Release(module);
         _leds.Invalidate();
+        _dialImage.Clear();
         _keyImages.Clear();   // the screens show test colours: whatever the app sends next has to go out
     }
 
@@ -116,7 +117,11 @@ public partial class MasterHubManager : IDiagnosticsHardware
                 }
 
             case MasterHubModuleType.DialDisplay:
-                lock (_dialLock) return handle.FillDialColor(r, g, b);
+                lock (_dialLock)
+                {
+                    _dialImage.Clear();
+                    return handle.FillDialColor(r, g, b);
+                }
 
             case MasterHubModuleType.BaseStation:
                 return TestLed(LedDevice.Base, 0, r, g, b);   // the edge light is only addressed as index 0

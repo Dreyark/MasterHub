@@ -1,3 +1,4 @@
+using MasterHub.Core.Localization;
 using System;
 using System.Linq;
 using System.Threading;
@@ -69,7 +70,7 @@ public sealed partial class StreamDeckPluginHost
         if (report.CanRun) return true;
 
         string reasons = string.Join("; ", report.Issues.Select(i => i.Issue + (i.Detail.Length > 0 ? " (" + i.Detail + ")" : "")));
-        PluginLogReceived?.Invoke(pluginUuid, "Wtyczka nie została uruchomiona: " + reasons);
+        PluginLogReceived?.Invoke(pluginUuid, ServiceText.Of("PluginNotStarted", reasons));
         PluginCannotRun?.Invoke(pluginUuid, report);
         return false;
     }
@@ -91,7 +92,7 @@ public sealed partial class StreamDeckPluginHost
             foreach (var change in _cpuWatchdog!.Sample(running))
             {
                 if (change.IsHeavy)
-                    PluginLogReceived?.Invoke(change.PluginUuid, $"Wtyczka zużywa dużo procesora: {change.PercentOfOneCore:0} % jednego rdzenia (średnio z ostatnich ~30 s).");
+                    PluginLogReceived?.Invoke(change.PluginUuid, ServiceText.Of("PluginHighCpu", change.PercentOfOneCore));
                 PluginCpuChanged?.Invoke(change);
             }
         }

@@ -1,3 +1,4 @@
+using MasterHub.Core.Localization;
 using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -146,7 +147,7 @@ public class JetKvmService : IJetKvmService
     {
         if (string.IsNullOrWhiteSpace(_settings.Host))
         {
-            return (false, "Brak skonfigurowanego adresu hosta JetKVM.");
+            return (false, ServiceText.Of("JetKvmNoHost"));
         }
 
         if (!forceReauth && IsAuthenticated && (!string.IsNullOrEmpty(_authToken) || AuthMode == "noPassword"))
@@ -164,20 +165,20 @@ public class JetKvmService : IJetKvmService
             using var statusResp = await _httpClient!.SendAsync(statusReq);
             if (!statusResp.IsSuccessStatusCode)
             {
-                return (false, $"Urządzenie pod adresem {baseUri} zwróciło kod błędu {(int)statusResp.StatusCode} ({statusResp.ReasonPhrase}). Upewnij się, że podany adres wskazuje na JetKVM.");
+                return (false, ServiceText.Of("JetKvmStatusCode", baseUri, (int)statusResp.StatusCode, statusResp.ReasonPhrase));
             }
         }
         catch (HttpRequestException ex)
         {
-            return (false, $"Nie można połączyć się z urządzeniem ({baseUri.Authority}). Sprawdź czy JetKVM jest włączony i podłączony do sieci LAN oraz czy IP i Port są poprawne. ({ex.Message})");
+            return (false, ServiceText.Of("JetKvmUnreachable", baseUri.Authority, ex.Message));
         }
         catch (TaskCanceledException)
         {
-            return (false, $"Przekroczono limit czasu oczekiwania na połączenie z {baseUri.Authority}. Sprawdź połączenie z siecią.");
+            return (false, ServiceText.Of("JetKvmTimeout", baseUri.Authority));
         }
         catch (Exception ex)
         {
-            return (false, $"Błąd połączenia z {baseUri.Authority}: {ex.Message}");
+            return (false, ServiceText.Of("ConnectToError", baseUri.Authority, ex.Message));
         }
 
         // KROK 2: Sprawdź autoryzację i tryb urządzenia (GET /device)
@@ -204,7 +205,7 @@ public class JetKvmService : IJetKvmService
                 string password = _settings.LocalPassword?.Trim() ?? "";
                 if (string.IsNullOrWhiteSpace(password))
                 {
-                    return (false, "Urządzenie JetKVM jest zabezpieczone hasłem. Wpisz hasło urządzenia w polu poniżej i spróbuj ponownie.");
+                    return (false, ServiceText.Of("JetKvmNeedsPassword"));
                 }
 
                 // KROK 3: Zaloguj się przez POST /auth/login-local
@@ -215,15 +216,15 @@ public class JetKvmService : IJetKvmService
                 using var loginResp = await _httpClient!.SendAsync(loginReq);
                 if (loginResp.StatusCode == HttpStatusCode.Unauthorized)
                 {
-                    return (false, "Niepoprawne hasło do JetKVM (Błąd 401). Wpisz prawidłowe hasło logowania do urządzenia.");
+                    return (false, ServiceText.Of("JetKvmWrongPassword"));
                 }
                 if (loginResp.StatusCode == (HttpStatusCode)429)
                 {
-                    return (false, "Zbyt wiele nieudanych prób logowania (Rate limit JetKVM). Odczekaj chwilę przed kolejną próbą.");
+                    return (false, ServiceText.Of("JetKvmRateLimit"));
                 }
                 if (!loginResp.IsSuccessStatusCode)
                 {
-                    return (false, $"Błąd logowania JetKVM: {(int)loginResp.StatusCode} {loginResp.ReasonPhrase}");
+                    return (false, ServiceText.Of("JetKvmLogin", (int)loginResp.StatusCode, loginResp.ReasonPhrase));
                 }
 
                 // Odczytaj Set-Cookie: authToken=...
@@ -243,11 +244,11 @@ public class JetKvmService : IJetKvmService
                 return (true, "OK");
             }
 
-            return (false, $"Nieoczekiwana odpowiedź /device: {(int)devResp.StatusCode} {devResp.ReasonPhrase}");
+            return (false, ServiceText.Of("JetKvmDevice", (int)devResp.StatusCode, devResp.ReasonPhrase));
         }
         catch (Exception ex)
         {
-            return (false, $"Błąd autoryzacji: {ex.Message}");
+            return (false, ServiceText.Of("AuthError", ex.Message));
         }
     }
 
@@ -299,7 +300,7 @@ public class JetKvmService : IJetKvmService
                 AuthMode = amProp.GetString();
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     public async Task<bool> TestConnectionAsync()
@@ -327,22 +328,22 @@ public class JetKvmService : IJetKvmService
             if (atxOk)
             {
                 UpdateState(true, pwr, hdd);
-                atxInfo = $" • Zasilanie: {(pwr ? "WŁĄCZONE (ON)" : "WYŁĄCZONE (OFF)")}{(hdd ? ", Dysk: Aktywny" : "")}";
+                atxInfo = " • " + ServiceText.Of(pwr ? "JetKvmPowerOn" : "JetKvmPowerOff") + (hdd ? ", " + ServiceText.Of("JetKvmDiskActive") : "");
             }
             else
             {
-                atxInfo = " • Urządzenie aktywne (Moduł zasilania ATX w trybie oczekiwania)";
+                atxInfo = ServiceText.Of("JetKvmAtxIdle");
             }
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"[JetKvmService] Informacja ATX: {ex.Message}");
-            atxInfo = " • Gotowy do sterowania";
+            atxInfo = ServiceText.Of("JetKvmReady");
         }
 
         string idPart = !string.IsNullOrEmpty(DeviceId) ? $" (ID: {DeviceId})" : "";
-        string modePart = !string.IsNullOrEmpty(AuthMode) ? $" [Tryb: {AuthMode}]" : "";
-        return (true, $"Połączono z JetKVM!{idPart}{modePart}{atxInfo}");
+        string modePart = !string.IsNullOrEmpty(AuthMode) ? ServiceText.Of("JetKvmMode", AuthMode) : "";
+        return (true, ServiceText.Of("JetKvmConnected", idPart + modePart + atxInfo));
     }
 
     public Task DisconnectAsync()
@@ -550,11 +551,11 @@ public class JetKvmService : IJetKvmService
             string cookieHeader = _cookieContainer.GetCookieHeader(baseUri);
             if (!string.IsNullOrEmpty(cookieHeader))
             {
-                try { ws.Options.SetRequestHeader("Cookie", cookieHeader); } catch { }
+                try { ws.Options.SetRequestHeader("Cookie", cookieHeader); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
             else if (!string.IsNullOrEmpty(_authToken))
             {
-                try { ws.Options.SetRequestHeader("Cookie", $"authToken={_authToken}"); } catch { }
+                try { ws.Options.SetRequestHeader("Cookie", $"authToken={_authToken}"); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
 
             string wsScheme = baseUri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) ? "wss" : "ws";
@@ -593,7 +594,7 @@ public class JetKvmService : IJetKvmService
                             }
                         }
                     }
-                    catch { }
+                    catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 };
             }
 
@@ -639,7 +640,7 @@ public class JetKvmService : IJetKvmService
                         });
                         _ = SendWsTextAsync(ws, candMsg);
                     }
-                    catch { }
+                    catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 }
             };
 
@@ -678,9 +679,9 @@ public class JetKvmService : IJetKvmService
             if (answerWait != answerTcs.Task)
             {
                 Debug.WriteLine("[JetKvmService] Timeout oczekiwania na odpowiedź SDP (answer) z JetKVM.");
-                try { pc.close(); } catch { }
-                try { ws.Dispose(); } catch { }
-                try { cts.Dispose(); } catch { }
+                try { pc.close(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+                try { ws.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+                try { cts.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 return false;
             }
 
@@ -702,17 +703,17 @@ public class JetKvmService : IJetKvmService
             }
 
             Debug.WriteLine("[JetKvmService] Timeout otwierania kanału danych RPC przez WebRTC.");
-            try { pc.close(); } catch { }
-            try { ws.Dispose(); } catch { }
-            try { cts.Dispose(); } catch { }
+            try { pc.close(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+            try { ws.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+            try { cts.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             return false;
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"[JetKvmService] Błąd sygnalizacji WebSocket: {ex.Message}");
-            try { pc?.close(); } catch { }
-            try { ws?.Dispose(); } catch { }
-            try { cts?.Dispose(); } catch { }
+            try { pc?.close(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+            try { ws?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+            try { cts?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             return false;
         }
     }
@@ -818,7 +819,7 @@ public class JetKvmService : IJetKvmService
                     return decoded;
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
             if (raw.StartsWith("v="))
             {
@@ -881,7 +882,7 @@ public class JetKvmService : IJetKvmService
                             }
                         }
                     }
-                    catch { }
+                    catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 };
             }
 
@@ -969,7 +970,7 @@ public class JetKvmService : IJetKvmService
         catch (Exception ex)
         {
             Debug.WriteLine($"[JetKvmService] Błąd fallbacku HTTP WebRTC: {ex.Message}");
-            try { pc?.close(); } catch { }
+            try { pc?.close(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             return false;
         }
     }
@@ -979,7 +980,7 @@ public class JetKvmService : IJetKvmService
         bool connected = await EnsureWebRtcConnectedAsync();
         if (!connected || _rpcDataChannel == null)
         {
-            return (false, null, "Kanał WebRTC RPC nie jest połączony.");
+            return (false, null, ServiceText.Of("JetKvmNoRpc"));
         }
 
         int id = Interlocked.Increment(ref _rpcRequestId);
@@ -1010,7 +1011,7 @@ public class JetKvmService : IJetKvmService
             }
 
             _pendingRpc.TryRemove(id, out _);
-            return (false, null, "Przekroczono limit czasu oczekiwania na odpowiedź RPC.");
+            return (false, null, ServiceText.Of("JetKvmRpcTimeout"));
         }
         catch (Exception ex)
         {
@@ -1051,7 +1052,7 @@ public class JetKvmService : IJetKvmService
                 await Task.Delay(1500);
                 await RefreshStateAsync();
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         });
     }
 
@@ -1111,7 +1112,7 @@ public class JetKvmService : IJetKvmService
 
             if (_signalingWs != null)
             {
-                try { _signalingWs.Dispose(); } catch { }
+                try { _signalingWs.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 _signalingWs = null;
             }
 
@@ -1126,7 +1127,7 @@ public class JetKvmService : IJetKvmService
             }
             _pendingRpc.Clear();
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     public void Dispose()

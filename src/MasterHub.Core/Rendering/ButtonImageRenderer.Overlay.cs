@@ -111,7 +111,7 @@ public static partial class ButtonImageRenderer
         foreach (string line in lines)
         {
             font.Typeface = ResolveTypeface(line, null);   // line by line: a font that has Japanese may lack Polish
-            canvas.DrawText(line, box.MidX, y, SKTextAlign.Center, font, paint);
+            DrawLine(canvas, line, box.MidX, y, SKTextAlign.Center, font, GetOrCreateTypeface("Segoe UI", SKFontStyle.Bold), paint);
             y += lineHeight;
         }
     }

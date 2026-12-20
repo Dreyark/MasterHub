@@ -38,7 +38,7 @@ public partial class CanvasViewModel
     {
         if (_disposed) return;
 
-        if (!demand.Any)
+        if (!demand.Any && !HasAppStatusKeys)
         {
             _lookTimer?.Stop();
             return;
@@ -63,7 +63,9 @@ public partial class CanvasViewModel
         var signals = LookSignalSource;
         foreach (var key in Keys)
         {
-            if (RefreshLook(key, signals)) RenderKeyVisual(key, sendToHardware: true);
+            bool waiting = key.AppStatusWaiting;
+            if (RefreshLook(key, signals) | RefreshAppStatusKey(key)) RenderKeyVisual(key, sendToHardware: true);
+            if (waiting != key.AppStatusWaiting) RefreshOtherMovingKeys(key);   // the page's motion limit is shared
         }
 
         EvaluateControlLooks(signals);
@@ -81,7 +83,9 @@ public partial class CanvasViewModel
                 LabelTokens.Substitute(key.CustomTitle ?? "", signals),
                 LabelTokens.Substitute(key.CustomSubtitle ?? "", signals),
                 LabelTokens.Substitute(key.ActiveCustomTitle ?? "", signals),
-                LabelTokens.Substitute(key.ActiveCustomSubtitle ?? "", signals));
+                LabelTokens.Substitute(key.ActiveCustomSubtitle ?? "", signals),
+                LabelTokens.Substitute(key.CurrentStateStep?.Title ?? "", signals),
+                LabelTokens.Substitute(key.CurrentStateStep?.Subtitle ?? "", signals));
         }
 
         string signature = look.Signature.Length == 0 && tokens.Length == 0 ? "" : look.Signature + "#" + tokens;
@@ -95,7 +99,8 @@ public partial class CanvasViewModel
 
     private static bool HasLabelTokens(KeyItemViewModel key) =>
         LabelTokens.HasTokens(key.CustomTitle) || LabelTokens.HasTokens(key.CustomSubtitle) ||
-        LabelTokens.HasTokens(key.ActiveCustomTitle) || LabelTokens.HasTokens(key.ActiveCustomSubtitle);
+        LabelTokens.HasTokens(key.ActiveCustomTitle) || LabelTokens.HasTokens(key.ActiveCustomSubtitle) ||
+        LabelTokens.HasTokens(key.CurrentStateStep?.Title) || LabelTokens.HasTokens(key.CurrentStateStep?.Subtitle);
 
     /// <summary>The label with its <c>{cpu}</c>-style tokens filled (a label without tokens is returned as it is).</summary>
     private string? FillTokens(string? text) =>

@@ -239,7 +239,7 @@ public partial class KnobItemViewModel : ObservableObject, IDisposable
                     return new SolidColorBrush(c);
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             return new SolidColorBrush(Color.FromRgb(0x00, 0xE5, 0xA3));
         }
     }
@@ -267,32 +267,7 @@ public partial class KnobItemViewModel : ObservableObject, IDisposable
 
     public bool HasAction => _rotateAction != RollerActionType.None || _pressAction != DeckActionType.None;
 
-    public string RotateActionDisplayName
-    {
-        get
-        {
-            var loc = LocalizationService.Instance;
-            return RotateAction switch
-            {
-                RollerActionType.None => loc.GetString("Action_None"),
-                RollerActionType.MasterVolume => loc.GetString("Roller_Volume"),
-                RollerActionType.ScrollVertical => loc.GetString("Roller_ScrollV"),
-                RollerActionType.ScrollHorizontal => loc.GetString("Roller_ScrollH"),
-                RollerActionType.MediaTrack => loc.GetString("Roller_Media"),
-                RollerActionType.RazerDpiCycle => loc.GetString("Roller_RazerDpi"),
-                RollerActionType.RazerProfileCycle => loc.GetString("Roller_RazerProfiles"),
-                RollerActionType.RazerPollingRateCycle => loc.GetString("Roller_RazerPolling"),
-                RollerActionType.WootingProfileCycle => loc.GetString("Roller_WootingProfiles"),
-                RollerActionType.DeckBrightness => loc.GetString("Roller_DeckBrightness", "Deck brightness"),
-                RollerActionType.ForegroundAppVolume => loc.GetString("Roller_ForegroundApp", "Volume of the program on top"),
-                RollerActionType.MediaSeek => loc.GetString("Roller_MediaSeek", "Seek (player on top)"),
-                RollerActionType.Modes => loc.GetString("Roller_Modes", "Modes (press switches)"),
-                RollerActionType.TimerMinutes => loc.GetString("Roller_TimerMinutes", "Timer minutes"),
-                RollerActionType.HomeAssistantLightBrightness => loc.GetString("Roller_HomeAssistantLightBrightness"),
-                _ => RotateAction.ToString()
-            };
-        }
-    }
+    public string RotateActionDisplayName => RollerNames.Of(RotateAction);
 
     public string PressActionDisplayName
     {

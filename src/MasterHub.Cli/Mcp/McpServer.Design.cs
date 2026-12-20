@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using MasterHub.Core.Api;
 using MasterHub.Core.Api.Client;
 
 namespace MasterHub.Cli.Mcp;
@@ -25,6 +26,14 @@ public sealed partial class McpServer
                 new JsonObject { ["profile"] = Profile(), ["name"] = Str("Name of the page.") })),
             ("delete_page", Schema("Remove a page. The first page stays, and a page with keys on it is refused: clear them first.",
                 new JsonObject { ["profile"] = Profile(), ["page"] = Number("Page of the profile, from 2.") }, "page")),
+            ("add_image", Schema("Make a picture for a key. Returns an id to give as 'image' to preview_key or set_control. Nothing on the deck changes yet.",
+                new JsonObject { ["source"] = Str("SVG text (best: square viewBox, no DOCTYPE, no links to files or the web), or a PNG/JPEG in base64.") }, "source")),
+            ("add_animation", Schema("Make a looping animation for a key from 2-60 frames. Returns an id to give as 'image' to set_control.",
+                new JsonObject
+                {
+                    ["frames"] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "SVG texts (or base64 PNG/JPEG), in order. Drawn on black." },
+                    ["fps"] = Number("Frames a second, 1-10 (default 10); 12 seconds at most.")
+                }, "frames")),
             ("list_apps", Schema("Programs and games installed on this PC, with what to give as the parameter of OpenApplication.",
                 new JsonObject
                 {
@@ -57,6 +66,17 @@ public sealed partial class McpServer
                 if (a["page"] is not JsonValue v || !v.TryGetValue<int>(out int number)) throw new ToolInputException("Say which page: its number, from 2.");
                 var result = await client.DeletePageAsync(target.Id, number, ct);
                 return $"Removed page {result.Page} of \"{target.Name}\"; it has {result.Pages} now. A backup was taken first.";
+            }
+
+            case "add_image":
+                return $"Added. Use image \"{(await client.AddImageAsync(new ImageRequest { Source = Text(a, "source") ?? "" }, ct)).Image}\".";
+
+            case "add_animation":
+            {
+                var frames = (a["frames"] as JsonArray)?.Select(f => f is JsonValue v && v.TryGetValue<string>(out var s) ? s : "").ToList()
+                    ?? throw new ToolInputException("Give 'frames': a list of pictures.");
+                var request = new ImageRequest { Frames = frames, Fps = a["fps"] is JsonValue r && r.TryGetValue<int>(out int fps) ? fps : null };
+                return $"Added. Use image \"{(await client.AddImageAsync(request, ct)).Image}\".";
             }
 
             default:   // list_apps

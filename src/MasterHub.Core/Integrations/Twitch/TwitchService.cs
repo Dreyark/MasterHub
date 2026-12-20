@@ -1,5 +1,6 @@
 namespace MasterHub.Core.Integrations.Twitch;
 
+using MasterHub.Core.Localization;
 using System;
 using System.IO;
 using System.Net.Http;
@@ -263,7 +264,7 @@ public sealed partial class TwitchService : ITwitchService
         {
             _cts?.Cancel();
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         if (_webSocket != null)
         {
@@ -275,13 +276,13 @@ public sealed partial class TwitchService : ITwitchService
                     await _webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Closing", closeCts.Token);
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
             try
             {
                 _webSocket.Dispose();
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             _webSocket = null;
         }
 
@@ -292,7 +293,7 @@ public sealed partial class TwitchService : ITwitchService
                 await _receiveTask;
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         _receiveTask = null;
 
         _cts?.Dispose();
@@ -453,7 +454,7 @@ public sealed partial class TwitchService : ITwitchService
     {
         if (string.IsNullOrWhiteSpace(_cachedToken))
         {
-            var res = new TwitchClipResult(false, null, null, "Brak aktywnego połączenia lub tokenu OAuth Twitch");
+            var res = new TwitchClipResult(false, null, null, ServiceText.Of("TwitchNotSignedIn"));
             ClipCreated?.Invoke(res);
             return res;
         }
@@ -461,7 +462,7 @@ public sealed partial class TwitchService : ITwitchService
         bool hasCreds = await EnsureHelixCredentialsAsync(cancellationToken);
         if (!hasCreds || string.IsNullOrWhiteSpace(_cachedClientId) || string.IsNullOrWhiteSpace(_cachedBroadcasterId))
         {
-            var res = new TwitchClipResult(false, null, null, "Nie udało się zweryfikować uprawnień Twitch API (Client-Id / Broadcaster ID)");
+            var res = new TwitchClipResult(false, null, null, ServiceText.Of("TwitchNoScopes"));
             ClipCreated?.Invoke(res);
             return res;
         }
@@ -492,14 +493,14 @@ public sealed partial class TwitchService : ITwitchService
                 }
             }
 
-            string error = $"Błąd Twitch API: {resp.StatusCode} - {responseBody}";
+            string error = ServiceText.Of("TwitchApi", resp.StatusCode, responseBody);
             var failRes = new TwitchClipResult(false, null, null, error);
             ClipCreated?.Invoke(failRes);
             return failRes;
         }
         catch (Exception ex)
         {
-            var exRes = new TwitchClipResult(false, null, null, $"Wyjątek podczas tworzenia klipu: {ex.Message}");
+            var exRes = new TwitchClipResult(false, null, null, ServiceText.Of("ClipError", ex.Message));
             ClipCreated?.Invoke(exRes);
             return exRes;
         }
@@ -510,7 +511,7 @@ public sealed partial class TwitchService : ITwitchService
     {
         if (string.IsNullOrWhiteSpace(_cachedToken))
         {
-            var res = new TwitchMarkerResult(false, null, 0, description, "Brak aktywnego połączenia lub tokenu OAuth Twitch");
+            var res = new TwitchMarkerResult(false, null, 0, description, ServiceText.Of("TwitchNotSignedIn"));
             MarkerCreated?.Invoke(res);
             return res;
         }
@@ -518,7 +519,7 @@ public sealed partial class TwitchService : ITwitchService
         bool hasCreds = await EnsureHelixCredentialsAsync(cancellationToken);
         if (!hasCreds || string.IsNullOrWhiteSpace(_cachedClientId) || string.IsNullOrWhiteSpace(_cachedBroadcasterId))
         {
-            var res = new TwitchMarkerResult(false, null, 0, description, "Nie udało się zweryfikować uprawnień Twitch API (Client-Id / Broadcaster ID)");
+            var res = new TwitchMarkerResult(false, null, 0, description, ServiceText.Of("TwitchNoScopes"));
             MarkerCreated?.Invoke(res);
             return res;
         }
@@ -564,14 +565,14 @@ public sealed partial class TwitchService : ITwitchService
                 }
             }
 
-            string error = $"Błąd Twitch API: {resp.StatusCode} - {responseBody}";
+            string error = ServiceText.Of("TwitchApi", resp.StatusCode, responseBody);
             var failRes = new TwitchMarkerResult(false, null, 0, description, error);
             MarkerCreated?.Invoke(failRes);
             return failRes;
         }
         catch (Exception ex)
         {
-            var exRes = new TwitchMarkerResult(false, null, 0, description, $"Wyjątek podczas tworzenia markera: {ex.Message}");
+            var exRes = new TwitchMarkerResult(false, null, 0, description, ServiceText.Of("MarkerError", ex.Message));
             MarkerCreated?.Invoke(exRes);
             return exRes;
         }
@@ -582,7 +583,7 @@ public sealed partial class TwitchService : ITwitchService
     {
         if (string.IsNullOrWhiteSpace(targetChannel))
         {
-            var res = new TwitchRaidResult(false, null, "Nie podano nazwy kanału docelowego dla raidu.");
+            var res = new TwitchRaidResult(false, null, ServiceText.Of("RaidNoTarget"));
             RaidStarted?.Invoke(res);
             return res;
         }
@@ -608,7 +609,7 @@ public sealed partial class TwitchService : ITwitchService
                     {
                         if (dataArr.GetArrayLength() == 0)
                         {
-                            var notFoundRes = new TwitchRaidResult(false, cleanTarget, $"Kanał docelowy '{cleanTarget}' nie istnieje na Twitchu.");
+                            var notFoundRes = new TwitchRaidResult(false, cleanTarget, ServiceText.Of("RaidNoChannel", cleanTarget));
                             RaidStarted?.Invoke(notFoundRes);
                             return notFoundRes;
                         }
@@ -621,7 +622,7 @@ public sealed partial class TwitchService : ITwitchService
                             {
                                 if (string.Equals(toBroadcasterId, _cachedBroadcasterId, StringComparison.OrdinalIgnoreCase))
                                 {
-                                    var selfRaidRes = new TwitchRaidResult(false, cleanTarget, "Nie można rozpocząć raidu na własny kanał.");
+                                    var selfRaidRes = new TwitchRaidResult(false, cleanTarget, ServiceText.Of("RaidSelf"));
                                     RaidStarted?.Invoke(selfRaidRes);
                                     return selfRaidRes;
                                 }
@@ -679,7 +680,7 @@ public sealed partial class TwitchService : ITwitchService
             }
         }
 
-        var failRes = new TwitchRaidResult(false, cleanTarget, lastHelixError ?? "Brak połączenia z Twitch (Helix / IRC) lub błąd uprawnień do raidu (wymagany scope channel:manage:raids).");
+        var failRes = new TwitchRaidResult(false, cleanTarget, lastHelixError ?? ServiceText.Of("RaidNoRights"));
         RaidStarted?.Invoke(failRes);
         return failRes;
     }
@@ -815,7 +816,7 @@ public sealed partial class TwitchService : ITwitchService
             }
         }
 
-        var failRes = new TwitchCommercialResult(false, validLength, 0, lastHelixError ?? "Brak połączenia lub uprawnień do uruchomienia reklamy (wymagany Partner/Afiliant Twitch oraz scope channel:edit:commercial).");
+        var failRes = new TwitchCommercialResult(false, validLength, 0, lastHelixError ?? ServiceText.Of("AdNoRights"));
         CommercialStarted?.Invoke(failRes);
         return failRes;
     }
@@ -843,8 +844,8 @@ public sealed partial class TwitchService : ITwitchService
         }
 
         return statusCode == 401
-            ? $"Brak autoryzacji Twitch API (401) — upewnij się, że token OAuth posiada uprawnienie '{requiredScope}'."
-            : $"Błąd odpowiedzi Twitch Helix API (HTTP {statusCode}).";
+            ? ServiceText.Of("TwitchUnauthorized", requiredScope)
+            : ServiceText.Of("TwitchHttp", statusCode);
     }
 
     private async Task<bool> EnsureHelixCredentialsAsync(CancellationToken ct)
@@ -1133,7 +1134,7 @@ public sealed partial class TwitchService : ITwitchService
                 MessageReceived?.Invoke(sender, msg);
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     public void Dispose()
@@ -1145,7 +1146,7 @@ public sealed partial class TwitchService : ITwitchService
         {
             _cts?.Cancel();
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         _webSocket?.Dispose();
         _cts?.Dispose();

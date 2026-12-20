@@ -21,7 +21,13 @@ class Program
         // Dwie instancje walczyłyby o wyłączny dostęp do USB HID oraz port 28123 hosta wtyczek Stream Deck
         // (typowo: autostart + ręczne uruchomienie). Druga instancja kończy się bez efektów ubocznych.
         using var singleInstanceMutex = new System.Threading.Mutex(true, @"Local\MasterHub.Avalonia.SingleInstance", out bool isFirstInstance);
-        if (!isFirstInstance) return;
+        if (!isFirstInstance)
+        {
+            // Opened with a package: the running instance imports it
+            if (MasterHub.Core.Profiles.Packages.OpenRequest.PackagePath(args) is { } package)
+                MasterHub.Core.SystemControl.OpenFileChannel.Send(MasterHub.Core.SystemControl.OpenFileChannel.DefaultName, package, TimeSpan.FromSeconds(5));
+            return;
+        }
 
         HardwareWatchdog.Initialize();
 
@@ -43,7 +49,7 @@ class Program
             {
                 MasterHubManager.ExtinguishAllHardware();
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
             WriteCrashLog(ex.ToString());
             Console.Error.WriteLine(ex);
@@ -66,7 +72,7 @@ class Program
             }
             System.IO.File.AppendAllText(path, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {text}{Environment.NewLine}{Environment.NewLine}");
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     // Avalonia configuration, don't remove; also used by visual designer.

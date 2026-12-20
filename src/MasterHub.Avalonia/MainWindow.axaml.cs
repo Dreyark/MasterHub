@@ -78,6 +78,6 @@ public partial class MainWindow : Window
         {
             App.ShutdownHardware();
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 }

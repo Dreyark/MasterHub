@@ -22,6 +22,9 @@ public interface ITimerService
     /// <summary>A timer that is not running any more but is blinking, or one that runs, needs the one-second tick.</summary>
     bool NeedsTick { get; }
 
+    /// <summary>A timer ran out and still blinks.</summary>
+    bool IsRinging { get; }
+
     /// <summary>A countdown or a Pomodoro phase ran out.</summary>
     event Action<TimerKey, TimerExpiry>? Expired;
 
@@ -86,6 +89,18 @@ public sealed class TimerService : ITimerService
             {
                 var now = _clock();
                 return _timers.Values.Any(e => e.Timer.WantsTick(now));
+            }
+        }
+    }
+
+    public bool IsRinging
+    {
+        get
+        {
+            lock (_gate)
+            {
+                var now = _clock();
+                return _timers.Values.Any(e => e.Timer.IsRinging(now));
             }
         }
     }

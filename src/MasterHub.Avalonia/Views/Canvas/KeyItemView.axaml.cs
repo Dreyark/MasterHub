@@ -55,7 +55,7 @@ public partial class KeyItemView : UserControl
                     canvasVm.DeselectAll();
                     if (key.AssignedAction == DeckActionType.OpenFolder)
                     {
-                        string folder = !string.IsNullOrWhiteSpace(key.ActionParameter) ? key.ActionParameter : "Nowy Folder";
+                        string folder = !string.IsNullOrWhiteSpace(key.ActionParameter) ? key.ActionParameter : MasterHub.Core.Localization.LocalizationService.Instance.GetString("Default_FolderName", "New folder");
                         canvasVm.OpenFolder(folder);
                         return;
                     }

@@ -344,7 +344,7 @@ public class TeamsService : ITeamsService
             {
                 for (int i = 0; i < msTeams.Length; i++)
                 {
-                    try { msTeams[i].Dispose(); } catch { }
+                    try { msTeams[i].Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 }
             }
 
@@ -360,11 +360,11 @@ public class TeamsService : ITeamsService
             {
                 for (int i = 0; i < teams.Length; i++)
                 {
-                    try { teams[i].Dispose(); } catch { }
+                    try { teams[i].Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         return IntPtr.Zero;
     }

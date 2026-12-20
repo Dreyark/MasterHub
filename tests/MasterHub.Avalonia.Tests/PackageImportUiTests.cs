@@ -85,6 +85,67 @@ public sealed class PackageImportUiTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void WithAPreview_NothingIsSaved_UntilItIsKept()
+    {
+        string package = ExportRiskyPackage();
+        var b = Machine("b");
+        ProfileModel? shown = null;
+        b.Page.PreviewOnDeck = () => draft => shown = b.Profiles.BeginDraft(draft, MasterHub.Core.Profiles.Draft.DraftMode.Preview);
+        int before = b.Profiles.GetAllProfiles().Count;
+
+        var import = b.Page.ImportProfileAsync(package);
+        b.Confirm.Accept();
+        Pump();
+        import.GetAwaiter().GetResult();
+
+        Assert.NotNull(shown);
+        Assert.Equal(DeckActionType.OpenApplication, shown!.Keys[0].Action);
+        Assert.Equal(15, shown.Keys.Count);
+        Assert.Equal(before, b.Profiles.GetAllProfiles().Count);
+        Assert.Contains("Tools", b.Page.StatusMessage);
+
+        b.Profiles.KeepDraft();
+        b.Page.EndImportPreview();
+
+        Assert.Equal(before + 1, b.Profiles.GetAllProfiles().Count);
+        Assert.Equal("", b.Page.StatusMessage);
+    }
+
+    [AvaloniaFact]
+    public void AThrownAwayPreview_LeavesTheProfilesAsTheyWere()
+    {
+        string package = ExportRiskyPackage();
+        var b = Machine("b");
+        b.Page.PreviewOnDeck = () => draft => b.Profiles.BeginDraft(draft, MasterHub.Core.Profiles.Draft.DraftMode.Preview);
+        string active = b.Profiles.GetActiveProfile().Id;
+        int before = b.Profiles.GetAllProfiles().Count;
+
+        var import = b.Page.ImportProfileAsync(package);
+        b.Confirm.Accept();
+        Pump();
+        import.GetAwaiter().GetResult();
+        b.Profiles.DiscardDraft();
+
+        Assert.Equal(before, b.Profiles.GetAllProfiles().Count);
+        Assert.Equal(active, b.Profiles.GetActiveProfile().Id);
+    }
+
+    [AvaloniaFact]
+    public void WhenAPreviewCannotBeShown_TheProfileIsSaved()
+    {
+        string package = ExportRiskyPackage();
+        var b = Machine("b");
+        b.Page.PreviewOnDeck = () => null;   // the tour is open
+
+        var import = b.Page.ImportProfileAsync(package);
+        b.Confirm.Accept();
+        Pump();
+        import.GetAwaiter().GetResult();
+
+        Assert.Equal(2, b.Profiles.GetAllProfiles().Count);
+    }
+
+    [AvaloniaFact]
     public void BrokenPackage_ShowsAnError_NotACrash()
     {
         string bad = Path.Combine(_root, "bad.mhdeck");

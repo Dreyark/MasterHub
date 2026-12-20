@@ -1,3 +1,4 @@
+using MasterHub.Core.Localization;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -68,7 +69,7 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
             string sampleDir = Path.Combine(_pluginsDirectory, "com.test.sample.sdPlugin");
             if (Directory.Exists(sampleDir)) Directory.Delete(sampleDir, true);
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         _server.PluginRegistered += OnPluginRegistered;
         _server.SetImageRequested += OnSetImageRequested;
@@ -112,7 +113,7 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
         {
             if (!Directory.Exists(path)) Directory.CreateDirectory(path);
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     public void RefreshPlugins()
@@ -301,38 +302,42 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
                 return null;
             }
 
-            if (Directory.Exists(targetDir))
+            // off the caller's thread: a big plugin takes seconds to unpack, and the caller is often the window
+            await Task.Run(() =>
             {
-                try { Directory.Delete(targetDir, true); } catch { }
-            }
-            Directory.CreateDirectory(targetDir);
-            string targetRoot = targetDir.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-
-            foreach (var entry in archive.Entries)
-            {
-                string entryRelPath = entry.FullName.Replace('\\', '/');
-                if (entryFullName.Contains('/'))
+                if (Directory.Exists(targetDir))
                 {
-                    int slashIdx = entryRelPath.IndexOf('/');
-                    if (slashIdx >= 0) entryRelPath = entryRelPath[(slashIdx + 1)..];
+                    try { Directory.Delete(targetDir, true); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 }
+                Directory.CreateDirectory(targetDir);
+                string targetRoot = targetDir.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
 
-                if (string.IsNullOrEmpty(entryRelPath) || entryRelPath.EndsWith('/')) continue;
-
-                string fullDestPath = Path.GetFullPath(Path.Combine(targetDir, entryRelPath.Replace('/', Path.DirectorySeparatorChar)));
-                if (!fullDestPath.StartsWith(targetRoot, StringComparison.OrdinalIgnoreCase))
+                foreach (var entry in archive.Entries)
                 {
-                    // Wpis próbujący wyjść poza katalog pluginu (np. "..\..\evil.dll") - pomijamy.
-                    continue;
-                }
-                string? destDir = Path.GetDirectoryName(fullDestPath);
-                if (destDir != null && !Directory.Exists(destDir))
-                {
-                    Directory.CreateDirectory(destDir);
-                }
+                    string entryRelPath = entry.FullName.Replace('\\', '/');
+                    if (entryFullName.Contains('/'))
+                    {
+                        int slashIdx = entryRelPath.IndexOf('/');
+                        if (slashIdx >= 0) entryRelPath = entryRelPath[(slashIdx + 1)..];
+                    }
 
-                entry.ExtractToFile(fullDestPath, overwrite: true);
-            }
+                    if (string.IsNullOrEmpty(entryRelPath) || entryRelPath.EndsWith('/')) continue;
+
+                    string fullDestPath = Path.GetFullPath(Path.Combine(targetDir, entryRelPath.Replace('/', Path.DirectorySeparatorChar)));
+                    if (!fullDestPath.StartsWith(targetRoot, StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Wpis próbujący wyjść poza katalog pluginu (np. "..\..\evil.dll") - pomijamy.
+                        continue;
+                    }
+                    string? destDir = Path.GetDirectoryName(fullDestPath);
+                    if (destDir != null && !Directory.Exists(destDir))
+                    {
+                        Directory.CreateDirectory(destDir);
+                    }
+
+                    entry.ExtractToFile(fullDestPath, overwrite: true);
+                }
+            });
 
             string folderName = Path.GetFileName(targetDir);
             string pluginUuid = folderName.EndsWith(".sdPlugin", StringComparison.OrdinalIgnoreCase)
@@ -356,10 +361,11 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
                 PluginInstalled?.Invoke(installed.PluginUuid);
             }
 
-            return await Task.FromResult(installed);
+            return installed;
         }
-        catch
+        catch (Exception ex)
         {
+            AppLog.Ignored(ex);
             return null;
         }
     }
@@ -403,7 +409,7 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
                 return true;
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         return false;
     }
 
@@ -464,7 +470,7 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
                         }
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
 
             // 2. Jeśli brakuje nazwy / kategorii, wyprowadź z pluginUuid
@@ -491,7 +497,7 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
                         manifest.Version = verProp.GetString() ?? manifest.Version;
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
 
             // 4. Wykryj punkt wejścia (CodePath, Nodejs, HTML, EXE)
@@ -565,7 +571,7 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
                     }
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
             // 6. Przeszukaj katalogi w imgs/actions/ oraz ea/
             string imgsActionsDir = Path.Combine(pluginDir, "imgs", "actions");
@@ -715,7 +721,7 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
                     return Path.GetRelativePath(pluginDir, match).Replace('\\', '/');
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         if (!string.IsNullOrEmpty(fallbackPluginIcon) && File.Exists(Path.Combine(pluginDir, fallbackPluginIcon)))
@@ -769,14 +775,14 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
                                     proc.Kill(true);
                                 }
                             }
-                            catch { }
+                            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                         }
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     public async Task StopAsync()
@@ -851,8 +857,8 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
                 if (nodePath == null)
                 {
                     PluginLogReceived?.Invoke(pluginUuid, node.Problem == NodeProblem.TooOld
-                        ? $"Błąd: wtyczka potrzebuje Node.js {node.RequiredMajor}, a znaleziono {node.Version}."
-                        : "Błąd: Node.js (node.exe) nie został znaleziony w systemie do uruchomienia tej wtyczki.");
+                        ? ServiceText.Of("PluginNodeOld", node.RequiredMajor, node.Version)
+                        : ServiceText.Of("PluginNoNode"));
                     return;
                 }
 
@@ -875,7 +881,7 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
                 string? browserPath = FindBrowserExecutable();
                 if (browserPath == null)
                 {
-                    PluginLogReceived?.Invoke(pluginUuid, "Błąd: Nie znaleziono przeglądarki Edge ani Chrome do uruchomienia wtyczki HTML.");
+                    PluginLogReceived?.Invoke(pluginUuid, ServiceText.Of("PluginNoBrowser"));
                     return;
                 }
 
@@ -909,12 +915,12 @@ setTimeout(initPlugin, 250);
 </html>";
                 try
                 {
-                    File.WriteAllText(runnerPath, runnerHtml);
+                    await File.WriteAllTextAsync(runnerPath, runnerHtml);
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
                 string tempUserData = Path.Combine(Path.GetTempPath(), "MasterHub", "edge_sd_plugins", pluginUuid);
-                try { Directory.CreateDirectory(tempUserData); } catch { }
+                try { Directory.CreateDirectory(tempUserData); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
                 string runnerUrl = $"http://127.0.0.1:{Port}/plugin/{pluginUuid}/_masterhub_runner.html";
                 string args = $"--headless --disable-gpu --remote-debugging-port=0 --user-data-dir=\"{tempUserData}\" --no-first-run --no-default-browser-check \"{runnerUrl}\"";
@@ -978,7 +984,7 @@ setTimeout(initPlugin, 250);
             }
             catch (Exception ex)
             {
-                PluginLogReceived?.Invoke(pluginUuid, $"Wyjątek podczas uruchamiania wtyczki: {ex.Message}");
+                PluginLogReceived?.Invoke(pluginUuid, ServiceText.Of("PluginStartError", ex.Message));
             }
         }
 
@@ -996,7 +1002,7 @@ setTimeout(initPlugin, 250);
         {
             await _server.ClosePluginSocketAsync(pluginUuid);
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         if (_runningProcesses.TryRemove(pluginUuid, out var proc))
         {
@@ -1004,14 +1010,13 @@ setTimeout(initPlugin, 250);
             {
                 if (!proc.HasExited)
                 {
-                    if (!proc.WaitForExit(150))
-                    {
-                        proc.Kill(true);
-                    }
+                    using var grace = new CancellationTokenSource(TimeSpan.FromMilliseconds(150));
+                    try { await proc.WaitForExitAsync(grace.Token); }
+                    catch (OperationCanceledException) { proc.Kill(true); }
                 }
                 proc.Dispose();
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         if (_plugins.TryGetValue(pluginUuid, out var plugin))
@@ -1022,7 +1027,7 @@ setTimeout(initPlugin, 250);
                 string runnerPath = Path.Combine(plugin.FolderPath, "_masterhub_runner.html");
                 if (File.Exists(runnerPath)) File.Delete(runnerPath);
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
     }
 
@@ -1268,7 +1273,7 @@ setTimeout(initPlugin, 250);
                 KeyImageUpdated?.Invoke(keyIndex, jpegBytes);
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private byte[]? ConvertToKeyJpeg(string imageString, string? pluginUuid)
@@ -1381,7 +1386,7 @@ setTimeout(initPlugin, 250);
                         }
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
 
             if (sourceBmp == null && svg?.Picture == null)
@@ -1479,7 +1484,7 @@ setTimeout(initPlugin, 250);
             {
                 Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
     }
 
@@ -1576,7 +1581,7 @@ setTimeout(initPlugin, 250);
             {
                 Process.Start(new ProcessStartInfo { FileName = plugin.FolderPath, UseShellExecute = true });
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
     }
 
@@ -1588,7 +1593,7 @@ setTimeout(initPlugin, 250);
             if (!string.IsNullOrEmpty(browser))
             {
                 string tempProfile = Path.Combine(Path.GetTempPath(), "MasterHub", "sd_inspector_profile");
-                try { Directory.CreateDirectory(tempProfile); } catch { }
+                try { Directory.CreateDirectory(tempProfile); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
                 var psi = new ProcessStartInfo
                 {
@@ -1658,7 +1663,7 @@ setTimeout(initPlugin, 250);
                 if (!p.HasExited) p.Kill(true);
                 p.Dispose();
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
         _runningProcesses.Clear();
         _server.Dispose();

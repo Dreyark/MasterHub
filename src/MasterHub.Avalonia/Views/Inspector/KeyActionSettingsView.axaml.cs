@@ -46,7 +46,7 @@ public partial class KeyActionSettingsView : UserControl
                 {
                     var files = await topLevel.StorageProvider.OpenFilePickerAsync(new global::Avalonia.Platform.Storage.FilePickerOpenOptions
                     {
-                        Title = "Wybierz plik lub aplikację",
+                        Title = MasterHub.Core.Localization.LocalizationService.Instance.GetString("Pick_FileOrApp", "Choose a file or an app"),
                         AllowMultiple = false
                     });
                     if (files.Count > 0)
@@ -57,7 +57,7 @@ public partial class KeyActionSettingsView : UserControl
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private async void OnBrowseFolderClick(object? sender, global::Avalonia.Interactivity.RoutedEventArgs e)
@@ -71,7 +71,7 @@ public partial class KeyActionSettingsView : UserControl
                 {
                     var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new global::Avalonia.Platform.Storage.FolderPickerOpenOptions
                     {
-                        Title = "Wybierz folder z dysku",
+                        Title = MasterHub.Core.Localization.LocalizationService.Instance.GetString("Pick_Folder", "Choose a folder"),
                         AllowMultiple = false
                     });
                     if (folders.Count > 0)
@@ -81,6 +81,6 @@ public partial class KeyActionSettingsView : UserControl
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 }

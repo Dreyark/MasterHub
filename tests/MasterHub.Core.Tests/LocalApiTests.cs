@@ -74,6 +74,27 @@ public sealed class LocalApiTests : IDisposable
         return (response.StatusCode, body);
     }
 
+    [Fact]
+    public async Task APictureAddedThroughTheApi_GoesOnAKey_AndAPathDoesNot()
+    {
+        const string svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'><circle cx='2' cy='2' r='2'/></svg>";
+        var added = await Send(Request(HttpMethod.Post, "/api/images", JsonSerializer.Serialize(new { source = svg })));
+        Assert.Equal(HttpStatusCode.OK, added.Status);
+        string id = added.Body.GetProperty("image").GetString()!;
+
+        async Task<HttpStatusCode> Set(string image) => (await Send(Request(HttpMethod.Post, "/api/profiles/default/controls",
+            JsonSerializer.Serialize(new { controls = new[] { new { control = "keys.3", image, imagePath = @"C:\secret.png" } } })))).Status;
+
+        Assert.Equal((HttpStatusCode)422, await Set(@"C:\secret.png"));
+        Assert.Equal(HttpStatusCode.OK, await Set(id));
+        string path = _profiles.GetActiveProfile().Keys.Single(k => k.Index == 3).ImagePath;
+        Assert.Equal(Path.Combine(_dir, "images", "assistant", id), path);
+
+        Assert.Equal(HttpStatusCode.OK, await Set("none"));
+        Assert.Equal("", _profiles.GetActiveProfile().Keys.Single(k => k.Index == 3).ImagePath);
+        Assert.Equal((HttpStatusCode)422, (await Send(Request(HttpMethod.Post, "/api/images", "{}"))).Status);
+    }
+
     // ── authentication & browser defences ──────────────────────────────────────────────────
 
     [Fact]

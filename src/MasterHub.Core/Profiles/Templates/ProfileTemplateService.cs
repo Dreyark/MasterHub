@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using MasterHub.Core.Actions;
 using MasterHub.Core.Api;
+using MasterHub.Core.Localization;
 using MasterHub.Core.SystemControl;
 
 namespace MasterHub.Core.Profiles.Templates;
@@ -38,6 +39,10 @@ public sealed class ProfileTemplate
 
     /// <summary>Executables (process names) of the apps this profile is for; linked as Smart Profile rules when the user asks for it.</summary>
     public List<string> Exes { get; set; } = new();
+
+    /// <summary>For shortcut packs: the vendor pages the shortcuts were read from, and the day.</summary>
+    public List<string> Sources { get; set; } = new();
+    public string Checked { get; set; } = "";
 
     /// <summary>Colour of the base's edge light.</summary>
     public string LedColor { get; set; } = "";
@@ -167,6 +172,16 @@ public sealed class ProfileTemplateService : IProfileTemplateService
         return profile;
     }
 
+    /// <summary>
+    /// A word on a key, in the language of the app (keys <c>TplLabel_…</c>); one without a translation stays as the template has it.
+    /// </summary>
+    public static string Label(string english)
+    {
+        if (string.IsNullOrEmpty(english)) return english;
+        string key = "TplLabel_" + english.Replace(" -", "_minus").Replace(" +", "_plus").Replace(' ', '_');
+        return LocalizationService.Instance.GetString(key, english);
+    }
+
     /// <summary>A control with a light gets the profile's colour, unless the template names its own.</summary>
     private static ControlChange Lit(ControlChange c, string ledColor) => new()
     {
@@ -193,7 +208,7 @@ public sealed class ProfileTemplateService : IProfileTemplateService
 
             key.Action = Enum.Parse<DeckActionType>(tk.Action);
             key.ActionParameter = tk.Parameter;
-            key.CustomTitle = tk.Title;
+            key.CustomTitle = Label(tk.Title);
             key.CustomSubtitle = tk.Subtitle;
             key.BackgroundColorHex = string.IsNullOrEmpty(tk.Background) ? "#000000" : tk.Background;
             key.HotkeySendMode = Enum.Parse<HotkeySendMode>(tk.SendMode);

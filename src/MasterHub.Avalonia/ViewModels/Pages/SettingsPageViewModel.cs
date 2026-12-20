@@ -127,21 +127,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
         get
         {
             if (IsObsConnected) return "#10B981";
-            if (ObsStatusMessage.Contains("Błąd", StringComparison.OrdinalIgnoreCase) ||
-                ObsStatusMessage.Contains("nie udało", StringComparison.OrdinalIgnoreCase) ||
-                ObsStatusMessage.Contains("wymaga", StringComparison.OrdinalIgnoreCase) ||
-                ObsStatusMessage.Contains("odrzucił", StringComparison.OrdinalIgnoreCase) ||
-                ObsStatusMessage.Contains("failed", StringComparison.OrdinalIgnoreCase) ||
-                ObsStatusMessage.Contains("error", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#EF4444";
-            }
-            if (ObsStatusMessage.Contains("Łączenie", StringComparison.OrdinalIgnoreCase) ||
-                ObsStatusMessage.Contains("Connecting", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#38BDF8";
-            }
-            return "#94A3B8";
+            return StatusMessageTone.Color(ObsStatusMessage, progress: "#38BDF8");
         }
     }
 
@@ -208,19 +194,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
         get
         {
             if (IsTwitchConnected) return "#10B981";
-            if (TwitchStatusMessage.Contains("Błąd", StringComparison.OrdinalIgnoreCase) ||
-                TwitchStatusMessage.Contains("nie udało", StringComparison.OrdinalIgnoreCase) ||
-                TwitchStatusMessage.Contains("error", StringComparison.OrdinalIgnoreCase) ||
-                TwitchStatusMessage.Contains("failed", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#EF4444";
-            }
-            if (TwitchStatusMessage.Contains("Łączenie", StringComparison.OrdinalIgnoreCase) ||
-                TwitchStatusMessage.Contains("Connecting", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#9146FF";
-            }
-            return "#94A3B8";
+            return StatusMessageTone.Color(TwitchStatusMessage, progress: "#9146FF");
         }
     }
 
@@ -259,19 +233,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
         get
         {
             if (IsKickConnected) return "#53FC18";
-            if (KickStatusMessage.Contains("Błąd", StringComparison.OrdinalIgnoreCase) ||
-                KickStatusMessage.Contains("nie udało", StringComparison.OrdinalIgnoreCase) ||
-                KickStatusMessage.Contains("error", StringComparison.OrdinalIgnoreCase) ||
-                KickStatusMessage.Contains("failed", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#EF4444";
-            }
-            if (KickStatusMessage.Contains("Łączenie", StringComparison.OrdinalIgnoreCase) ||
-                KickStatusMessage.Contains("Connecting", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#53FC18";
-            }
-            return "#94A3B8";
+            return StatusMessageTone.Color(KickStatusMessage, progress: "#53FC18");
         }
     }
 
@@ -332,31 +294,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
     {
         get
         {
-            if (JetKvmStatusMessage.Contains("Błąd", StringComparison.OrdinalIgnoreCase) ||
-                JetKvmStatusMessage.Contains("nie udało", StringComparison.OrdinalIgnoreCase) ||
-                JetKvmStatusMessage.Contains("Niepoprawne", StringComparison.OrdinalIgnoreCase) ||
-                JetKvmStatusMessage.Contains("wymaga", StringComparison.OrdinalIgnoreCase) ||
-                JetKvmStatusMessage.Contains("Brak łączności", StringComparison.OrdinalIgnoreCase) ||
-                JetKvmStatusMessage.Contains("Nie można", StringComparison.OrdinalIgnoreCase) ||
-                JetKvmStatusMessage.Contains("error", StringComparison.OrdinalIgnoreCase) ||
-                JetKvmStatusMessage.Contains("failed", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#EF4444";
-            }
-            if (JetKvmStatusMessage.Contains("Test", StringComparison.OrdinalIgnoreCase) ||
-                JetKvmStatusMessage.Contains("Połączono", StringComparison.OrdinalIgnoreCase) ||
-                JetKvmStatusMessage.Contains("sukces", StringComparison.OrdinalIgnoreCase) ||
-                JetKvmStatusMessage.Contains("Wysłano", StringComparison.OrdinalIgnoreCase) ||
-                JetKvmStatusMessage.Contains("zapisane", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#10B981";
-            }
-            if (JetKvmStatusMessage.Contains("Sprawdzanie", StringComparison.OrdinalIgnoreCase) ||
-                JetKvmStatusMessage.Contains("Łączenie", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#38BDF8";
-            }
-            return "#94A3B8";
+            return StatusMessageTone.Color(JetKvmStatusMessage, progress: "#38BDF8");
         }
     }
 
@@ -449,30 +387,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
     {
         get
         {
-            if (SpotifyStatusMessage.Contains("Błąd", StringComparison.OrdinalIgnoreCase) ||
-                SpotifyStatusMessage.Contains("nie udało", StringComparison.OrdinalIgnoreCase) ||
-                SpotifyStatusMessage.Contains("Niepoprawne", StringComparison.OrdinalIgnoreCase) ||
-                SpotifyStatusMessage.Contains("wymaga", StringComparison.OrdinalIgnoreCase) ||
-                SpotifyStatusMessage.Contains("error", StringComparison.OrdinalIgnoreCase) ||
-                SpotifyStatusMessage.Contains("failed", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#EF4444";
-            }
-            if (SpotifyStatusMessage.Contains("Pomyślnie", StringComparison.OrdinalIgnoreCase) ||
-                SpotifyStatusMessage.Contains("Połączono", StringComparison.OrdinalIgnoreCase) ||
-                SpotifyStatusMessage.Contains("sukces", StringComparison.OrdinalIgnoreCase) ||
-                SpotifyStatusMessage.Contains("zapisane", StringComparison.OrdinalIgnoreCase) ||
-                SpotifyStatusMessage.Contains("Wysłano", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#10B981";
-            }
-            if (SpotifyStatusMessage.Contains("Otwieranie", StringComparison.OrdinalIgnoreCase) ||
-                SpotifyStatusMessage.Contains("Logowanie", StringComparison.OrdinalIgnoreCase) ||
-                SpotifyStatusMessage.Contains("Pobieranie", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#38BDF8";
-            }
-            return "#94A3B8";
+            return StatusMessageTone.Color(SpotifyStatusMessage, progress: "#38BDF8");
         }
     }
 
@@ -552,29 +467,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
     {
         get
         {
-            if (VlcStatusMessage.Contains("Błąd", StringComparison.OrdinalIgnoreCase) ||
-                VlcStatusMessage.Contains("nie udało", StringComparison.OrdinalIgnoreCase) ||
-                VlcStatusMessage.Contains("Niepoprawne", StringComparison.OrdinalIgnoreCase) ||
-                VlcStatusMessage.Contains("Nie można", StringComparison.OrdinalIgnoreCase) ||
-                VlcStatusMessage.Contains("error", StringComparison.OrdinalIgnoreCase) ||
-                VlcStatusMessage.Contains("failed", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#EF4444";
-            }
-            if (VlcStatusMessage.Contains("Pomyślnie", StringComparison.OrdinalIgnoreCase) ||
-                VlcStatusMessage.Contains("Połączono", StringComparison.OrdinalIgnoreCase) ||
-                VlcStatusMessage.Contains("sukces", StringComparison.OrdinalIgnoreCase) ||
-                VlcStatusMessage.Contains("zapisane", StringComparison.OrdinalIgnoreCase) ||
-                VlcStatusMessage.Contains("Wysłano", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#10B981";
-            }
-            if (VlcStatusMessage.Contains("Łączenie", StringComparison.OrdinalIgnoreCase) ||
-                VlcStatusMessage.Contains("Connecting", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#38BDF8";
-            }
-            return "#94A3B8";
+            return StatusMessageTone.Color(VlcStatusMessage, progress: "#38BDF8");
         }
     }
 
@@ -676,32 +569,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
     {
         get
         {
-            if (VoicemodStatusMessage.Contains("Błąd", StringComparison.OrdinalIgnoreCase) ||
-                VoicemodStatusMessage.Contains("nie udało", StringComparison.OrdinalIgnoreCase) ||
-                VoicemodStatusMessage.Contains("Niepoprawne", StringComparison.OrdinalIgnoreCase) ||
-                VoicemodStatusMessage.Contains("Nie można", StringComparison.OrdinalIgnoreCase) ||
-                VoicemodStatusMessage.Contains("error", StringComparison.OrdinalIgnoreCase) ||
-                VoicemodStatusMessage.Contains("failed", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#EF4444";
-            }
-            if (VoicemodStatusMessage.Contains("Pomyślnie", StringComparison.OrdinalIgnoreCase) ||
-                VoicemodStatusMessage.Contains("Połączono", StringComparison.OrdinalIgnoreCase) ||
-                VoicemodStatusMessage.Contains("sukces", StringComparison.OrdinalIgnoreCase) ||
-                VoicemodStatusMessage.Contains("zapisane", StringComparison.OrdinalIgnoreCase) ||
-                VoicemodStatusMessage.Contains("Wysłano", StringComparison.OrdinalIgnoreCase) ||
-                VoicemodStatusMessage.Contains("Wybrano", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#10B981";
-            }
-            if (VoicemodStatusMessage.Contains("Łączenie", StringComparison.OrdinalIgnoreCase) ||
-                VoicemodStatusMessage.Contains("Connecting", StringComparison.OrdinalIgnoreCase) ||
-                VoicemodStatusMessage.Contains("Pobieranie", StringComparison.OrdinalIgnoreCase) ||
-                VoicemodStatusMessage.Contains("Odświeżanie", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#38BDF8";
-            }
-            return "#94A3B8";
+            return StatusMessageTone.Color(VoicemodStatusMessage, progress: "#38BDF8");
         }
     }
 
@@ -743,29 +611,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
     {
         get
         {
-            if (HomeAssistantStatusMessage.Contains("Błąd", StringComparison.OrdinalIgnoreCase) ||
-                HomeAssistantStatusMessage.Contains("nie udało", StringComparison.OrdinalIgnoreCase) ||
-                HomeAssistantStatusMessage.Contains("Niepoprawne", StringComparison.OrdinalIgnoreCase) ||
-                HomeAssistantStatusMessage.Contains("Nie można", StringComparison.OrdinalIgnoreCase) ||
-                HomeAssistantStatusMessage.Contains("error", StringComparison.OrdinalIgnoreCase) ||
-                HomeAssistantStatusMessage.Contains("failed", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#EF4444";
-            }
-            if (HomeAssistantStatusMessage.Contains("Pomyślnie", StringComparison.OrdinalIgnoreCase) ||
-                HomeAssistantStatusMessage.Contains("Połączono", StringComparison.OrdinalIgnoreCase) ||
-                HomeAssistantStatusMessage.Contains("sukces", StringComparison.OrdinalIgnoreCase) ||
-                HomeAssistantStatusMessage.Contains("zapisane", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#10B981";
-            }
-            if (HomeAssistantStatusMessage.Contains("Łączenie", StringComparison.OrdinalIgnoreCase) ||
-                HomeAssistantStatusMessage.Contains("Connecting", StringComparison.OrdinalIgnoreCase) ||
-                HomeAssistantStatusMessage.Contains("Pobieranie", StringComparison.OrdinalIgnoreCase))
-            {
-                return "#38BDF8";
-            }
-            return "#94A3B8";
+            return StatusMessageTone.Color(HomeAssistantStatusMessage, progress: "#38BDF8");
         }
     }
 
@@ -778,6 +624,9 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
 
     /// <summary>Settings → AI assistants (T-26).</summary>
     public ClaudeCardViewModel Claude { get; } = new();
+
+    /// <summary>Settings → Your apps (T-25); set by the main view model when there is a status board.</summary>
+    public YourAppsCardViewModel? YourApps { get; set; }
 
     public SettingsPageViewModel(
         IMasterHubDeviceService deviceService,
@@ -1332,7 +1181,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
                 return;
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         ObsStatusMessage = LocalizationService.Instance.GetString("Obs_AutoDetectFailed", "Nie znaleziono pliku konfiguracyjnego OBS w %APPDATA%\\obs-studio.");
         OnPropertyChanged(nameof(ObsStatusMessageColor));
@@ -1452,7 +1301,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
         }
         else
         {
-            TwitchStatusMessage = string.Format(LocalizationService.Instance.GetString("Twitch_ClipFailed", "Błąd klipu: {0}"), res?.ErrorMessage ?? "Transmisja musi być na żywo.");
+            TwitchStatusMessage = string.Format(LocalizationService.Instance.GetString("Twitch_ClipFailed", "Błąd klipu: {0}"), res?.ErrorMessage ?? MasterHub.Core.Localization.LocalizationService.Instance.GetString("Twitch_ClipNeedsLive", "The stream has to be live."));
         }
     }
 
@@ -1532,7 +1381,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
         }
         else
         {
-            KickStatusMessage = string.Format(LocalizationService.Instance.GetString("Kick_ClipFailed", "Błąd klipu: {0}"), res?.ErrorMessage ?? "Nie udało się utworzyć klipu.");
+            KickStatusMessage = string.Format(LocalizationService.Instance.GetString("Kick_ClipFailed", "Błąd klipu: {0}"), res?.ErrorMessage ?? MasterHub.Core.Localization.LocalizationService.Instance.GetString("Kick_ClipUnknown", "The clip could not be created."));
         }
     }
 
@@ -1651,7 +1500,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
         }
         else
         {
-            SpotifyStatusMessage = string.Format(LocalizationService.Instance.GetString("Spotify_LoginFailed", "Błąd logowania Spotify: {0}"), message ?? "Nieznany błąd");
+            SpotifyStatusMessage = string.Format(LocalizationService.Instance.GetString("Spotify_LoginFailed", "Błąd logowania Spotify: {0}"), message ?? MasterHub.Core.Localization.LocalizationService.Instance.GetString("Error_Unknown", "Unknown error"));
         }
     }
 

@@ -87,6 +87,7 @@ public partial class CanvasViewModel
 
         _lastTimerKeyIndex = key.Index;
         var snapshot = _timers.Apply(TimerKeyOf(key.Index), kind, key.TimerSettings, TimerCaption(key), command);
+        UpdateTimerAttention();   // a press or a reset answers a ringing timer
         if (ApplyTimerSnapshot(key, snapshot)) RenderKeyVisual(key, sendToHardware: true);
 
         EnsureTimerTick();
@@ -140,6 +141,7 @@ public partial class CanvasViewModel
     private void StopTimer(TimerKey timer)
     {
         _timers.Stop(timer);
+        UpdateTimerAttention();
         RefreshTimerKeys(render: true);
         ActiveTimers.Refresh();
     }
@@ -261,6 +263,7 @@ public partial class CanvasViewModel
             }
         }
 
+        UpdateTimerAttention();
         ActiveTimers.Refresh();
         if (!_timers.NeedsTick) _timerTick?.Stop();   // nothing runs or blinks: no more wake-ups
     }
@@ -269,7 +272,14 @@ public partial class CanvasViewModel
     {
         TimerRang?.Invoke(key, expiry);
         PlayTimerEndSound(expiry.EndSoundPath);   // T-14: the optional sound of the key
+        UpdateTimerAttention();
         EnsureTimerTick();   // a finished timer blinks, so the clock keeps going a while
+    }
+
+    /// <summary>T-18: the edge pulses orange while a finished timer blinks (when the status lights are on).</summary>
+    private void UpdateTimerAttention()
+    {
+        if (_statusLights != null) _statusLights.TimerRinging = _timers.IsRinging;
     }
 
     private void DisposeTimers()

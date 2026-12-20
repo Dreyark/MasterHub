@@ -77,7 +77,7 @@ public sealed class MediaValidationService : IMediaValidationService
                 using var codec = SKCodec.Create(stream);
                 return codec != null && codec.FrameCount > 1;
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
         return false;
     }

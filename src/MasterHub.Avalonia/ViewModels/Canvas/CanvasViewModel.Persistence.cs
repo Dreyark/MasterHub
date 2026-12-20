@@ -171,6 +171,7 @@ public partial class CanvasViewModel
                     HotkeySendMode = key.HotkeySendMode,
                     HotkeyHoldMs = key.HotkeyHoldMs,
                     LookRules = key.ToLookModel(),
+                    Style = key.ToStyle(),
                     CustomTitle = key.CustomTitle,
                     CustomSubtitle = key.CustomSubtitle,
                     ActiveCustomTitle = key.ActiveCustomTitle,

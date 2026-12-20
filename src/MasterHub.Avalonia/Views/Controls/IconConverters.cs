@@ -55,7 +55,7 @@ public static class IconConverters
             ("Spotify", "Spotify"), ("Vlc", "Vlc"), ("Voicemod", "Voicemod"), ("JetKvm", "JetKvm"),
             ("Dpi", "Target"), ("PollingRate", "Speed"), ("Profile", "Profiles"), ("Razer", "Razer"), ("Wooting", "Keyboard"),
             ("Display", "Speed"), ("LiveValue", "Speed"), ("Fps", "Speed"), ("Volume", "Volume"), ("Media", "Play"), ("NowPlaying", "Play"),
-            ("HomeAssistant", "HomeAssistant"), ("Macro", "Bolt"), ("MultiAction", "Bolt"), ("Conditional", "Bolt"), ("StreamDeck", "Elgato"),
+            ("HomeAssistant", "HomeAssistant"), ("Macro", "Bolt"), ("MultiAction", "Bolt"), ("MultiState", "Bolt"), ("Conditional", "Bolt"), ("AppStatus", "Target"), ("StreamDeck", "Elgato"),
             ("YouTube", "YouTube"), ("Streamlabs", "Streamlabs"), ("Go", "Compass"), ("Page", "Compass")
         };
         if (n.StartsWith("StreamDeck", StringComparison.Ordinal)) return "Elgato";

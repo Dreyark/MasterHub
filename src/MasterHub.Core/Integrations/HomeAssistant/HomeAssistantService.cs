@@ -171,9 +171,8 @@ public class HomeAssistantService : IHomeAssistantService
         {
             IsConnected = false;
         }
-        catch (Exception)
-        {
-        }
+        catch (System.Exception swallowed)
+        { AppLog.Ignored(swallowed); }
 
         return _entities.Values.ToList();
     }
@@ -205,9 +204,8 @@ public class HomeAssistantService : IHomeAssistantService
         {
             IsConnected = false;
         }
-        catch (Exception)
-        {
-        }
+        catch (System.Exception swallowed)
+        { AppLog.Ignored(swallowed); }
 
         return null;
     }
@@ -465,7 +463,7 @@ public class HomeAssistantService : IHomeAssistantService
                                 }
                             }
                         }
-                        catch { }
+                        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                     }
                 }
                 catch
@@ -476,7 +474,7 @@ public class HomeAssistantService : IHomeAssistantService
                     {
                         await Task.Delay(5000, token).ConfigureAwait(false);
                     }
-                    catch { }
+                    catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 }
             }
         }, token);
@@ -494,7 +492,7 @@ public class HomeAssistantService : IHomeAssistantService
             }
             _webSocket?.Dispose();
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         finally
         {
             _wsCts?.Dispose();   // cancelled above; the loop only holds the token

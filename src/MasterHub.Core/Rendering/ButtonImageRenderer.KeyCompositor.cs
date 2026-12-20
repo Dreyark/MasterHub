@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using MasterHub.Core.Actions;
+using MasterHub.Core.Profiles;
 using SkiaSharp;
 
 namespace MasterHub.Core.Rendering;
@@ -61,7 +62,8 @@ public static partial class ButtonImageRenderer
         string subtitleAlignment = "Center",
         string subtitleVerticalPosition = "Bottom",
         int subtitleOffsetX = 0,
-        int subtitleOffsetY = 0)
+        int subtitleOffsetY = 0,
+        KeyStyleModel? style = null)
     {
         const int Scale = 2;
         int renderW = ButtonWidth * Scale;
@@ -113,15 +115,14 @@ public static partial class ButtonImageRenderer
                 ? new SKColor((byte)Math.Min(255, parsedBg.Red + 40), (byte)Math.Min(255, parsedBg.Green + 40), (byte)Math.Min(255, parsedBg.Blue + 40))
                 : parsedBg;
         }
-        if (!overlay)
-        {
-            using var bgPaint = new SKPaint { Color = bg, Style = SKPaintStyle.Fill, IsAntialias = true, IsDither = true };
-            canvas.DrawRoundRect(frame.Shape, bgPaint);
-        }
+        if (!overlay) DrawKeyBackground(canvas, frame, bg, style);
 
         // 4. Obrazek na całej powierzchni klawisza
         if (picture != null)
         {
+            canvas.Save();
+            if (style?.MirrorPicture == true) canvas.Scale(-1, 1, frame.ContentRect.MidX, 0);
+
             if (isMotionPicture)
             {
                 // Pierwsza klatka GIF/wideo jest już wykadrowana do kwadratu klawisza – tylko ją rozciągamy na całość
@@ -132,6 +133,7 @@ public static partial class ButtonImageRenderer
             {
                 DrawTransformedBitmap(canvas, picture, frame.ContentRect, effectiveFit, effectiveScale, effectiveOffX, effectiveOffY);
             }
+            canvas.Restore();
         }
 
         if (hasValidImage && isPressed)
@@ -177,6 +179,7 @@ public static partial class ButtonImageRenderer
         }
 
         float maxAllowedWidth = ButtonWidth - 10;
+        float ringInset = StyleRingColor(style, bg) == null ? 0f : 3f;   // text at the top or bottom stays clear of the style's ring
         var titleLines = new List<string>();
         var subLines = new List<string>();
 
@@ -208,6 +211,7 @@ public static partial class ButtonImageRenderer
             using var measureFont = new SKFont(WithGlyphFallback(titleTypeface, finalTitle, titleStyle), effectiveTitleSize);
             if (!string.IsNullOrWhiteSpace(finalTitle))
             {
+                if (titleFontSize <= 0 && fontSize <= 0) effectiveTitleSize = SizeForWholeWords(finalTitle, measureFont, maxAllowedWidth);
                 titleLines.AddRange(WrapTextLines(finalTitle, measureFont, maxAllowedWidth));
             }
         }
@@ -246,6 +250,7 @@ public static partial class ButtonImageRenderer
             using var measureFont = new SKFont(WithGlyphFallback(subTypeface, finalSub, subStyle), effectiveSubSize);
             if (!string.IsNullOrWhiteSpace(finalSub))
             {
+                if (subtitleFontSize <= 0) effectiveSubSize = SizeForWholeWords(finalSub, measureFont, maxAllowedWidth);
                 subLines.AddRange(WrapTextLines(finalSub, measureFont, maxAllowedWidth));
             }
         }
@@ -273,7 +278,7 @@ public static partial class ButtonImageRenderer
                 float maxW = 0;
                 foreach (var line in titleLines)
                 {
-                    float w = testFont.MeasureText(line);
+                    float w = MeasureLine(line, testFont, titleTypeface);
                     if (w > maxW) maxW = w;
                 }
                 if (maxW <= maxAllowedWidth) break;
@@ -291,7 +296,7 @@ public static partial class ButtonImageRenderer
                 float maxW = 0;
                 foreach (var line in subLines)
                 {
-                    float w = testFont.MeasureText(line);
+                    float w = MeasureLine(line, testFont, subTypeface);
                     if (w > maxW) maxW = w;
                 }
                 if (maxW <= maxAllowedWidth) break;
@@ -316,17 +321,17 @@ public static partial class ButtonImageRenderer
 
             if (titleVerticalPosition.Equals("Top", StringComparison.OrdinalIgnoreCase))
             {
-                titleStartY = 4f + effectiveTitleSize * 0.88f + titleOffsetY;
+                titleStartY = 4f + ringInset + effectiveTitleSize * 0.88f + titleOffsetY;
             }
             else if (titleVerticalPosition.Equals("Bottom", StringComparison.OrdinalIgnoreCase))
             {
-                titleStartY = ButtonHeight - 4f - ((titleLines.Count - 1) * titleLineSpacing) - (effectiveTitleSize * 0.12f) + titleOffsetY;
+                titleStartY = ButtonHeight - 4f - ringInset - ((titleLines.Count - 1) * titleLineSpacing) - (effectiveTitleSize * 0.12f) + titleOffsetY;
             }
             else // Center
             {
                 if (subLines.Count > 0 && subtitleVerticalPosition.Equals("Bottom", StringComparison.OrdinalIgnoreCase))
                 {
-                    float availableH = ButtonHeight - 4f - (subLines.Count * (effectiveSubSize * 1.25f));
+                    float availableH = ButtonHeight - 4f - ringInset - (subLines.Count * (effectiveSubSize * 1.25f));
                     titleStartY = (availableH - titleBlockHeight) / 2f + effectiveTitleSize * 0.88f + titleOffsetY;
                 }
                 else
@@ -359,11 +364,11 @@ public static partial class ButtonImageRenderer
                     var currentTf = ResolveTypeface(titleLines[i], chosenTitleFont, titleIsBold, titleIsItalic);
                     using var currentFont = new SKFont(currentTf, effectiveTitleSize * Scale);
 
-                    canvas.DrawText(titleLines[i], drawX, lineY, hAlign, currentFont, textPaint);
+                    DrawLine(canvas, titleLines[i], drawX, lineY, hAlign, currentFont, titleTypeface, textPaint);
 
                     if ((titleIsStrikeThrough || isStrikeThrough) && !isEmoji)
                     {
-                        float textWidth = currentFont.MeasureText(titleLines[i]);
+                        float textWidth = MeasureLine(titleLines[i], currentFont, titleTypeface);
                         float strikeStartX = titleAlignment switch
                         {
                             "Left" => drawX,
@@ -394,7 +399,7 @@ public static partial class ButtonImageRenderer
 
             if (subtitleVerticalPosition.Equals("Top", StringComparison.OrdinalIgnoreCase))
             {
-                subStartY = 4f + effectiveSubSize * 0.88f + subtitleOffsetY;
+                subStartY = 4f + ringInset + effectiveSubSize * 0.88f + subtitleOffsetY;
             }
             else if (subtitleVerticalPosition.Equals("Center", StringComparison.OrdinalIgnoreCase))
             {
@@ -402,7 +407,7 @@ public static partial class ButtonImageRenderer
             }
             else // Bottom
             {
-                subStartY = ButtonHeight - 4f - ((subLines.Count - 1) * subLineSpacing) - (effectiveSubSize * 0.12f) + subtitleOffsetY;
+                subStartY = ButtonHeight - 4f - ringInset - ((subLines.Count - 1) * subLineSpacing) - (effectiveSubSize * 0.12f) + subtitleOffsetY;
             }
 
             SKTextAlign hAlign = subtitleAlignment switch
@@ -429,11 +434,11 @@ public static partial class ButtonImageRenderer
                     var currentTf = ResolveTypeface(subLines[i], chosenSubFont, subtitleIsBold, subtitleIsItalic);
                     using var currentFont = new SKFont(currentTf, effectiveSubSize * Scale);
 
-                    canvas.DrawText(subLines[i], drawX, lineY, hAlign, currentFont, textPaint);
+                    DrawLine(canvas, subLines[i], drawX, lineY, hAlign, currentFont, subTypeface, textPaint);
 
                     if (subtitleIsStrikeThrough && !isEmoji)
                     {
-                        float textWidth = currentFont.MeasureText(subLines[i]);
+                        float textWidth = MeasureLine(subLines[i], currentFont, subTypeface);
                         float strikeStartX = subtitleAlignment switch
                         {
                             "Left" => drawX,
@@ -459,11 +464,18 @@ public static partial class ButtonImageRenderer
         // 6. Ramka na krawędzi – tylko karta (kolor + tekst) albo włączony stan klawisza z obrazkiem bez własnej drugiej grafiki
         // A key with nothing on it (no action, picture or text, black background) is plain black, like the LCD of a deck that has no
         // profile yet: the backlight is on and the key shows black, not a faint outline of a card.
-        bool isBlankKey = !hasValidImage && action == DeckActionType.None && !isPressed && !isActiveState &&
+        bool isBlankKey = !hasValidImage && action == DeckActionType.None && !isPressed && !isActiveState && (style?.IsDefault ?? true) &&
                           string.IsNullOrWhiteSpace(finalTitle) && string.IsNullOrWhiteSpace(finalSub) &&
                           bg.Red == 0 && bg.Green == 0 && bg.Blue == 0;
 
-        if (!overlay && !isBlankKey && frame.ShouldDrawOutline(isPressed, isActiveState, showsActivePicture))
+        // the ring of a pressed or switched-on key wins over the style's own: the state has to stay visible
+        bool showsOutline = frame.ShouldDrawOutline(isPressed, isActiveState, showsActivePicture);
+        var styleRing = StyleRingColor(style, bg);
+        if (styleRing is { } ringColor && !((isPressed || isActiveState) && showsOutline))
+        {
+            DrawStyleRing(canvas, frame, ringColor, Scale);
+        }
+        else if (!overlay && !isBlankKey && showsOutline)
         {
             float strokeWidth = (isPressed ? 3f : (isActiveState ? 2f : 1.5f)) * Scale;
             using var borderPaint = new SKPaint
@@ -476,6 +488,8 @@ public static partial class ButtonImageRenderer
             using var outline = frame.OutlineFor(strokeWidth);
             canvas.DrawRoundRect(outline, borderPaint);
         }
+
+        DrawKeyBadge(canvas, frame, style, Scale);
 
         // 7. Próbkowanie wstecz (Mitchell-Netravali) do natywnego 72x72
         using var finalSurface = SKSurface.Create(new SKImageInfo(ButtonWidth, ButtonHeight, SKColorType.Rgba8888, SKAlphaType.Premul));
@@ -576,7 +590,7 @@ public static partial class ButtonImageRenderer
         canvas.DrawText(numStr, ButtonWidth / 2f, 38, SKTextAlign.Center, fontBig, numOutline);
         canvas.DrawText(numStr, ButtonWidth / 2f, 38, SKTextAlign.Center, fontBig, numPaint);
 
-        string subText = !string.IsNullOrEmpty(title) ? title : (isPressed ? "KLIK" : $"BTN {buttonNumber}");
+        string subText = !string.IsNullOrEmpty(title) ? title : (isPressed ? Word("Click") : $"BTN {buttonNumber}");
         using var fontSmall = new SKFont(s_arialBold, 10);
 
         using var subOutline = new SKPaint
@@ -595,8 +609,8 @@ public static partial class ButtonImageRenderer
             IsDither = true
         };
 
-        canvas.DrawText(subText, ButtonWidth / 2f, 56, SKTextAlign.Center, fontSmall, subOutline);
-        canvas.DrawText(subText, ButtonWidth / 2f, 56, SKTextAlign.Center, fontSmall, subPaint);
+        DrawWord(canvas, subText, ButtonWidth / 2f, 56, SKTextAlign.Center, fontSmall, subOutline);
+        DrawWord(canvas, subText, ButtonWidth / 2f, 56, SKTextAlign.Center, fontSmall, subPaint);
 
         canvas.Restore();
 

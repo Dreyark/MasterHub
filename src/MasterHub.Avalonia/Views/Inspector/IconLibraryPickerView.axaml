@@ -7,9 +7,16 @@
 
     <!-- Biblioteka ikon (Lucide): wyszukiwarka, kolor ikony, siatka wyników; kliknięcie kładzie ikonę na klawisz -->
     <StackPanel Spacing="8" Width="320">
+        <Grid ColumnDefinitions="*,Auto,Auto">
+            <ComboBox Grid.Column="0" HorizontalAlignment="Stretch" ItemsSource="{Binding Sources}" SelectedItem="{Binding Source, Mode=TwoWay}" />
+            <Button Grid.Column="1" Classes="pillBtn" Margin="6,0,0,0" Content="{loc:Loc IconPack_Add}" ToolTip.Tip="{loc:Loc IconPack_AddTip}" Click="OnAddPackClick" />
+            <Button Grid.Column="2" Classes="pillBtn" Margin="4,0,0,0" Content="{loc:Loc IconPack_Remove}" Command="{Binding RemovePackCommand}" IsVisible="{Binding !IsLibrarySource}" />
+        </Grid>
+        <TextBlock Text="{Binding PackStatus}" Classes="dim" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding PackStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
         <TextBox x:Name="SearchBox" Text="{Binding Query}" PlaceholderText="{loc:Loc IconLib_Search}" />
 
-        <ItemsControl ItemsSource="{x:Static ivm:IconPickerViewModel.TintOptions}">
+        <ItemsControl ItemsSource="{x:Static ivm:IconPickerViewModel.TintOptions}" IsVisible="{Binding IsLibrarySource}">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
@@ -40,6 +47,7 @@
         </ScrollViewer>
 
         <TextBlock Text="{loc:Loc IconLib_NoResults}" Classes="dim" FontSize="11" IsVisible="{Binding HasNoResults}" />
-        <TextBlock Text="{loc:Loc IconLib_Credit}" Classes="dim" FontSize="10" TextWrapping="Wrap" />
+        <TextBlock Text="{loc:Loc IconLib_Credit}" Classes="dim" FontSize="10" TextWrapping="Wrap" IsVisible="{Binding IsLibrarySource}" />
+        <TextBlock Text="{Binding PackAuthor}" Classes="dim" FontSize="10" TextWrapping="Wrap" IsVisible="{Binding !IsLibrarySource}" />
     </StackPanel>
 </UserControl>

@@ -69,6 +69,8 @@ public sealed class SmallActionsUiTests : IDisposable
         public ForegroundTarget? GetForeground() => new(1, Front, false);
     }
 
+    private readonly MasterHub.Core.Overlay.DeckOverlayService _overlay = new();
+
     private (CanvasViewModel Canvas, RecordingProxy<ISystemControlService> System, FakeAudio Audio, FakeProbe Probe) Create()
     {
         var profiles = new ProfileService(_dir, new SecretProtectionService());
@@ -78,7 +80,7 @@ public sealed class SmallActionsUiTests : IDisposable
         var canvas = new CanvasViewModel(F<IMasterHubDeviceService>(), F<IKeyRenderer>(), F<IAnimatedKeyRenderer>(), system,
             audio, F<IRazerService>(), F<IWootingService>(), F<ISystemMonitorService>(), F<INowPlayingService>(),
             F<IObsService>(), F<IDiscordService>(), F<ITeamsService>(), F<ITwitchService>(), F<IKickService>(), F<IJetKvmService>(),
-            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IYouTubeService>(), F<IStreamlabsService>(), profiles)
+            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IYouTubeService>(), F<IStreamlabsService>(), profiles, overlay: _overlay)
         {
             ElevationProbe = probe,
             Notices = new NoticeCenter()
@@ -204,7 +206,12 @@ public sealed class SmallActionsUiTests : IDisposable
         Assert.Equal(1, system.Count("NextTrack"));
         Assert.Equal(1, system.Count("ScrollVertical"));
         Assert.Equal(1, knob.ModeIndex);
-        Assert.Contains("ScrollVertical", Assert.Single(canvas.Notices.Current).Text);
+        // the mode is named the way the user reads it, in the window and on the dial
+        string name = MasterHub.Core.Localization.LocalizationService.Instance.GetString("Roller_ScrollV");
+        Assert.Contains(name, Assert.Single(canvas.Notices.Current).Text);
+        Assert.Equal(name, _overlay.Current!.Text);
+        Assert.Contains("2/2", _overlay.Current.Title);
+        Assert.Null(_overlay.EdgeColorHex);   // a mode change lights nothing
     }
 
     [AvaloniaFact]

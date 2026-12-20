@@ -186,7 +186,7 @@ public sealed class PanoramaDeck : IDisposable
             using var piece = new SKBitmap(ButtonImageRenderer.ButtonWidth, ButtonImageRenderer.ButtonHeight);
             if (!panel.ExtractSubset(piece, new SKRectI(x, y, x + ButtonImageRenderer.ButtonWidth, y + ButtonImageRenderer.ButtonHeight))) continue;
 
-            try { _keyPreview(key, Encode(piece, 95)); } catch { }
+            try { _keyPreview(key, Encode(piece, 95)); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
     }
 

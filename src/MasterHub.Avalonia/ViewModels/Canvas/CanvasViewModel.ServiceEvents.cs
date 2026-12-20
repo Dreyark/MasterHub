@@ -156,7 +156,7 @@ public partial class CanvasViewModel
                 await obsAction();
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private void OnDiscordVoiceStateChanged(bool isMuted, bool isDeafened)

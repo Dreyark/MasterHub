@@ -1,5 +1,6 @@
 namespace MasterHub.Core.Integrations.Kick;
 
+using MasterHub.Core.Localization;
 using System;
 using System.IO;
 using System.Net.Http;
@@ -245,7 +246,7 @@ public sealed class KickService : IKickService
             {
                 _cts.Cancel();
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         if (_webSocket != null)
@@ -258,7 +259,7 @@ public sealed class KickService : IKickService
                     await _webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Disconnecting", closeCts.Token);
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             finally
             {
                 _webSocket.Dispose();
@@ -292,7 +293,7 @@ public sealed class KickService : IKickService
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         return null;
     }
@@ -361,7 +362,7 @@ public sealed class KickService : IKickService
                 IsSlowMode = slEn.ValueKind == JsonValueKind.True;
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private void ProcessPusherMessage(string rawJson)
@@ -403,7 +404,7 @@ public sealed class KickService : IKickService
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private async Task PingLoopAsync(CancellationToken ct)
@@ -420,7 +421,7 @@ public sealed class KickService : IKickService
             }
         }
         catch (OperationCanceledException) { }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private async Task<bool> SendRawWsAsync(string json, CancellationToken ct)
@@ -509,7 +510,7 @@ public sealed class KickService : IKickService
                 return id;
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         return null;
     }
@@ -544,8 +545,8 @@ public sealed class KickService : IKickService
     {
         // Kick nie ma publicznego API tworzenia klipów. Wcześniej zwracany był "sukces" z wymyślonym ID i linkiem do listy klipów.
         string message = string.IsNullOrWhiteSpace(ChannelName)
-            ? "Brak połączonego kanału Kick"
-            : $"Kick nie udostępnia API tworzenia klipów - utwórz klip ręcznie na https://kick.com/{ChannelName}";
+            ? ServiceText.Of("KickNoChannel")
+            : ServiceText.Of("KickNoClipApi", ChannelName);
         var res = new KickClipResult(false, null, null, message);
         ClipCreated?.Invoke(res);
         return Task.FromResult<KickClipResult?>(res);
@@ -560,7 +561,7 @@ public sealed class KickService : IKickService
         {
             DisconnectInternalAsync().GetAwaiter().GetResult();
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         _connectionLock.Dispose();
         _sendLock.Dispose();

@@ -288,7 +288,7 @@ public partial class CanvasViewModel
     {
         if (string.IsNullOrWhiteSpace(folderNameOrId))
         {
-            folderNameOrId = "Nowy Folder";
+            folderNameOrId = MasterHub.Core.Localization.LocalizationService.Instance.GetString("Default_FolderName", "New folder");
         }
         var prof = _profileService.GetActiveProfile();
         if (prof == null) return;

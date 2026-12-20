@@ -67,6 +67,9 @@ public static partial class ProfileValidator
                 continue;
             }
 
+            if (!string.IsNullOrEmpty(c.Image) && (c.Clear || ParseControl(c.Control) is not { Gesture: KeyGesture.Press }))
+                result.Errors.Add($"{at}: 'image' is the picture of a key (keys.N); it cannot go with 'clear'.");
+
             var other = ParseOtherControl(c.Control);
             if (ParseKeyIndex(c.Control) is null && other is null)
             {
@@ -109,6 +112,8 @@ public static partial class ProfileValidator
             {
                 result.Errors.Add($"{at}: title, subtitle and colours belong to the tap binding; '{c.Control}' only takes 'action' and 'parameter'.");
             }
+            if (ParseControl(c.Control) is { Gesture: not KeyGesture.Press } && TryName<DeckActionType>(c.Action, out var bound) && bound == DeckActionType.MultiState)
+                result.Errors.Add($"{at}: a MultiState action is the key itself; put it on 'keys.N', not on a hold or a double press.");
             ValidateColor(c.BackgroundColorHex, $"{at}.backgroundColorHex", result);
             ValidateColor(c.TextColorHex, $"{at}.textColorHex", result);
             ValidateText(c.Title, $"{at}.title", result);
@@ -122,7 +127,8 @@ public static partial class ProfileValidator
     private static bool IsLookOnly(ControlChange c) =>
         !c.Clear && string.IsNullOrWhiteSpace(c.Action) && string.IsNullOrEmpty(c.Parameter) &&
         ParseControl(c.Control) is { Gesture: KeyGesture.Press } &&
-        (c.Title != null || c.Subtitle != null || !string.IsNullOrEmpty(c.BackgroundColorHex) || !string.IsNullOrEmpty(c.TextColorHex));
+        (c.Title != null || c.Subtitle != null || !string.IsNullOrEmpty(c.BackgroundColorHex) || !string.IsNullOrEmpty(c.TextColorHex) ||
+         !string.IsNullOrEmpty(c.Image));
 
     private static void ValidateLookOnly(ControlChange c, string at, ValidationResult result)
     {
@@ -192,6 +198,39 @@ public static partial class ProfileValidator
 
         if (action is DeckActionType.OpenApplication or DeckActionType.OpenFile && string.IsNullOrWhiteSpace(c.Parameter))
             result.Errors.Add($"{at}.parameter (a path) is required for {action}.");
+        if (action is DeckActionType.MultiState)
+            ValidateStates(c, at, result);
+    }
+
+    private static void ValidateStates(ControlChange c, string at, ValidationResult result)
+    {
+        var states = Actions.MultiStateModel.Parse(c.Parameter).States;
+        if (states.Count is < Actions.MultiStateModel.MinStates or > Actions.MultiStateModel.MaxStates)
+        {
+            result.Errors.Add($"{at}.parameter for MultiState must be JSON with {Actions.MultiStateModel.MinStates}-{Actions.MultiStateModel.MaxStates} states: " +
+                              "{\"states\":[{\"title\":\"On\",\"action\":\"MicMute\",\"parameter\":\"\",\"backgroundColorHex\":\"#2E7D32\"}, …]}.");
+            return;
+        }
+
+        // a path would let a caller read any picture on this PC through the preview
+        if (states.Any(s => s.ImagePath != null))
+            result.Errors.Add($"{at}.parameter: a state picture cannot be set through the API (it is picked in Studio); leave out imagePath.");
+
+        for (int i = 0; i < states.Count; i++)
+        {
+            var state = states[i];
+            string where = $"{at}.parameter.states[{i}]";
+            ValidateColor(state.BackgroundColorHex, $"{where}.backgroundColorHex", result);
+            ValidateColor(state.TextColorHex, $"{where}.textColorHex", result);
+            ValidateText(state.Title, $"{where}.title", result);
+            ValidateText(state.Subtitle, $"{where}.subtitle", result);
+
+            if (state.Action == DeckActionType.None) continue;   // a state may only show something
+            if (!Enum.IsDefined(state.Action) || !Actions.MultiStateModel.CanBeStateAction(state.Action))
+                result.Errors.Add($"{where}.action '{state.Action}' cannot be used inside a state.");
+            else
+                ValidateAction(new ControlChange { Control = c.Control, Action = state.Action.ToString(), Parameter = state.Parameter }, where, result);
+        }
     }
 
     private static void ValidateColor(string? value, string at, ValidationResult result)
@@ -269,6 +308,7 @@ public static partial class ProfileValidator
                     key.ActionParameter = "";
                     key.CustomTitle = "";
                     key.CustomSubtitle = "";
+                    key.ImagePath = "";
                     continue;
                 }
 
@@ -281,6 +321,12 @@ public static partial class ProfileValidator
                 if (change.Subtitle != null) key.CustomSubtitle = change.Subtitle;
                 if (!string.IsNullOrEmpty(change.BackgroundColorHex)) key.BackgroundColorHex = change.BackgroundColorHex;
                 if (!string.IsNullOrEmpty(change.TextColorHex)) key.TextColorHex = change.TextColorHex;
+                if (change.ImagePath != null)
+                {
+                    // a new picture is shown whole, whatever was zoomed or moved before
+                    key.ImagePath = change.ImagePath;
+                    (key.ImageFitMode, key.ImageScale, key.ImageOffsetX, key.ImageOffsetY) = ("Cover", 100, 0, 0);
+                }
             }
         }
     }

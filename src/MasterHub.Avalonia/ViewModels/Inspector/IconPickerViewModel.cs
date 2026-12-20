@@ -52,10 +52,11 @@ public partial class IconPickerViewModel : ObservableObject
     [ObservableProperty]
     private string _tintHex = "#FFFFFF";
 
-    public IconPickerViewModel(IIconLibrary? library = null)
+    public IconPickerViewModel(IIconLibrary? library = null, IconPackStore? packs = null)
     {
         _library = library ?? IconLibrary.Shared;
-        Refresh();
+        _packs = packs ?? new IconPackStore();
+        ReloadSources();
     }
 
     public ObservableCollection<IconChoice> Results { get; } = new();
@@ -80,17 +81,25 @@ public partial class IconPickerViewModel : ObservableObject
     [RelayCommand]
     private void Pick(string? name)
     {
-        if (string.IsNullOrWhiteSpace(name) || _library.Find(name) == null) return;
-        Picked?.Invoke(name, TintHex);
+        if (string.IsNullOrWhiteSpace(name)) return;
+        if (!IsLibrarySource) PickPackIcon(name);
+        else if (_library.Find(name) != null) Picked?.Invoke(name, TintHex);
     }
 
     private void Refresh()
     {
         Results.Clear();
         if (_previews.Count > MaxCachedPreviews) _previews.Clear();   // dropped, not disposed (see above)
-        foreach (var entry in _library.Search(Query, MaxResults))
+        if (IsLibrarySource)
         {
-            Results.Add(new IconChoice(entry.Name, entry.Label, Preview(entry.Name)));
+            foreach (var entry in _library.Search(Query, MaxResults))
+            {
+                Results.Add(new IconChoice(entry.Name, entry.Label, Preview(entry.Name)));
+            }
+        }
+        else
+        {
+            AddPackResults();
         }
         OnPropertyChanged(nameof(HasNoResults));
     }

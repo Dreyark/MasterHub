@@ -106,7 +106,7 @@ public static partial class ButtonImageRenderer
         for (int i = 1; i <= 15; i++)
         {
             GetButtonJpeg(i, $"BTN {i}", false);
-            GetButtonJpeg(i, "KLIK", true);
+            GetButtonJpeg(i, Word("Click"), true);
         }
 
         foreach (DeckActionType action in Enum.GetValues<DeckActionType>())

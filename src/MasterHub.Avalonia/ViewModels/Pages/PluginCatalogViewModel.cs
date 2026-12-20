@@ -61,7 +61,7 @@ public partial class PluginCatalogViewModel : ObservableObject
         if (IsLoading) return;
         _hasLoadedOnce = true;
         IsLoading = true;
-        StatusMessage = "Ładowanie katalogu wtyczek online...";
+        StatusMessage = MasterHub.Core.Localization.LocalizationService.Instance.GetString("Catalog_Loading", "Loading the online plugin catalog...");
 
         try
         {
@@ -87,14 +87,14 @@ public partial class PluginCatalogViewModel : ObservableObject
                 foreach (var c in cats) Categories.Add(c);
 
                 ApplyFilter();
-                StatusMessage = $"Załadowano {_allEntries.Count} wtyczek z katalogu online.";
+                StatusMessage = string.Format(MasterHub.Core.Localization.LocalizationService.Instance.GetString("Catalog_Loaded", "Plugins loaded from the online catalog: {0}"), _allEntries.Count);
             });
         }
         catch (Exception ex)
         {
             Dispatcher.UIThread.Post(() =>
             {
-                StatusMessage = $"Błąd pobierania katalogu: {ex.Message}";
+                StatusMessage = string.Format(MasterHub.Core.Localization.LocalizationService.Instance.GetString("Catalog_LoadError", "The catalog could not be downloaded: {0}"), ex.Message);
             });
         }
         finally
@@ -118,7 +118,7 @@ public partial class PluginCatalogViewModel : ObservableObject
             {
                 Dispatcher.UIThread.Post(() =>
                 {
-                    StatusMessage = $"Błąd: Nie udało się pobrać pakietu dla {item.Name} z GitHub / repozytorium.";
+                    StatusMessage = string.Format(MasterHub.Core.Localization.LocalizationService.Instance.GetString("Catalog_DownloadFailed", "The package for {0} could not be downloaded from its repository."), item.Name);
                     item.IsInstalling = false;
                 });
                 return;
@@ -127,7 +127,7 @@ public partial class PluginCatalogViewModel : ObservableObject
             Dispatcher.UIThread.Post(() => StatusMessage = $"Instalowanie {item.Name}...");
             var installed = await _streamDeckHost.InstallPluginPackageAsync(pkgPath).ConfigureAwait(false);
 
-            try { File.Delete(pkgPath); } catch { }
+            try { File.Delete(pkgPath); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
             if (installed != null)
             {
@@ -145,7 +145,7 @@ public partial class PluginCatalogViewModel : ObservableObject
                 Dispatcher.UIThread.Post(() =>
                 {
                     item.IsInstalling = false;
-                    StatusMessage = $"Błąd instalacji {item.Name}: nieprawidłowy format archiwum wtyczki.";
+                    StatusMessage = string.Format(MasterHub.Core.Localization.LocalizationService.Instance.GetString("Catalog_BadArchive", "{0} could not be installed: the plugin archive has the wrong format."), item.Name);
                 });
             }
         }
@@ -154,7 +154,7 @@ public partial class PluginCatalogViewModel : ObservableObject
             Dispatcher.UIThread.Post(() =>
             {
                 item.IsInstalling = false;
-                StatusMessage = $"Błąd: {ex.Message}";
+                StatusMessage = string.Format(MasterHub.Core.Localization.LocalizationService.Instance.GetString("Error_Generic", "Error: {0}"), ex.Message);
             });
         }
     }

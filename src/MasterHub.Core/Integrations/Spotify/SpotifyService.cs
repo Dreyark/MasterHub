@@ -1,5 +1,6 @@
 namespace MasterHub.Core.Integrations.Spotify;
 
+using MasterHub.Core.Localization;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -93,7 +94,7 @@ public class SpotifyService : ISpotifyService
         string clientId = _settings.ClientId?.Trim() ?? "";
         if (string.IsNullOrWhiteSpace(clientId))
         {
-            return (false, "Wprowadź Client ID ze Spotify Developer Dashboard w ustawieniach.");
+            return (false, ServiceText.Of("SpotifyNoClientId"));
         }
 
         HttpListener? listener = null;
@@ -118,7 +119,7 @@ public class SpotifyService : ISpotifyService
 
             if (completedTask != contextTask)
             {
-                return (false, "Przekroczono limit czasu oczekiwania na logowanie w przeglądarce (2 minuty).");
+                return (false, ServiceText.Of("SpotifyLoginTimeout"));
             }
 
             var context = await contextTask;
@@ -128,20 +129,20 @@ public class SpotifyService : ISpotifyService
             if (!string.Equals(context.Request.QueryString["state"], oauthState, StringComparison.Ordinal))
             {
                 code = null;
-                error = "Niezgodny parametr state (możliwa próba przechwycenia logowania).";
+                error = ServiceText.Of("SpotifyState");
             }
 
             // Wyślij stronę z podziękowaniem do przeglądarki użytkownika
             byte[] responseBytes;
             if (!string.IsNullOrEmpty(code))
             {
-                string html = "<html><body style=\"font-family:Segoe UI,sans-serif;text-align:center;padding:60px;background:#121212;color:#FFFFFF;\"><h1 style=\"color:#1DB954;font-size:32px;\">✔ Połączono z Spotify!</h1><p style=\"font-size:16px;color:#B3B3B3;\">Możesz teraz bezpiecznie zamknąć tę kartę przeglądarki i wrócić do MasterHub Studio.</p></body></html>";
+                string html = $"<html><head><meta charset=\"utf-8\"></head><body style=\"font-family:Segoe UI,sans-serif;text-align:center;padding:60px;background:#121212;color:#FFFFFF;\"><h1 style=\"color:#1DB954;font-size:32px;\">✔ {WebUtility.HtmlEncode(ServiceText.Of("SpotifyPageOk"))}</h1><p style=\"font-size:16px;color:#B3B3B3;\">{WebUtility.HtmlEncode(ServiceText.Of("SpotifyPageClose"))}</p></body></html>";
                 responseBytes = Encoding.UTF8.GetBytes(html);
                 context.Response.StatusCode = 200;
             }
             else
             {
-                string html = $"<html><body style=\"font-family:Segoe UI,sans-serif;text-align:center;padding:60px;background:#121212;color:#FFFFFF;\"><h1 style=\"color:#EF4444;font-size:32px;\">✖ Anulowano logowanie</h1><p style=\"font-size:16px;color:#B3B3B3;\">{WebUtility.HtmlEncode(error ?? "Brak kodu autoryzacji.")}</p></body></html>";
+                string html = $"<html><head><meta charset=\"utf-8\"></head><body style=\"font-family:Segoe UI,sans-serif;text-align:center;padding:60px;background:#121212;color:#FFFFFF;\"><h1 style=\"color:#EF4444;font-size:32px;\">✖ {WebUtility.HtmlEncode(ServiceText.Of("SpotifyPageFail"))}</h1><p style=\"font-size:16px;color:#B3B3B3;\">{WebUtility.HtmlEncode(error ?? ServiceText.Of("SpotifyPageNoCode"))}</p></body></html>";
                 responseBytes = Encoding.UTF8.GetBytes(html);
                 context.Response.StatusCode = 400;
             }
@@ -153,7 +154,7 @@ public class SpotifyService : ISpotifyService
 
             if (string.IsNullOrEmpty(code))
             {
-                return (false, $"Odmowa dostępu ze strony Spotify: {error ?? "Nieznany błąd"}");
+                return (false, ServiceText.Of("SpotifyDenied", error ?? ServiceText.Of("Unknown")));
             }
 
             // Wymiana Authorization Code na Access Token i Refresh Token
@@ -177,7 +178,7 @@ public class SpotifyService : ISpotifyService
             string tokenJson = await tokenResp.Content.ReadAsStringAsync(ct);
             if (!tokenResp.IsSuccessStatusCode)
             {
-                return (false, $"Błąd pobierania tokena Spotify: {(int)tokenResp.StatusCode} {tokenJson}");
+                return (false, ServiceText.Of("SpotifyToken", (int)tokenResp.StatusCode, tokenJson));
             }
 
             using var doc = JsonDocument.Parse(tokenJson);
@@ -198,11 +199,11 @@ public class SpotifyService : ISpotifyService
             await RefreshPlaybackStateAsync(ct);
             StartMonitoring();
 
-            return (true, "Połączono pomyślnie z kontem Spotify!");
+            return (true, ServiceText.Of("SpotifyConnected"));
         }
         catch (Exception ex)
         {
-            return (false, $"Błąd logowania Spotify: {ex.Message}");
+            return (false, ServiceText.Of("SpotifyLogin", ex.Message));
         }
         finally
         {
@@ -211,7 +212,7 @@ public class SpotifyService : ISpotifyService
                 listener?.Stop();
                 listener?.Close();
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
     }
 
@@ -463,7 +464,7 @@ public class SpotifyService : ISpotifyService
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         return false;
     }
@@ -658,7 +659,7 @@ public class SpotifyService : ISpotifyService
                     return true;
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         _systemControl.PlayPause();
@@ -684,7 +685,7 @@ public class SpotifyService : ISpotifyService
                     return true;
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         _systemControl.NextTrack();
@@ -708,7 +709,7 @@ public class SpotifyService : ISpotifyService
                     return true;
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         _systemControl.PreviousTrack();
@@ -919,7 +920,7 @@ public class SpotifyService : ISpotifyService
                 await Task.Delay(1200);
                 await RefreshPlaybackStateAsync();
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         });
     }
 
@@ -938,7 +939,7 @@ public class SpotifyService : ISpotifyService
                 {
                     await RefreshPlaybackStateAsync();
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 finally
                 {
                     _isPolling = false;

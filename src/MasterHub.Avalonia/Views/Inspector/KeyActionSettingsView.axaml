@@ -22,6 +22,7 @@
         <inspector:KeyAudioSwitchSettingsView />
         <inspector:KeyLiveValueSettingsView />
         <inspector:KeyTimerSettingsView />
+        <inspector:KeyMultiStateSettingsView IsVisible="{Binding IsMultiStateAction}" />
         <inspector:KeySoundSettingsView />
 
         <!-- Tryb wciśnięcia przycisku -->

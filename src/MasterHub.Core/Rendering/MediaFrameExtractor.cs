@@ -98,7 +98,7 @@ public static class MediaFrameExtractor
                     }
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
             // Fallback: pojedyncza klatka z SKBitmap.Decode
             if (frames.Count == 0)
@@ -121,7 +121,7 @@ public static class MediaFrameExtractor
                         frames.Add(ButtonImageRenderer.RenderBitmapJpeg(scaledBmp));
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
         }
 

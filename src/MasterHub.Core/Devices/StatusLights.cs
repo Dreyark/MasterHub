@@ -89,6 +89,7 @@ public sealed class DeckStatusLightService : IDisposable
     private readonly object _lock = new();
     private Timer? _micTimer;
     private bool _attention;
+    private bool _timerRinging;
     private bool _started;
     private StatusLight? _current;
     private StatusLight? _notice;
@@ -114,6 +115,18 @@ public sealed class DeckStatusLightService : IDisposable
     {
         get => _attention;
         set { _attention = value; Refresh(); }
+    }
+
+    /// <summary>A finished timer waits to be answered: the same orange pulse, next to <see cref="Attention"/>.</summary>
+    public bool TimerRinging
+    {
+        get => _timerRinging;
+        set
+        {
+            if (_timerRinging == value) return;
+            _timerRinging = value;
+            Refresh();
+        }
     }
 
     /// <summary>
@@ -167,7 +180,7 @@ public sealed class DeckStatusLightService : IDisposable
             bool obs = settings.ObsLive && Safe(() => (_obs?.IsStreaming ?? false) || (_obs?.IsRecording ?? false));
             bool discord = settings.DiscordMuted && Safe(() => _discord?.IsMuted ?? false);
             string? call = settings.Calls ? SafeText(() => CallDetector.Detect(_audio?.GetMicrophoneUsers())) : null;
-            light = StatusLightResolver.Resolve(new StatusInputs(_attention, mic, obs, discord, Ready: false, CallApp: call), settings);
+            light = StatusLightResolver.Resolve(new StatusInputs(_attention || _timerRinging, mic, obs, discord, Ready: false, CallApp: call), settings);
         }
 
         light = _notice ?? light;
@@ -178,7 +191,7 @@ public sealed class DeckStatusLightService : IDisposable
             _current = light;
         }
 
-        try { Changed?.Invoke(light); } catch { }
+        try { Changed?.Invoke(light); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private static bool Safe(Func<bool> read)

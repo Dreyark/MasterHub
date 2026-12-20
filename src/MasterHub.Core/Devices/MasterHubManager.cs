@@ -174,6 +174,7 @@ public partial class MasterHubManager : IMasterHubManager
         if (_effectiveRotationAngle != newAngle)
         {
             _effectiveRotationAngle = newAngle;
+            _dialImage.Clear();
             _keyImages.Clear();
             Log($"[Rotacja Decka] Zastosowano efektywny kąt obrotu: {(int)newAngle}°");
             EffectiveRotationChanged?.Invoke(newAngle);
@@ -195,7 +196,7 @@ public partial class MasterHubManager : IMasterHubManager
             SystemEvents.SessionSwitch += OnSessionSwitch;
             SystemEvents.SessionEnding += OnSessionEnding;
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         CheckOfficialSoftwareRunning();
         DiscoverAndConnect();
@@ -275,6 +276,7 @@ public partial class MasterHubManager : IMasterHubManager
 
         _isStandby = false;
         _leds.Invalidate(); // the modules have just been (re)initialised: resend LED state in full
+        _dialImage.Clear();
         _keyImages.Clear(); // ... and the key pictures
         StandbyStateChanged?.Invoke(false);
         ConnectedDevices.Clear();
@@ -412,6 +414,7 @@ public partial class MasterHubManager : IMasterHubManager
     {
         Log($"Łączenie z 15-Keypad ({dev.SerialNumber})...");
         _hKeypad = MasterHubUsbTransport.ConnectDevice(dev.VendorId, dev.ProductId, dev.SerialNumber);
+        _dialImage.Clear();
         _keyImages.Clear();
         if (_hKeypad != null && _hKeypad.IsValid)
         {
@@ -522,6 +525,7 @@ public partial class MasterHubManager : IMasterHubManager
     private void ConnectDial(DeviceInfo dev)
     {
         Log($"Łączenie z modułem Pokrętła z Ekranem IPS ({dev.SerialNumber})...");
+        _dialImage.Clear();
         _hDial = MasterHubUsbTransport.ConnectDevice(dev.VendorId, dev.ProductId, dev.SerialNumber);
         if (_hDial != null && _hDial.IsValid)
         {
@@ -562,7 +566,7 @@ public partial class MasterHubManager : IMasterHubManager
         }
 
         Log($"⚠️ Moduł {displayName} nie odpowiada po {result.Attempts} próbach – uruchom ponownie aplikację lub wypnij i wepnij moduł.");
-        try { handle!.Release(500); } catch { }
+        try { handle!.Release(500); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         handle!.Dispose();
         handle = null;
         dev.IsConnected = false;
@@ -579,6 +583,7 @@ public partial class MasterHubManager : IMasterHubManager
         _isStandby = true;
         _holds.Clear();   // standby wins over a module test
         Log($"[WYDAJNOŚĆ] Obrazy klawiszy: wysłano {_keyImages.Sent}, pominięto jako niezmienione {_keyImages.Skipped}");
+        _dialImage.Clear();
         _keyImages.Clear();
         _leds.Clear(); // a late colour must never light a sleeping deck
         StandbyStateChanged?.Invoke(true);
@@ -614,7 +619,7 @@ public partial class MasterHubManager : IMasterHubManager
                 _hBase.AdjustLedColor(0, 0, 0, 0, 0, false);
                 _hBase.AdjustLedColor(0, 0xFF, 0, 0, 0, false);
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         // 3. Moduł suwaków (Sliders)
@@ -633,7 +638,7 @@ public partial class MasterHubManager : IMasterHubManager
                     _hSlider.AdjustLedColor(1, s, 0, 0, 0, false);
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         // 4. Moduł rolek (Rollers)
@@ -652,7 +657,7 @@ public partial class MasterHubManager : IMasterHubManager
                     _hRoller.AdjustLedColor(2, r, 0, 0, 0, false);
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         // 5. Moduł 3 pokręteł (Knobs)
@@ -662,7 +667,7 @@ public partial class MasterHubManager : IMasterHubManager
             {
                 _hKnob.SetKnobLedBrightness(0xFF, 0);
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         // 6. Moduł Dial IPS
@@ -674,7 +679,7 @@ public partial class MasterHubManager : IMasterHubManager
                 _hDial.FillDialColor(0, 0, 0);
                 _hDial.AdjustDialBacklight(1); // 1 = bezpieczna minimalna jasność (0 zawiesza MCU na USB)
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             finally
             {
                 if (locked) _dialLock.Exit();
@@ -686,6 +691,7 @@ public partial class MasterHubManager : IMasterHubManager
     {
         _isStandby = false;
         _leds.Invalidate(); // the modules have just been (re)initialised: resend LED state in full
+        _dialImage.Clear();
         _keyImages.Clear(); // the screen was blanked for the standby
         Log("Wybudzanie modułów MasterHub ze stanu Standby...");
 
@@ -717,7 +723,7 @@ public partial class MasterHubManager : IMasterHubManager
             { 
                 _hBase.AdjustLedMode(0, 0, 1, false);
                 _hBase.AdjustLedBrightness(0, 0, _currentBrightness); 
-            } catch { }
+            } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         // 3. Moduł suwaków
@@ -727,7 +733,7 @@ public partial class MasterHubManager : IMasterHubManager
             { 
                 _hSlider.AdjustLedMode(1, 0xFF, 1, false);
                 _hSlider.AdjustLedBrightness(1, 0xFF, _currentBrightness); 
-            } catch { }
+            } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         // 4. Moduł rolek
@@ -737,7 +743,7 @@ public partial class MasterHubManager : IMasterHubManager
             { 
                 _hRoller.AdjustLedMode(2, 0xFF, 1, false);
                 _hRoller.AdjustLedBrightness(2, 0xFF, _currentBrightness); 
-            } catch { }
+            } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         // 5. Moduł 3 pokręteł
@@ -747,7 +753,7 @@ public partial class MasterHubManager : IMasterHubManager
             {
                 _hKnob.SetKnobLedMode(0xFF, 1, false);
                 _hKnob.SetKnobLedBrightness(0xFF, _currentBrightness);
-            } catch { }
+            } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         // 6. Moduł Dial IPS
@@ -757,7 +763,7 @@ public partial class MasterHubManager : IMasterHubManager
             {
                 _hDial.SetDialSwMode(true);
                 _hDial.AdjustDialBacklight(_currentBrightness);
-            } catch { }
+            } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         StandbyStateChanged?.Invoke(false);
@@ -817,12 +823,12 @@ public partial class MasterHubManager : IMasterHubManager
         _currentBrightness = brightness;
         if (_hKeypad != null && _hKeypad.IsValid)
         {
-            try { _hKeypad.AdjustBacklight(brightness); } catch { }
+            try { _hKeypad.AdjustBacklight(brightness); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         if (_hDial != null && _hDial.IsValid)
         {
-            try { _hDial.AdjustDialBacklight(brightness); } catch { }
+            try { _hDial.AdjustDialBacklight(brightness); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         Led(new LedCommand(LedDevice.Base, 0, LedKind.Brightness, brightness));
@@ -911,6 +917,7 @@ public partial class MasterHubManager : IMasterHubManager
         {
             try
             {
+                _dialImage.Clear();
                 int ret = _hDial.FillDialColor(r, g, b);
                 Log($"[KOLOR DIAL IPS] Ustawiono jednolity kolor RGB({r}, {g}, {b}) (kod: {ret})");
             }
@@ -923,6 +930,9 @@ public partial class MasterHubManager : IMasterHubManager
 
     private readonly System.Threading.Lock _dialLock = new();
 
+    /// <summary>What the dial shows (T-30): an unchanged picture is neither encoded nor sent again.</summary>
+    private readonly SentKeyImages _dialImage = new(keys: 1);
+
     public void SetDialImage(byte[] jpeg)
     {
         if (_disposed || _isStandby || _hDial == null || !_hDial.IsValid || jpeg == null || jpeg.Length == 0) return;
@@ -932,9 +942,14 @@ public partial class MasterHubManager : IMasterHubManager
         {
             try
             {
+                if (_dialImage.IsAlreadyShown(0, jpeg, 0)) return;
+
                 byte[] finalJpeg = ButtonImageRenderer.RenderDialImage(jpeg, "Cover");
+                _dialImage.Forget(0);   // a write that fails halfway leaves the screen in an unknown state
                 Interlocked.Increment(ref _dialWrites);
-                ReportPictureResult(MasterHubModuleType.DialDisplay, _hDial.DisplayPictureOnDial(finalJpeg, finalJpeg.Length));
+                int result = _hDial.DisplayPictureOnDial(finalJpeg, finalJpeg.Length);
+                ReportPictureResult(MasterHubModuleType.DialDisplay, result);
+                if (result == 0) _dialImage.Remember(0, jpeg, 0);
             }
             catch (Exception ex)
             {
@@ -1072,6 +1087,7 @@ public partial class MasterHubManager : IMasterHubManager
                 int angle = (int)_effectiveRotationAngle;
                 byte[] finalJpeg = (angle == 180) ? ButtonImageRenderer.RotatePanoramicJpeg(jpeg, 180) : jpeg;
 
+                _dialImage.Clear();
                 _keyImages.Clear();   // the whole panel changes: no key picture is known any more
                 ReportPictureResult(MasterHubModuleType.KeyDeck15, _hKeypad.DisplayPanoramicPicture(finalJpeg, finalJpeg.Length));
             }
@@ -1136,7 +1152,7 @@ public partial class MasterHubManager : IMasterHubManager
                             _hKnob = null;
                             break;
                         case MasterHubModuleType.DialDisplay:
-                            try { _hDial?.SetDialSwMode(false); } catch { }
+                            try { _hDial?.SetDialSwMode(false); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                             _hDial?.Dispose();
                             _hDial = null;
                             break;
@@ -1501,7 +1517,7 @@ public partial class MasterHubManager : IMasterHubManager
                         else if (retDial == 7) // 7 = fizycznie odłączony
                         {
                             Log("[Hot-Plug] Moduł Dial IPS został fizycznie odłączony.");
-                            try { hDial.SetDialSwMode(false); } catch { }
+                            try { hDial.SetDialSwMode(false); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                             hDial.Dispose();
                             if (_hDial == hDial) _hDial = null;
                             var d = ConnectedDevices.FirstOrDefault(x => x.ModuleType == MasterHubModuleType.DialDisplay);
@@ -1698,7 +1714,7 @@ public partial class MasterHubManager : IMasterHubManager
             // Release waits (bounded) for a picture in flight, then hands the module back; nothing is sent afterwards.
             var step = Stopwatch.StartNew();
             int r = 0;
-            try { r = _hKeypad.Release(); } catch { }
+            try { r = _hKeypad.Release(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             _hKeypad.Dispose();
             _hKeypad = null;
             Log($"Oddanie modułu Keypad: wynik {r}, {step.ElapsedMilliseconds} ms.");
@@ -1720,7 +1736,7 @@ public partial class MasterHubManager : IMasterHubManager
         {
             var step = Stopwatch.StartNew();
             int r = 0;
-            try { r = _hDial.Release(); } catch { }
+            try { r = _hDial.Release(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             _hDial.Dispose();
             _hDial = null;
             Log($"Oddanie modułu Dial: wynik {r}, {step.ElapsedMilliseconds} ms.");
@@ -1739,7 +1755,7 @@ public partial class MasterHubManager : IMasterHubManager
             SystemEvents.SessionSwitch -= OnSessionSwitch;
             SystemEvents.SessionEnding -= OnSessionEnding;
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         _hotPlugCts?.Cancel();
         _cts.Cancel();
@@ -1772,12 +1788,12 @@ public partial class MasterHubManager : IMasterHubManager
                 Thread.Sleep(100);
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         try
         {
             Native.MasterHubUsbTransport.ExtinguishAllConnectedDevices();
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 }

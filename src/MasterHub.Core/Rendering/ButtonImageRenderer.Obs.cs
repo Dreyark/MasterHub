@@ -43,7 +43,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText("📡", ButtonWidth / 2f, 36, SKTextAlign.Center, fontIcon, iconPaint);
+            DrawWord(canvas, "📡", ButtonWidth / 2f, 36, SKTextAlign.Center, fontIcon, iconPaint);
 
             using var fontLabel = new SKFont(s_segoeBold, 10.5f);
             using var labelPaint = new SKPaint
@@ -53,7 +53,7 @@ public static partial class ButtonImageRenderer
                 IsAntialias = true
             };
             string label = isStreaming ? "● LIVE" : "STREAM";
-            canvas.DrawText(label, ButtonWidth / 2f, 58, SKTextAlign.Center, fontLabel, labelPaint);
+            DrawWord(canvas, label, ButtonWidth / 2f, 58, SKTextAlign.Center, fontLabel, labelPaint);
 
             canvas.Restore();
 
@@ -104,7 +104,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText("🔴", ButtonWidth / 2f, 36, SKTextAlign.Center, fontIcon, iconPaint);
+            DrawWord(canvas, "🔴", ButtonWidth / 2f, 36, SKTextAlign.Center, fontIcon, iconPaint);
 
             using var fontLabel = new SKFont(s_segoeBold, 10.5f);
             using var labelPaint = new SKPaint
@@ -113,8 +113,8 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            string label = isRecording ? "● REC" : "NAGRAJ";
-            canvas.DrawText(label, ButtonWidth / 2f, 58, SKTextAlign.Center, fontLabel, labelPaint);
+            string label = isRecording ? "● REC" : Word("Record");
+            DrawWord(canvas, label, ButtonWidth / 2f, 58, SKTextAlign.Center, fontLabel, labelPaint);
 
             canvas.Restore();
 
@@ -165,7 +165,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText("📹", ButtonWidth / 2f, 36, SKTextAlign.Center, fontIcon, iconPaint);
+            DrawWord(canvas, "📹", ButtonWidth / 2f, 36, SKTextAlign.Center, fontIcon, iconPaint);
 
             using var fontLabel = new SKFont(s_segoeBold, 10f);
             using var labelPaint = new SKPaint
@@ -174,8 +174,8 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            string label = isVirtualCamActive ? "● V-CAM" : "KAMERA";
-            canvas.DrawText(label, ButtonWidth / 2f, 58, SKTextAlign.Center, fontLabel, labelPaint);
+            string label = isVirtualCamActive ? "● V-CAM" : Word("Camera");
+            DrawWord(canvas, label, ButtonWidth / 2f, 58, SKTextAlign.Center, fontLabel, labelPaint);
 
             canvas.Restore();
 
@@ -226,7 +226,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText("💾", ButtonWidth / 2f, 36, SKTextAlign.Center, fontIcon, iconPaint);
+            DrawWord(canvas, "💾", ButtonWidth / 2f, 36, SKTextAlign.Center, fontIcon, iconPaint);
 
             using var fontLabel = new SKFont(s_segoeBold, 10f);
             using var labelPaint = new SKPaint
@@ -235,8 +235,8 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            string label = isReplayBufferActive ? "● REPLAY" : "POWTÓRKA";
-            canvas.DrawText(label, ButtonWidth / 2f, 58, SKTextAlign.Center, fontLabel, labelPaint);
+            string label = isReplayBufferActive ? "● REPLAY" : Word("Replay");
+            DrawWord(canvas, label, ButtonWidth / 2f, 58, SKTextAlign.Center, fontLabel, labelPaint);
 
             canvas.Restore();
 
@@ -260,7 +260,7 @@ public static partial class ButtonImageRenderer
     /// </summary>
     public static byte[] RenderObsSceneJpeg(string sceneName, bool isActiveScene, bool isPressed = false)
     {
-        string label = !string.IsNullOrWhiteSpace(sceneName) ? sceneName.Trim() : "SCENA";
+        string label = !string.IsNullOrWhiteSpace(sceneName) ? sceneName.Trim() : Word("Scene");
         string key = $"obs_scene:{label}:{isActiveScene}:{isPressed}";
         return s_cache.GetOrAdd(key, _ =>
         {
@@ -288,7 +288,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText("🎬", ButtonWidth / 2f, 32, SKTextAlign.Center, fontIcon, iconPaint);
+            DrawWord(canvas, "🎬", ButtonWidth / 2f, 32, SKTextAlign.Center, fontIcon, iconPaint);
 
             string displayLabel = label.Length > 8 ? label.Substring(0, 7) + "…" : label.ToUpperInvariant();
             using var fontLabel = new SKFont(s_segoeBold, 9.5f);
@@ -298,7 +298,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText(displayLabel, ButtonWidth / 2f, 50, SKTextAlign.Center, fontLabel, labelPaint);
+            DrawWord(canvas, displayLabel, ButtonWidth / 2f, 50, SKTextAlign.Center, fontLabel, labelPaint);
 
             using var fontBadge = new SKFont(s_segoeBold, 8f);
             using var badgePaint = new SKPaint
@@ -307,8 +307,8 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            string badgeText = isActiveScene ? "● AKTYWNA" : "SCENA";
-            canvas.DrawText(badgeText, ButtonWidth / 2f, 63, SKTextAlign.Center, fontBadge, badgePaint);
+            string badgeText = isActiveScene ? "● " + Word("Active") : Word("Scene");
+            DrawWord(canvas, badgeText, ButtonWidth / 2f, 63, SKTextAlign.Center, fontBadge, badgePaint);
 
             canvas.Restore();
 
@@ -360,7 +360,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText("🎭", ButtonWidth / 2f, 32, SKTextAlign.Center, fontIcon, iconPaint);
+            DrawWord(canvas, "🎭", ButtonWidth / 2f, 32, SKTextAlign.Center, fontIcon, iconPaint);
 
             using var fontLabel = new SKFont(s_segoeBold, 10f);
             using var labelPaint = new SKPaint
@@ -369,7 +369,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText("STUDIO", ButtonWidth / 2f, 49, SKTextAlign.Center, fontLabel, labelPaint);
+            DrawWord(canvas, "STUDIO", ButtonWidth / 2f, 49, SKTextAlign.Center, fontLabel, labelPaint);
 
             using var fontBadge = new SKFont(s_segoeBold, 8.5f);
             using var badgePaint = new SKPaint
@@ -378,8 +378,8 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            string badgeText = isStudioMode ? "● WŁĄCZONE" : "WYŁĄCZONE";
-            canvas.DrawText(badgeText, ButtonWidth / 2f, 63, SKTextAlign.Center, fontBadge, badgePaint);
+            string badgeText = isStudioMode ? "● " + Word("StateOn") : Word("StateOff");
+            DrawWord(canvas, badgeText, ButtonWidth / 2f, 63, SKTextAlign.Center, fontBadge, badgePaint);
 
             canvas.Restore();
 
@@ -429,7 +429,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText("🔀", ButtonWidth / 2f, 32, SKTextAlign.Center, fontIcon, iconPaint);
+            DrawWord(canvas, "🔀", ButtonWidth / 2f, 32, SKTextAlign.Center, fontIcon, iconPaint);
 
             using var fontLabel = new SKFont(s_segoeBold, 10f);
             using var labelPaint = new SKPaint
@@ -438,7 +438,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText("PRZEJŚCIE", ButtonWidth / 2f, 49, SKTextAlign.Center, fontLabel, labelPaint);
+            DrawWord(canvas, Word("Transition"), ButtonWidth / 2f, 49, SKTextAlign.Center, fontLabel, labelPaint);
 
             using var fontBadge = new SKFont(s_segoeBold, 8f);
             using var badgePaint = new SKPaint
@@ -447,7 +447,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText("TRANSITION", ButtonWidth / 2f, 63, SKTextAlign.Center, fontBadge, badgePaint);
+            DrawWord(canvas, "TRANSITION", ButtonWidth / 2f, 63, SKTextAlign.Center, fontBadge, badgePaint);
 
             canvas.Restore();
 

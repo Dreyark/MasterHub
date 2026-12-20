@@ -66,10 +66,10 @@ internal sealed class NAudioSoundDevice : ISoundDevice
 
     public void Dispose()
     {
-        try { _output.Stop(); } catch { }
-        try { _output.Dispose(); } catch { }
-        try { _device.Dispose(); } catch { }
-        try { _enumerator.Dispose(); } catch { }
+        try { _output.Stop(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { _output.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { _device.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { _enumerator.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 }
 
@@ -147,7 +147,7 @@ internal sealed class MixerVoice : ISampleProvider, ISoundVoice
     {
         if (Interlocked.Exchange(ref _ended, 1) != 0) return;
 
-        try { _reader.Dispose(); } catch { }
+        try { _reader.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         // reported from the thread pool, never from the audio thread, so a listener can take its time (and its locks)
         ThreadPool.QueueUserWorkItem(_ => Finished?.Invoke());
     }

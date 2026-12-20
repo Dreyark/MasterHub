@@ -1,3 +1,4 @@
+using MasterHub.Core.Localization;
 using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
@@ -130,7 +131,7 @@ public class StreamDeckActionManifest
 
     public bool SupportsKeypad => Controllers == null || Controllers.Count == 0 || Controllers.Exists(c => c.Equals("Keypad", StringComparison.OrdinalIgnoreCase));
     public bool SupportsEncoder => Controllers != null && Controllers.Exists(c => c.Equals("Encoder", StringComparison.OrdinalIgnoreCase));
-    public string ControllersDisplay => SupportsEncoder ? (SupportsKeypad ? "Klawisze + Pokrętła" : "Pokrętła (Encoder)") : "Klawisze";
+    public string ControllersDisplay => SupportsEncoder ? (SupportsKeypad ? ServiceText.Of("PluginKeysAndDials") : ServiceText.Of("PluginDials")) : ServiceText.Of("PluginKeys");
 }
 
 public class StreamDeckEncoderManifest
@@ -199,6 +200,6 @@ public class StreamDeckInstalledPlugin
     public bool HasDials => Manifest.Actions.Exists(a => a.SupportsEncoder);
     public string StatusDisplay => IsRunning ? "🟢 Uruchomiono" : "⚪ Gotowy";
     public string ToggleButtonText => IsRunning ? "⏹️ Zatrzymaj" : "▶️ Uruchom";
-    public string ActionsCountDisplay => $"{Manifest.Actions.Count} akcji" + (HasDials ? " (w tym pokrętła)" : "");
+    public string ActionsCountDisplay => ServiceText.Of(HasDials ? "PluginActionsWithDials" : "PluginActions", Manifest.Actions.Count);
     public bool HasPropertyInspector => !string.IsNullOrEmpty(Manifest.PropertyInspectorPath) || Manifest.Actions.Exists(a => !string.IsNullOrEmpty(a.PropertyInspectorPath));
 }

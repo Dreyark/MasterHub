@@ -107,7 +107,7 @@ public sealed class MediaStore : IMediaStore
                     }
                     finally
                     {
-                        try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                        try { if (File.Exists(tmp)) File.Delete(tmp); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                     }
                 }
             }
@@ -137,7 +137,7 @@ public sealed class MediaStore : IMediaStore
                 }
                 finally
                 {
-                    try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                    try { if (File.Exists(tmp)) File.Delete(tmp); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 }
             }
         }

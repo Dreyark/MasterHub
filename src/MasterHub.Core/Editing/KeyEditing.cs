@@ -30,7 +30,8 @@ public static class KeyEditing
         string.IsNullOrEmpty(key.CustomTitle) &&
         string.IsNullOrEmpty(key.CustomSubtitle) &&
         string.IsNullOrEmpty(key.ImagePath) &&
-        string.IsNullOrEmpty(key.ActiveImagePath);
+        string.IsNullOrEmpty(key.ActiveImagePath) &&
+        (key.Style?.IsDefault ?? true);
 
     /// <summary>Replaces key <paramref name="index"/> with a copy of <paramref name="source"/> (everything, action included).</summary>
     public static void Paste(IList<KeyAssignmentModel> keys, int index, KeyAssignmentModel source)
@@ -75,6 +76,7 @@ public static class KeyEditing
     /// </summary>
     public static void PasteLook(KeyAssignmentModel from, KeyAssignmentModel to)
     {
+        to.Style = from.Style?.Clone();
         to.BackgroundColorHex = from.BackgroundColorHex;
         to.TextColorHex = from.TextColorHex;
         to.SubtitleColorHex = from.SubtitleColorHex;

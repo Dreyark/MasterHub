@@ -95,7 +95,13 @@ public interface ILocalApiClient : IDisposable
     Task<KeyPreviewResult> PreviewKeyAsync(ControlChange change, CancellationToken ct = default);
 
     /// <summary>Tells the app what a Claude Code hook reported (T-25). Only the fields of <see cref="MasterHub.Core.Status.AgentRequest"/> exist.</summary>
+    /// <summary>What an app or a script reports (<c>POST /api/state</c>).</summary>
+    Task PostStateAsync(MasterHub.Core.Status.StateRequest request, CancellationToken ct = default);
+
     Task PostAgentAsync(MasterHub.Core.Status.AgentRequest request, CancellationToken ct = default);
+
+    /// <summary>Hands over a picture or an animation; the answer is the id a key refers to.</summary>
+    Task<ImageResult> AddImageAsync(ImageRequest request, CancellationToken ct = default);
 
     /// <summary>One profile as the app exports it (credentials removed), as raw JSON.</summary>
     Task<JsonElement> GetProfileAsync(string profileId, CancellationToken ct = default);
@@ -163,6 +169,9 @@ public sealed class LocalApiClient : ILocalApiClient
     public Task<KeyPreviewResult> PreviewKeyAsync(ControlChange change, CancellationToken ct = default) =>
         SendAsync<KeyPreviewResult>(HttpMethod.Post, "api/preview", change, ct);
 
+    public Task<ImageResult> AddImageAsync(ImageRequest request, CancellationToken ct = default) =>
+        SendAsync<ImageResult>(HttpMethod.Post, "api/images", request, ct);
+
     public Task<ApiControls> GetControlsAsync(CancellationToken ct = default) => SendAsync<ApiControls>(HttpMethod.Get, "api/controls", null, ct);
 
     public Task NotifyAsync(DialMessageRequest message, CancellationToken ct = default) =>
@@ -176,6 +185,9 @@ public sealed class LocalApiClient : ILocalApiClient
 
     public Task<AskResult> GetAskAsync(string id, CancellationToken ct = default) =>
         SendAsync<AskResult>(HttpMethod.Get, $"api/ask/{Uri.EscapeDataString(id)}", null, ct);
+
+    public Task PostStateAsync(MasterHub.Core.Status.StateRequest request, CancellationToken ct = default) =>
+        SendAsync<JsonElement>(HttpMethod.Post, "api/state", request, ct);
 
     public Task PostAgentAsync(MasterHub.Core.Status.AgentRequest request, CancellationToken ct = default) =>
         SendAsync<JsonElement>(HttpMethod.Post, "api/agent", request, ct);

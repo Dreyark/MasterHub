@@ -204,6 +204,9 @@ public sealed class DeckTimer
     public TimerState State(TimeSpan now) =>
         _since != null ? TimerState.Running : _finished ? TimerState.Finished : _started ? TimerState.Paused : TimerState.Idle;
 
+    /// <summary>Ran out and still blinks: nobody has answered it yet.</summary>
+    public bool IsRinging(TimeSpan now) => _finished && _since == null && _settings.BlinkOnExpiry && now - _finishedAt < BlinkLimit;
+
     // ── time passing ────────────────────────────────────────────────────────────────────────
 
     /// <summary>Notices that a running countdown ran out. The expiry is reported <b>once</b> per run.</summary>

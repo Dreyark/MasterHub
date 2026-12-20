@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MasterHub.Avalonia.ViewModels"
+             xmlns:loc="using:MasterHub.Avalonia.Localization"
+             x:Class="MasterHub.Avalonia.Views.Inspector.KeyStyleSettingsView"
+             x:DataType="vm:KeyItemViewModel">
+
+    <StackPanel Spacing="6" Margin="0,2,0,0">
+        <TextBlock Text="{loc:Loc KeyStyle_Title}" Classes="caption" />
+
+        <Grid ColumnDefinitions="*,150">
+            <TextBlock Grid.Column="0" Text="{loc:Loc KeyStyle_Background}" Classes="dim" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="{Binding BackgroundStyleIndex, Mode=TwoWay}">
+                <ComboBoxItem Content="{loc:Loc KeyStyle_Flat}" />
+                <ComboBoxItem Content="{loc:Loc KeyStyle_Gradient}" />
+                <ComboBoxItem Content="{loc:Loc KeyStyle_Glass}" />
+                <ComboBoxItem Content="{loc:Loc KeyStyle_Outline}" />
+            </ComboBox>
+        </Grid>
+
+        <Grid ColumnDefinitions="*,Auto">
+            <CheckBox Grid.Column="0" Content="{loc:Loc KeyStyle_Frame}" IsChecked="{Binding HasFrame, Mode=TwoWay}" />
+            <ColorPicker Grid.Column="1" Color="{Binding FrameColor, Mode=TwoWay}" IsAlphaEnabled="False" IsVisible="{Binding HasFrame}" />
+        </Grid>
+
+        <Grid ColumnDefinitions="*,80,Auto">
+            <TextBlock Grid.Column="0" Text="{loc:Loc KeyStyle_Badge}" Classes="dim" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Text="{Binding BadgeText, Mode=TwoWay}" PlaceholderText="{loc:Loc KeyStyle_BadgeHint}" />
+            <ColorPicker Grid.Column="2" Color="{Binding BadgeColor, Mode=TwoWay}" IsAlphaEnabled="False" Margin="6,0,0,0"
+                         IsVisible="{Binding HasBadge}" />
+        </Grid>
+
+        <Grid ColumnDefinitions="*,150">
+            <TextBlock Grid.Column="0" Text="{loc:Loc KeyStyle_Motion}" Classes="dim" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="{Binding MotionIndex, Mode=TwoWay}"
+                      ToolTip.Tip="{loc:Loc KeyStyle_MotionTip}">
+                <ComboBoxItem Content="{loc:Loc KeyStyle_MotionNone}" />
+                <ComboBoxItem Content="{loc:Loc KeyStyle_Pulse}" />
+                <ComboBoxItem Content="{loc:Loc KeyStyle_Shine}" />
+                <ComboBoxItem Content="{loc:Loc KeyStyle_Glow}" />
+            </ComboBox>
+        </Grid>
+
+        <CheckBox Content="{loc:Loc KeyStyle_Mirror}" IsChecked="{Binding MirrorPicture, Mode=TwoWay}" IsVisible="{Binding HasAnyImage}" />
+        <TextBlock Text="{loc:Loc KeyStyle_Note}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
+    </StackPanel>
+</UserControl>

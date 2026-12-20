@@ -129,7 +129,7 @@ public partial class KeyItemViewModel
         LiveSeverity.Alert => "#B3261E",
         LiveSeverity.Warning => "#B45309",
         _ when LiveBlink && LiveBlinkOn => "#B45309",
-        _ => TimerBackground ?? AppliedLook.Background ?? BackgroundColorHex
+        _ => AppStatusBackground ?? TimerBackground ?? AppliedLook.Background ?? NotEmpty(CurrentStateStep?.BackgroundColorHex) ?? BackgroundColorHex
     };
 
     public static IReadOnlyList<LiveSourceOption> LiveSourceOptions => new LiveSourceOption[]

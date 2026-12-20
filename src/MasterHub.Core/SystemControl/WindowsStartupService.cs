@@ -119,7 +119,7 @@ public class WindowsStartupService : IStartupService
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         var baseDirExe = Path.Combine(AppContext.BaseDirectory, "MasterHub.Avalonia.exe");
         if (File.Exists(baseDirExe))

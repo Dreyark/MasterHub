@@ -45,11 +45,30 @@ public partial class InspectorViewModel : ObservableObject, System.IDisposable
         Canvas.PropertyChanged += _onCanvasPropertyChanged;
 
         UpdateSelectionState();
-        ActionLibrary.BackToPress = () => { if (Canvas.SelectedKey != null) Canvas.SelectedKey.GestureTab = 0; };
+        ActionLibrary.BackToPress = () =>
+        {
+            if (Canvas.SelectedKey == null) return;
+            Canvas.SelectedKey.GestureTab = 0;
+            Canvas.SelectedKey.EditingStateSlot = null;
+        };
 
         ActionLibrary.ActionSelected = item =>
         {
             ActionLibrary.SlotNotice = "";
+            if (item.TargetManipulator == ManipulatorType.Key && Canvas.SelectedKey is { GestureTab: 0, EditingStateSlot: { } state } stateKey)
+            {
+                // a state of a multi-state key is the target: that state gets the action
+                if (!stateKey.AssignStateAction(state, item.KeyAction))
+                {
+                    ActionLibrary.SlotNotice = MasterHub.Core.Localization.LocalizationService.Instance.GetString(
+                        "States_SlotNotAllowed", "This action cannot be used inside a state. Choose another one.");
+                    return;
+                }
+                stateKey.EditingStateSlot = null;
+                SelectedTabIndex = 1;
+                return;
+            }
+
             if (item.TargetManipulator == ManipulatorType.Key && Canvas.SelectedKey is { GestureTab: not 0 } slotKey)
             {
                 // the Hold / Double slot is the target: that slot gets the action, the key's tap action stays as it is
@@ -107,7 +126,7 @@ public partial class InspectorViewModel : ObservableObject, System.IDisposable
                     }
                     Canvas.SelectedKey.SelectedEditState = 0;
                     Canvas.SelectedKey.ActionParameter = KeyItemViewModel.GetDefaultActionParameter(item.KeyAction);
-                    Canvas.SelectedKey.CustomTitle = item.Title ?? "";
+                    Canvas.SelectedKey.CustomTitle = item.KeyAction == DeckActionType.MultiState ? "" : item.Title ?? "";
                     Canvas.SelectedKey.CustomSubtitle = "";
                     Canvas.SelectedKey.AutoExtractIconIfApplicable();
                     Canvas.UpdateKeyMonitoringValue(Canvas.SelectedKey);
@@ -159,14 +178,18 @@ public partial class InspectorViewModel : ObservableObject, System.IDisposable
     private void WatchSelectedKey()
     {
         if (ReferenceEquals(_watchedKey, Canvas.SelectedKey)) return;
-        if (_watchedKey != null) _watchedKey.PropertyChanged -= OnWatchedKeyChanged;
+        if (_watchedKey != null)
+        {
+            _watchedKey.PropertyChanged -= OnWatchedKeyChanged;
+            _watchedKey.EditingStateSlot = null;
+        }
         _watchedKey = Canvas.SelectedKey;
         if (_watchedKey != null) _watchedKey.PropertyChanged += OnWatchedKeyChanged;
     }
 
     private void OnWatchedKeyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(KeyItemViewModel.GestureTab)) UpdateSlotBanner();
+        if (e.PropertyName is nameof(KeyItemViewModel.GestureTab) or nameof(KeyItemViewModel.EditingStateSlot)) UpdateSlotBanner();
     }
 
     /// <summary>The library says which slot it is choosing for while that is Hold or Double.</summary>
@@ -174,14 +197,19 @@ public partial class InspectorViewModel : ObservableObject, System.IDisposable
     {
         var key = Canvas.SelectedKey;
         ActionLibrary.SlotNotice = "";
-        if (key == null || key.GestureTab == 0)
+        if (key == null || key.GestureTab == 0 && key.EditingStateSlot == null)
         {
             ActionLibrary.SlotBannerText = "";
             return;
         }
 
         var loc = MasterHub.Core.Localization.LocalizationService.Instance;
-        string slot = key.GestureTab == 1 ? loc.GetString("Gesture_Hold", "Hold") : loc.GetString("Gesture_Double", "Double");
+        string slot = key.GestureTab switch
+        {
+            1 => loc.GetString("Gesture_Hold", "Hold"),
+            2 => loc.GetString("Gesture_Double", "Double"),
+            _ => string.Format(loc.GetString("States_Number", "State {0}"), key.EditingStateSlot + 1)
+        };
         ActionLibrary.SlotBannerText = string.Format(loc.GetString("Library_SlotBanner", "Choosing the action for: {0} · key {1}"), slot, key.Index + 1);
     }
 

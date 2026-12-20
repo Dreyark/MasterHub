@@ -179,9 +179,10 @@ public partial class CanvasViewModel
         var list = RollerModes.Parse(modes);
         if (list.Count == 0) return 0;
         int next = RollerModes.Next(modeIndex, list.Count);
-        Notices.Post(NoticeLevel.Info,
-            string.Format(LocalizationService.Instance.GetString("Modes_Now", "Mode {0}/{1}: {2}"), next + 1, list.Count, list[next]),
-            "modes");
+        var loc = LocalizationService.Instance;
+        string name = RollerNames.Of(list[next]);
+        Notices.Post(NoticeLevel.Info, string.Format(loc.GetString("Modes_Now", "Mode {0}/{1}: {2}"), next + 1, list.Count, name), "modes");
+        _overlay?.ShowCaption(string.Format(loc.GetString("Modes_Caption", "Mode {0}/{1}"), next + 1, list.Count), name);
         return next;
     }
 

@@ -227,7 +227,17 @@ public partial class CanvasViewModel
                 break;
             case DeckActionType.StreamlabsSceneSwitch:
                 if (!string.IsNullOrWhiteSpace(key.ActionParameter))
-                    Track(key, _streamlabsService.SwitchSceneAsync(key.ActionParameter));
+                    Track(key, RunStreamlabsCommandAsync(key.AssignedAction, key.ActionParameter));
+                break;
+            case DeckActionType.StreamlabsStreamToggle:
+            case DeckActionType.StreamlabsRecordToggle:
+            case DeckActionType.StreamlabsReplayToggle:
+            case DeckActionType.StreamlabsReplaySave:
+            case DeckActionType.StreamlabsStudioMode:
+            case DeckActionType.StreamlabsTransition:
+            case DeckActionType.StreamlabsSourceToggle:
+            case DeckActionType.StreamlabsMuteToggle:
+                Track(key, RunStreamlabsCommandAsync(key.AssignedAction, key.ActionParameter));
                 break;
 
             default:
@@ -306,7 +316,7 @@ public partial class CanvasViewModel
                     {
                         Process.Start(new ProcessStartInfo($"discord://-/channels/{targetGuild}/{targetChannel}") { UseShellExecute = true });
                     }
-                    catch { }
+                    catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 }
                 break;
 

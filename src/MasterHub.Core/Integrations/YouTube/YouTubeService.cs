@@ -1,3 +1,4 @@
+using MasterHub.Core.Localization;
 using System;
 using System.Globalization;
 using System.Net.Http;
@@ -111,7 +112,7 @@ public sealed class YouTubeService : IYouTubeService
                 StreamTitle: string.Empty,
                 ChannelTitle: string.Empty,
                 VideoId: null,
-                ErrorMessage: "Nie podano identyfikatora kanału ani transmisji YouTube.");
+                ErrorMessage: ServiceText.Of("YouTubeNoTarget"));
             ApplyStatus(emptyResult);
             return emptyResult;
         }
@@ -143,12 +144,12 @@ public sealed class YouTubeService : IYouTubeService
                 StreamTitle: _streamTitle,
                 ChannelTitle: _channelTitle,
                 VideoId: _lastStatus?.VideoId,
-                ErrorMessage: "Operacja odpytywania YouTube została anulowana.");
+                ErrorMessage: ServiceText.Of("YouTubeCancelled"));
             return cancelled;
         }
         catch (Exception ex)
         {
-            string err = $"Błąd komunikacji z YouTube: {ex.Message}";
+            string err = ServiceText.Of("YouTubeError", ex.Message);
             LogMessage?.Invoke($"[YOUTUBE] ⚠️ {err}");
             var failResult = new YouTubeStreamStatus(
                 Success: false,
@@ -300,7 +301,7 @@ public sealed class YouTubeService : IYouTubeService
                     StreamTitle: string.Empty,
                     ChannelTitle: string.Empty,
                     VideoId: null,
-                    ErrorMessage: $"Nie znaleziono kanału YouTube dla: {target.Identifier}");
+                    ErrorMessage: ServiceText.Of("YouTubeNoChannel", target.Identifier));
             }
 
             channelIdForCache = channelId;
@@ -625,7 +626,7 @@ public sealed class YouTubeService : IYouTubeService
                 cts.Cancel();
                 cts.Dispose();
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
         _pollingTask = null;
     }
@@ -733,9 +734,9 @@ public sealed class YouTubeService : IYouTubeService
                     return $"YouTube API ({statusCode}): {msgProp.GetString()}";
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
-        return $"Błąd HTTP {statusCode} podczas zapytania do YouTube Data API v3.";
+        return ServiceText.Of("YouTubeHttp", statusCode);
     }
 
     public void Dispose()

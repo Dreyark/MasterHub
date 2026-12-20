@@ -71,12 +71,12 @@ public partial class PluginSettingsViewModel : ObservableObject
             if (_streamDeckHost != null)
             {
                 await _streamDeckHost.UpdateGlobalSettingsAsync(PluginUuid, formatted);
-                StatusMessage = "Ustawienia wtyczki zostały pomyślnie zapisane.";
+                StatusMessage = MasterHub.Core.Localization.LocalizationService.Instance.GetString("PluginSettings_Saved", "The plugin settings are saved.");
             }
         }
         catch (JsonException ex)
         {
-            StatusMessage = $"Błąd JSON: {ex.Message}";
+            StatusMessage = string.Format(MasterHub.Core.Localization.LocalizationService.Instance.GetString("PluginSettings_JsonError", "JSON error: {0}"), ex.Message);
         }
     }
 
@@ -91,7 +91,7 @@ public partial class PluginSettingsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Błąd formatowania: {ex.Message}";
+            StatusMessage = string.Format(MasterHub.Core.Localization.LocalizationService.Instance.GetString("PluginSettings_FormatError", "Formatting error: {0}"), ex.Message);
         }
     }
 
@@ -119,7 +119,7 @@ public partial class PluginSettingsViewModel : ObservableObject
             {
                 Process.Start(new ProcessStartInfo { FileName = Url, UseShellExecute = true });
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
     }
 

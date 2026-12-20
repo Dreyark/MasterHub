@@ -25,7 +25,8 @@ public static class ElevatedInputGuard
 {
     /// <summary>Actions that type or press keys into the program in front.</summary>
     public static bool SendsKeystrokes(DeckActionType action) =>
-        action is DeckActionType.Hotkey or DeckActionType.HotkeySwitch or DeckActionType.TextPaste or DeckActionType.MacroPlay;
+        action is DeckActionType.Hotkey or DeckActionType.HotkeySwitch or DeckActionType.TextPaste or DeckActionType.TypeText
+            or DeckActionType.MacroPlay or DeckActionType.MediaSeekForward or DeckActionType.MediaSeekBackward;
 
     /// <summary>True when the key presses will not arrive: the target runs elevated and MasterHub does not.</summary>
     public static bool InputWillBeDropped(bool selfElevated, ForegroundTarget? foreground) =>

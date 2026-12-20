@@ -36,6 +36,8 @@ Claude Desktop (`claude_desktop_config.json`; keep a copy of the file first):
 | `create_profile` | A new empty profile. |
 | `add_page`, `delete_page` | Up to 20 pages. Page 1 is never removed; without "more power" only an empty page can be. A backup is taken first. |
 | `list_apps` | Installed programs and games (`games_only` for games), for keys that open them. |
+| `add_image` | A picture for a key from SVG text or a base64 PNG/JPEG. Returns an id to give as `image` to `preview_key` and `set_control`. |
+| `add_animation` | A looping animation from 2–60 frames, 1–10 frames a second, 12 seconds at most. Returns an id in the same way. |
 | `preview_key` | The picture of a key as the deck would show it (72×72 PNG), without saving anything. Same fields and the same checks as `set_control`. |
 | `set_control`, `clear_control` | Change or empty a key (`keys.0` … `keys.14`, optional `:hold` / `:double`, optional `page`), a fader (`faders.0`–`4`), a roller, a knob or the dial (turn job; click as `:press` / `:hold` / `:double`; `color`, `brightness`). All or nothing; the app takes a backup first. |
 | `set_lights` | `profile`, `off`, `color` or `rainbow`, until another profile is applied. |
@@ -43,6 +45,8 @@ Claude Desktop (`claude_desktop_config.json`; keep a copy of the file first):
 | `notify` | A short message on the dial (1–60 s); the base's edge breathes in the colour. |
 | `show_status` | A message that stays on the dial until `clear` is asked for. |
 | `ask_physical` | A question on the dial with 1–5 answers on the bottom row of keys; waits and returns the answer. While it waits the keys answer instead of doing their job, and a press of the dial dismisses it. |
+
+**Pictures.** An assistant cannot point a key at a file on your disk: it can only send the drawing itself, which MasterHub draws again and stores in `%APPDATA%\MasterHub\images\assistant` (500 files or 50 MB at most). SVG may not contain `DOCTYPE` or `ENTITY` declarations, and links to files or the web are not followed. `"image": "none"` takes the picture off a key.
 
 ## Only the deck: `--mcp-deck`
 

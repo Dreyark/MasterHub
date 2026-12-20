@@ -66,12 +66,14 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
 
         StartSmallServices();   // recently seen programs (T-01), the banner after a crash (T-35)
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime files)
+            StartOpenFileRequests(files);
 
         // T-08: a draft that a crash left behind, or the setup tour on a deck with nothing set up (never forced)
-        try { Services.GetRequiredService<MasterHub.Avalonia.ViewModels.MainViewModel>().OfferStartupHelp(); } catch { }
+        try { Services.GetRequiredService<MasterHub.Avalonia.ViewModels.MainViewModel>().OfferStartupHelp(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         // Makra: wczytanie biblioteki i (tylko przy aktywnych przypisaniach) włączenie globalnych haków wejścia.
-        try { Services.GetRequiredService<MasterHub.Core.Macros.IMacroService>().Start(); } catch { }
+        try { Services.GetRequiredService<MasterHub.Core.Macros.IMacroService>().Start(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         _ = Services.GetRequiredService<IStreamDeckPluginHost>().StartAsync();
         // T-25: an app (or a Claude Code session) that waits for the user makes the edge light pulse orange
         try
@@ -91,8 +93,8 @@ public partial class App : Application
         catch { /* the edge light is optional */ }
         try { Services.GetRequiredService<MasterHub.Core.Api.ILocalApiServer>().Start(); } catch { /* port range busy: the API is optional */ }
         // T-34 #5: one log line a minute with the outbound calls per host
-        try { Services.GetRequiredService<MasterHub.Core.Diagnostics.OutboundCallCounter>().Start(MasterHub.Core.Diagnostics.AppLog.Write); } catch { }
-        try { Services.GetRequiredService<MasterHub.Core.Diagnostics.IDiagnosticsService>().Start(); } catch { }   // the deck's performance line
+        try { Services.GetRequiredService<MasterHub.Core.Diagnostics.OutboundCallCounter>().Start(MasterHub.Core.Diagnostics.AppLog.Write); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { Services.GetRequiredService<MasterHub.Core.Diagnostics.IDiagnosticsService>().Start(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }   // the deck's performance line
 
         var haSettings = Services.GetRequiredService<IProfileService>().GetHomeAssistantSettings();
         if (haSettings.AutoConnect && !string.IsNullOrWhiteSpace(haSettings.AccessToken))
@@ -107,18 +109,19 @@ public partial class App : Application
         HardwareWatchdog.SignalCleanExit();
         var sp = Services;
         Services = null!;
-        try { sp?.GetService<MasterHub.Core.Api.ILocalApiServer>()?.Stop(); } catch { }
-        try { sp?.GetService<MasterHub.Core.Diagnostics.OutboundCallCounter>()?.Dispose(); } catch { }
-        try { sp?.GetService<MasterHub.Core.Diagnostics.IDiagnosticsService>()?.Dispose(); } catch { }
-        try { sp?.GetService<MasterHub.Core.Macros.IMacroService>()?.Dispose(); } catch { }
-        try { sp?.GetService<IStreamDeckPluginHost>()?.StopAsync().GetAwaiter().GetResult(); } catch { }
-        try { sp?.GetService<CanvasViewModel>()?.SaveCurrentStateToActiveProfile(); } catch { }
-        try { sp?.GetService<MasterHub.Core.Profiles.Auto.IAppUsageService>()?.Stop(); } catch { }   // T-37: writes what was counted
-        try { sp?.GetService<MasterHub.Core.Profiles.Auto.IPressCounter>()?.Flush(); } catch { }
-        try { sp?.GetService<MasterHub.Core.Apps.IRecentAppsService>()?.Flush(); } catch { }
-        try { sp?.GetService<IMasterHubDeviceService>()?.Dispose(); } catch { }
-        try { sp?.GetService<IMasterHubManager>()?.Dispose(); } catch { }
-        try { MasterHubManager.ExtinguishAllHardware(); } catch { }
-        try { (sp as IDisposable)?.Dispose(); } catch { }
+        try { sp?.GetService<MasterHub.Core.Api.ILocalApiServer>()?.Stop(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { sp?.GetService<MasterHub.Core.Diagnostics.OutboundCallCounter>()?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { sp?.GetService<MasterHub.Core.Diagnostics.IDiagnosticsService>()?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { sp?.GetService<MasterHub.Core.Macros.IMacroService>()?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        // on the pool, so that nothing in it waits for this (blocked) thread, and never longer than five seconds (B-12)
+        try { if (sp?.GetService<IStreamDeckPluginHost>() is { } plugins) System.Threading.Tasks.Task.Run(plugins.StopAsync).Wait(TimeSpan.FromSeconds(5)); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { sp?.GetService<CanvasViewModel>()?.SaveCurrentStateToActiveProfile(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { sp?.GetService<MasterHub.Core.Profiles.Auto.IAppUsageService>()?.Stop(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }   // T-37: writes what was counted
+        try { sp?.GetService<MasterHub.Core.Profiles.Auto.IPressCounter>()?.Flush(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { sp?.GetService<MasterHub.Core.Apps.IRecentAppsService>()?.Flush(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { sp?.GetService<IMasterHubDeviceService>()?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { sp?.GetService<IMasterHubManager>()?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { MasterHubManager.ExtinguishAllHardware(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { (sp as IDisposable)?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 }

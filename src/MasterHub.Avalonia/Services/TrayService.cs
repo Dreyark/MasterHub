@@ -107,7 +107,7 @@ public sealed partial class TrayService : ITrayService
                     _lastOptimizeUtc = DateTime.UtcNow;
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }, null, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5));
 
     }
@@ -182,7 +182,7 @@ public sealed partial class TrayService : ITrayService
                 SetProcessWorkingSetSize(p.Handle, (IntPtr)(-1), (IntPtr)(-1));
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     public void Dispose()

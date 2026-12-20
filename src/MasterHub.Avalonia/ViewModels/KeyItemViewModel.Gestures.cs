@@ -43,7 +43,7 @@ public partial class KeyItemViewModel
             };
             foreach (var action in Enum.GetValues<DeckActionType>())
             {
-                if (action is DeckActionType.None or DeckActionType.DefaultNumber or DeckActionType.StreamDeckPluginAction) continue;
+                if (action is DeckActionType.None or DeckActionType.DefaultNumber or DeckActionType.StreamDeckPluginAction or DeckActionType.MultiState) continue;
                 string name = loc.GetString($"Action_{action}", "");
                 if (!string.IsNullOrWhiteSpace(name)) list.Add(new GestureActionOption(action, name));
             }
@@ -122,7 +122,7 @@ public partial class KeyItemViewModel
     /// </summary>
     public bool AssignGestureAction(int slot, DeckActionType action)
     {
-        if (slot is not (1 or 2) || action == DeckActionType.StreamDeckPluginAction) return false;
+        if (slot is not (1 or 2) || action is DeckActionType.StreamDeckPluginAction or DeckActionType.MultiState) return false;
 
         string parameter = action == DeckActionType.None ? "" : GetDefaultActionParameter(action);
         if (slot == 1) { HoldAction = action; HoldParameter = parameter; }

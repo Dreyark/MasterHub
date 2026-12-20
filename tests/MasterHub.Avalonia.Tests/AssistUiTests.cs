@@ -437,9 +437,8 @@ public sealed class AssistUiTests : IDisposable
     {
         var rig = CreateRig(Program("OBS Studio", "obs64"));
         rig.Assist.IsEnabled = true;
-        WaitUntil(() => rig.Profiles.GetAllProfiles().Any(p => p.AutoMade));
-        Pump();
-        Assert.Equal(1, rig.Assist.UnseenCount);
+        // the profile is saved a moment before its "new" mark is written down: wait for what is checked
+        WaitUntil(() => rig.Assist.UnseenCount == 1);
 
         rig.Assist.MarkProfilesSeen();
 

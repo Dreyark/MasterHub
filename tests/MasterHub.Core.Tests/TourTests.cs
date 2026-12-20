@@ -86,12 +86,14 @@ public sealed class TourTests : IDisposable
     [Fact]
     public void EveryAnswer_MapsToAnEmbeddedTemplate_AndEveryTemplateIsReachable()
     {
-        var ids = ProfileTemplateService.LoadEmbedded().Select(t => t.Id).ToHashSet();
+        var all = ProfileTemplateService.LoadEmbedded();
+        var ids = all.Select(t => t.Id).ToHashSet();
 
         foreach (var focus in Enum.GetValues<TourFocus>())
             Assert.Contains(TourAdvisor.TemplateId(focus), ids);
 
-        Assert.Equal(ids.Count, Enum.GetValues<TourFocus>().Select(TourAdvisor.TemplateId).Distinct().Count());
+        // shortcut packs (the ones that name their sources) are picked from the template list, not suggested by the tour
+        Assert.Equal(all.Count(t => t.Sources.Count == 0), Enum.GetValues<TourFocus>().Select(TourAdvisor.TemplateId).Distinct().Count());
     }
 
     // ── building a draft from a template ────────────────────────────────────────────────────

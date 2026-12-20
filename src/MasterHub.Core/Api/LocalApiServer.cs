@@ -148,10 +148,10 @@ public sealed partial class LocalApiServer : ILocalApiServer
             Port = 0;
         }
 
-        try { cts?.Cancel(); } catch { }
-        try { listener?.Stop(); } catch { }
-        try { listener?.Close(); } catch { }
-        try { loop?.Wait(1000); } catch { }
+        try { cts?.Cancel(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { listener?.Stop(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { listener?.Close(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { loop?.Wait(1000); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         cts?.Dispose();
 
         TryDelete(_portFile);
@@ -164,11 +164,15 @@ public sealed partial class LocalApiServer : ILocalApiServer
 
     private (HttpListener Listener, int Port) Listen()
     {
-        int first = _options.PreferredPort > 0 ? _options.PreferredPort : FreePort();
-        int count = _options.PreferredPort > 0 ? Math.Max(1, _options.PortRange) : 1;
+        bool any = _options.PreferredPort <= 0;
+        int first = any ? 0 : _options.PreferredPort;
+        int count = any ? 5 : Math.Max(1, _options.PortRange);
 
-        for (int port = first; port < first + count; port++)
+        for (int attempt = 0; attempt < count; attempt++)
         {
+            // "any port": another program may take the free one before we do, so ask again each time
+            int port = any ? FreePort() : first + attempt;
+            if (any) first = port;
             var listener = new HttpListener();
             listener.Prefixes.Add($"http://127.0.0.1:{port}/");
             try
@@ -178,11 +182,11 @@ public sealed partial class LocalApiServer : ILocalApiServer
             }
             catch (HttpListenerException)
             {
-                try { listener.Close(); } catch { }
+                try { listener.Close(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
         }
 
-        throw new IOException($"The local API could not bind to 127.0.0.1 ports {first}–{first + count - 1}.");
+        throw new IOException($"The local API could not bind to 127.0.0.1 ports {first}–{(any ? first : first + count - 1)}.");
     }
 
     private static int FreePort()
@@ -230,11 +234,11 @@ public sealed partial class LocalApiServer : ILocalApiServer
         {
             // The details (file paths, IO errors) go to the log, not to whoever called the API.
             MasterHub.Core.Diagnostics.AppLog.Write("[API] internal error: " + ex.Message);
-            try { await WriteJsonAsync(response, 500, new { error = "internal error" }).ConfigureAwait(false); } catch { }
+            try { await WriteJsonAsync(response, 500, new { error = "internal error" }).ConfigureAwait(false); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
         finally
         {
-            try { response.Close(); } catch { }
+            try { response.Close(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
     }
 
@@ -325,6 +329,8 @@ public sealed partial class LocalApiServer : ILocalApiServer
                 return PostState(body);
             case "agent" when seg.Length == 2 && method == "POST":
                 return PostAgent(body);
+            case "images" when seg.Length == 2:
+                return method == "POST" ? PostImage(body) : (405, new { error = "method not allowed" });
             case "preview" when seg.Length == 2:
                 return method == "POST" ? PostPreview(body, assistant) : (405, new { error = "method not allowed" });
             case "lights" when seg.Length == 2:
@@ -391,6 +397,7 @@ public sealed partial class LocalApiServer : ILocalApiServer
         catch (JsonException ex) { return (400, new { error = "invalid JSON", detail = ex.Message }); }
 
         var validation = ProfileValidator.Validate(request?.Controls, profile.Pages?.Count ?? 1, assistant);
+        if (validation.IsValid) ResolveImages(request!.Controls, validation);
         if (!validation.IsValid)
             return (422, new { error = "validation failed – nothing was changed", errors = validation.Errors, warnings = validation.Warnings });
 
@@ -428,7 +435,18 @@ public sealed partial class LocalApiServer : ILocalApiServer
         var (items, source, errors) = MasterHub.Core.Status.StatusRequests.Validate(request, DateTime.UtcNow);
         if (items == null) return (422, new { error = "validation failed – nothing was changed", errors });
 
-        Status.Replace(source!, items, MasterHub.Core.Status.StatusRequests.PushedLifetime);
+        if (!request!.Merge)
+        {
+            Status.Replace(source!, items, MasterHub.Core.Status.StatusRequests.PushedLifetime);
+        }
+        else
+        {
+            var ids = Status.Items.Where(i => string.Equals(i.Source, source, StringComparison.OrdinalIgnoreCase)).Select(i => i.Id)
+                .Concat(items.Select(i => i.Id)).ToHashSet(StringComparer.Ordinal);
+            if (ids.Count > MasterHub.Core.Status.StatusRequests.MaxItems)
+                return (422, new { error = "validation failed – nothing was changed", errors = new[] { $"a source holds at most {MasterHub.Core.Status.StatusRequests.MaxItems} items: clear it first" } });
+            foreach (var item in items) Status.Set(item, MasterHub.Core.Status.StatusRequests.PushedLifetime);
+        }
         return (200, new { source, items = items.Count });
     }
 
@@ -518,6 +536,6 @@ public sealed partial class LocalApiServer : ILocalApiServer
 
     private static void TryDelete(string path)
     {
-        try { if (!string.IsNullOrEmpty(path) && File.Exists(path)) File.Delete(path); } catch { }
+        try { if (!string.IsNullOrEmpty(path) && File.Exists(path)) File.Delete(path); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 }

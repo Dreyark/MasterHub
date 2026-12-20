@@ -29,6 +29,7 @@ public partial class KeyItemViewModel
 
     public void ResetStyling()
     {
+        LoadStyle(null);
         _backgroundColorHex = "#000000";
         _textColorHex = "#FFFFFF";
         _subtitleColorHex = "#A1A1AA";
@@ -160,6 +161,9 @@ public partial class KeyItemViewModel
         OnPropertyChanged(nameof(MediaValidationMessage));
         OnPropertyChanged(nameof(HasMediaValidationMessage));
         NotifyCurrentEditProperties();
+        _stateIndex = 0;
+        EditingStateSlot = null;
+        SyncStateItems();
     }
 
     public void LoadAssignment(KeyAssignmentModel? model)
@@ -185,6 +189,7 @@ public partial class KeyItemViewModel
         LoadSound(model.Sound);
         LoadHotkeyMode(model.HotkeySendMode, model.HotkeyHoldMs);
         LoadLookRules(model.LookRules);
+        LoadStyle(model.Style);
         StateMode = model.StateMode;
         ObsSceneName = !string.IsNullOrWhiteSpace(model.ObsSceneName) 
             ? model.ObsSceneName 

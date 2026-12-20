@@ -65,7 +65,7 @@ public partial class ProfileService : IProfileService
 
         Backups = new BackupService(baseDir, mirrorPath: () => _appSettings.BackupMirrorPath);
         // Daily snapshot first, so that a bad migration or a corrupt file can always be rolled back.
-        try { Backups.EnsureDailySnapshot(); } catch { }
+        try { Backups.EnsureDailySnapshot(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         EnsureDirectoryAndDefaultProfile();
         InitializeDrafts(baseDir);
@@ -116,7 +116,7 @@ public partial class ProfileService : IProfileService
         }
         finally
         {
-            try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch { }
+            try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
     }
 
@@ -601,8 +601,8 @@ public partial class ProfileService : IProfileService
         {
             if (File.Exists(path))
             {
-                try { Backups.CreateSnapshot("before-delete"); } catch { }
-                try { File.Delete(path); } catch { }
+                try { Backups.CreateSnapshot("before-delete"); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+                try { File.Delete(path); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
 
             if (_transientActiveProfileId == profileId) _transientActiveProfileId = null;
@@ -751,7 +751,14 @@ public partial class ProfileService : IProfileService
         var imported = JsonSerializer.Deserialize<ProfileModel>(json, _jsonOptions)
                        ?? throw new InvalidOperationException("Nie udało się odczytać profilu z formatu JSON.");
 
-        try { Backups.CreateSnapshot("before-import"); } catch { }
+        PrepareImport(imported);
+        SaveProfile(imported);
+        return imported;
+    }
+
+    public ProfileModel PrepareImport(ProfileModel imported)
+    {
+        try { Backups.CreateSnapshot("before-import"); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         // Ochrona bezpieczeństwa: importowany profil nie może nadpisać ani wstrzyknąć obcych poświadczeń
         imported.ObsPassword = null;
@@ -798,7 +805,6 @@ public partial class ProfileService : IProfileService
             });
         }
 
-        SaveProfile(imported);
         return imported;
     }
 
@@ -813,7 +819,7 @@ public partial class ProfileService : IProfileService
             if (importedList.Count == 0)
                 throw new InvalidOperationException("Plik .mhz nie zawiera żadnego poprawnego profilu MasterHUB.");
 
-            try { Backups.CreateSnapshot("before-import"); } catch { }
+            try { Backups.CreateSnapshot("before-import"); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             var existing = GetAllProfiles();
             foreach (var prof in importedList)
             {

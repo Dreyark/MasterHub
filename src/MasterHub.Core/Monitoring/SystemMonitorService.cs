@@ -280,7 +280,7 @@ public sealed class SystemMonitorService : ISystemMonitorService
                 return (float)((drive.TotalSize - drive.TotalFreeSpace) * 100.0 / drive.TotalSize);
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         return _diskUsagePercent;
     }
 
@@ -305,7 +305,7 @@ public sealed class SystemMonitorService : ISystemMonitorService
             ListDrives(DriveInfo.GetDrives(), d => d.DriveType == DriveType.Network, DescribeDrive,
                 list => { lock (_syncRoot) _availableDrives = list; }, work => Task.Run(work));
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     /// <summary>
@@ -526,7 +526,7 @@ public sealed class SystemMonitorService : ISystemMonitorService
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         // 2. Jeśli NVML wykrył kartę NVIDIA, której z jakiegoś powodu nie było w DXGI
         if (detected.Count == 0 && _nvmlInitialized && _nvmlDevices.Count > 0)
@@ -586,7 +586,7 @@ public sealed class SystemMonitorService : ISystemMonitorService
 
             SampleMetricsInternal();
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     public void RefreshNow()
@@ -750,7 +750,7 @@ public sealed class SystemMonitorService : ISystemMonitorService
 
             MetricsUpdated?.Invoke();
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private float SampleCpuUsage(float pdhCpuUtility)
@@ -888,7 +888,7 @@ public sealed class SystemMonitorService : ISystemMonitorService
                 Marshal.FreeHGlobal(buf);
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     private void SampleSelectedGpuMetrics(GpuDeviceInfo? selectedGpu, Dictionary<string, float> luidLoads, out float gpuLoad, out float gpuTemp)
@@ -1195,7 +1195,7 @@ public sealed class SystemMonitorService : ISystemMonitorService
                 return true;
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         s_lastLhmCheck = DateTime.UtcNow.AddSeconds(30);
         return false;
@@ -1287,7 +1287,7 @@ public sealed class SystemMonitorService : ISystemMonitorService
                 UnmapViewOfFile(pView);
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         finally
         {
             CloseHandle(hMap);
@@ -1367,7 +1367,7 @@ public sealed class SystemMonitorService : ISystemMonitorService
                     return adlFps;
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         // 6. Poziom 4: Pulpit / brak aktywnej gry 3D - odczytaj fizyczną częstotliwość odświeżania głównego monitora
@@ -1380,7 +1380,7 @@ public sealed class SystemMonitorService : ISystemMonitorService
                 return devMode.dmDisplayFrequency;
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         _smoothedFps = 0f;
         return 0f;
@@ -1507,7 +1507,7 @@ public sealed class SystemMonitorService : ISystemMonitorService
                 UnmapViewOfFile(pView);
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         finally
         {
             CloseHandle(hMap);
@@ -1625,7 +1625,7 @@ public sealed class SystemMonitorService : ISystemMonitorService
                 UnmapViewOfFile(pView);
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         finally
         {
             CloseHandle(hMap);
@@ -1717,7 +1717,7 @@ public sealed class SystemMonitorService : ISystemMonitorService
 
             if (_pdhQuery != IntPtr.Zero)
             {
-                try { PdhCloseQuery(_pdhQuery); } catch { }
+                try { PdhCloseQuery(_pdhQuery); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 _pdhQuery = IntPtr.Zero;
             }
 
@@ -1732,7 +1732,7 @@ public sealed class SystemMonitorService : ISystemMonitorService
                     }
                     ADL2_Main_Control_Destroy(_adlContext);
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 _adlContext = IntPtr.Zero;
             }
 
@@ -1744,7 +1744,7 @@ public sealed class SystemMonitorService : ISystemMonitorService
 
             if (_nvmlInitialized)
             {
-                try { nvmlShutdown(); } catch { }
+                try { nvmlShutdown(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 _nvmlInitialized = false;
             }
 

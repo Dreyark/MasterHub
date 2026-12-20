@@ -5,6 +5,22 @@ All notable changes to MasterHub. Format: [Keep a Changelog](https://keepachange
 ## [Unreleased]
 
 ### Added
+- Streamlabs Desktop keys: stream, recording, replay buffer and saving it, studio mode and its transition, showing a source and muting one.
+- The dial shows which mode a "Modes" control switched to.
+- A finished timer makes the edge light pulse orange (with the status lights on).
+- Settings → **Your apps**: who reports a status now, with a button that puts a status key on the deck.
+- `masterhub-cli app-state`: a script or a build reports what it is doing.
+- Multi-state keys: each state can have a picture of its own; `.mhdeck` packages carry it.
+- An AI assistant can make its own key pictures and short animations (`add_image`, `add_animation` in the MCP server; `POST /api/images` in the local API).
+- "App status" key: shows what your apps or Claude Code sessions report (waiting, working, done, error) with its colour, and pulses while something waits for you.
+- Key animations: pulse, shine or glow. Up to four keys on a page move at once; not on a wallpaper deck or plugin keys.
+- Icon packs: add a Stream Deck icon pack (`.streamDeckIconPack`) in the icon library and put its pictures on keys.
+- Key styles on the Image tab: gradient, glass or outline background, a frame in any colour, a badge of up to three characters and a mirrored picture. "Paste look" copies them. They are not drawn on GIF/video keys or plugin keys.
+- `.mhdeck` packages can be opened from Explorer: the running app imports them (and still asks before anything that starts a program). The installer offers the file association.
+- Microsoft Store apps get their own icon on a key.
+- Shortcut packs in the profile templates for Chrome and Edge, Visual Studio Code, File Explorer and Zoom. Each pack lists the vendor pages its shortcuts were checked against and the date.
+- Keyboard shortcuts can use punctuation keys (`` ` `` `-` `=` `[` `]` `;` `'` `,` `.` `/` `\`).
+- Multi-state button: one key with 2–8 states, each with its own label, colours and action. A press runs the shown state and moves to the next one.
 - Ready-made profiles also set up the faders, rollers, knobs and the dial.
 - The local API and the MCP tools `set_control` / `clear_control` also change faders, rollers, knobs and the dial.
 - Messages on the dial, from your own scripts and assistants: a short notification (the base's edge breathes in its colour), a status that stays until cleared, and a question whose 1–5 answers appear on the bottom row of keys. While a question is open the keys answer it instead of doing their job, and a press of the dial dismisses it. New routes `POST /api/notify`, `POST /api/status`, `POST /api/ask` + `GET /api/ask/{id}`. On a deck without a dial they are shown on the keys: a notification across the whole deck, a status on the top row, a question above its answers; a press on such a key closes it. A short text (up to 12 letters) is spread over the keys in big letters; a longer one is cut at its spaces only.
@@ -20,7 +36,29 @@ All notable changes to MasterHub. Format: [Keep a Changelog](https://keepachange
 - A "During a call" profile on the Profiles page, used while a call app or a browser records the microphone. Off by default.
 - MCP tools `create_profile`, `add_page`, `delete_page`, `list_apps`, and Settings → "Claude" to connect Claude Desktop or Claude Code.
 
+### Changed
+
+- Importing a `.mhdeck` package now shows it on the deck first: keys run nothing and nothing is saved until you choose Keep.
+
 ### Fixed
+- A Cooler Master profile’s Streamlabs stream and record keys are imported as Streamlabs keys, not OBS ones.
+- The Streamlabs scene key works: the app now connects to Streamlabs Desktop when a key needs it (before, nothing ever connected).
+- A long word on a key is no longer cut in two: with automatic text size the letters get smaller first.
+- Ready-made profiles label their keys in the language of the app, not only in English.
+- The "Mode 2/3" notice named the mode with an internal identifier instead of its translated name.
+- The "runs as administrator" warning now also appears for "Type text" and the seek keys.
+- The picture on the dial is no longer sent again when it has not changed.
+- The window no longer freezes while a plugin file is being unpacked, and closing the app never waits more than five seconds for plugins.
+- Errors that were silently ignored now leave a line on the Logs page and in the diagnostics report (once per place for each run).
+- Clearing a key through the API or an assistant left its picture on it.
+- Messages of the integrations (Discord, JetKVM, OBS, Spotify, Twitch, VLC, Voicemod, YouTube, plugins) now follow the language of the app.
+- Some symbols on keys (for example Discord push-to-talk) had an empty box next to them.
+- Words drawn on keys and on live pictures (for example "Plik", "Wycisz", "Połączono") now follow the language of the app.
+- Integration status messages are red, blue or green in every language, not only in Polish.
+- Messages, dialog titles, default names and the names of symbols that were Polish in every language are now translated.
+- Titles that mix a symbol with letters such as ł or ą (for example "✕ Błąd") showed empty boxes instead of those letters.
+- Drawing an SVG picture (from a package, a plugin or a chosen file) could contact any server it named. External addresses and files an SVG points to are no longer loaded.
+- An AI assistant (MCP) could hide an action it is not allowed to use inside a conditional action, for example shutting the PC down on a plain press. The actions inside are now checked too.
 - Dragging the zoom or position of the whole-keypad wallpaper now moves the picture on screen at once; before, nothing changed until the slider was let go. The keypad gets the new picture when the slider rests.
 - With a mapped network drive whose server was off, the app took some 20 seconds longer to start.
 - The colour pickers showed an opacity slider that could not be moved; it is gone (colours on the deck have no transparency).

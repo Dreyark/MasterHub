@@ -1,3 +1,4 @@
+using MasterHub.Core.Localization;
 using System;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
@@ -186,7 +187,7 @@ public sealed class DiscordService : IDiscordService
                 return false;
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         // 2. Wyszukiwanie lokalnego potoku Named Pipe: discord-ipc-0 .. discord-ipc-9
         for (int i = 0; i < 10; i++)
@@ -812,7 +813,7 @@ public sealed class DiscordService : IDiscordService
         bool connected = await ConnectAsync(clientId, null, cancellationToken).ConfigureAwait(false);
         if (!connected)
         {
-            return (false, null, "Nie można połączyć się z aplikacją Discord (upewnij się, że Discord Desktop jest włączony).");
+            return (false, null, ServiceText.Of("DiscordUnreachable"));
         }
 
         try
@@ -827,12 +828,12 @@ public sealed class DiscordService : IDiscordService
 
             if (!authData.HasValue || authData.Value.ValueKind != JsonValueKind.Object)
             {
-                return (false, null, "Discord odrzucił żądanie autoryzacji lub użytkownik anulował zgłoszenie.");
+                return (false, null, ServiceText.Of("DiscordAuthRefused"));
             }
 
             if (!authData.Value.TryGetProperty("code", out var codeProp) || codeProp.ValueKind != JsonValueKind.String)
             {
-                return (false, null, "Nie otrzymano kodu autoryzacyjnego z Discorda.");
+                return (false, null, ServiceText.Of("DiscordNoCode"));
             }
 
             string code = codeProp.GetString()!;
@@ -859,13 +860,13 @@ public sealed class DiscordService : IDiscordService
             if (!resp.IsSuccessStatusCode)
             {
                 LogMessage?.Invoke($"[Discord] Błąd wymiany tokenu OAuth2: {resp.StatusCode} - {respContent}");
-                return (false, null, $"Błąd wymiany tokenu ({resp.StatusCode}): {respContent}");
+                return (false, null, ServiceText.Of("DiscordToken", resp.StatusCode, respContent));
             }
 
             using var doc = JsonDocument.Parse(respContent);
             if (!doc.RootElement.TryGetProperty("access_token", out var tokenProp) || tokenProp.ValueKind != JsonValueKind.String)
             {
-                return (false, null, "Odpowiedź Discord OAuth2 nie zawierała pola access_token.");
+                return (false, null, ServiceText.Of("DiscordNoToken"));
             }
 
             string accessToken = tokenProp.GetString()!;
@@ -880,7 +881,7 @@ public sealed class DiscordService : IDiscordService
                 return (true, accessToken, null);
             }
 
-            return (false, null, "Uwierzytelnienie sesji IPC uzyskanym tokenem nie powiodło się.");
+            return (false, null, ServiceText.Of("DiscordSession"));
         }
         catch (Exception ex)
         {
@@ -1096,7 +1097,7 @@ public sealed class DiscordService : IDiscordService
 
         if (string.IsNullOrWhiteSpace(jsonPayload))
         {
-            errorMessage = "Pusta odpowiedź Handshake.";
+            errorMessage = ServiceText.Of("DiscordHandshakeEmpty");
             return false;
         }
 
@@ -1118,7 +1119,7 @@ public sealed class DiscordService : IDiscordService
                 }
                 else
                 {
-                    errorMessage = "Zwrócono zdarzenie ERROR z Discord IPC.";
+                    errorMessage = ServiceText.Of("DiscordHandshakeError");
                 }
                 return false;
             }

@@ -40,7 +40,7 @@ public sealed class MacroStore
             catch
             {
                 // Uszkodzony plik: zachowujemy kopię do ręcznego odzyskania i startujemy z pustą biblioteką.
-                try { File.Copy(_path, _path + ".corrupt", overwrite: true); } catch { }
+                try { File.Copy(_path, _path + ".corrupt", overwrite: true); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 return new MacroLibrary();
             }
         }
@@ -59,7 +59,7 @@ public sealed class MacroStore
             }
             finally
             {
-                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                try { if (File.Exists(tmp)) File.Delete(tmp); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
         }
     }

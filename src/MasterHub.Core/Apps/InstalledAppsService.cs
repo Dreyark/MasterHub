@@ -177,7 +177,7 @@ public sealed class StartMenuSource : IInstalledAppSource
                     name.Contains("Documentation", StringComparison.OrdinalIgnoreCase)) continue;
 
                 string? target = null;
-                try { target = _resolveShortcut(lnk); } catch { }
+                try { target = _resolveShortcut(lnk); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 if (string.IsNullOrWhiteSpace(target) || !target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
 
                 yield return new InstalledApp($"startmenu:{name.ToLowerInvariant()}", name, InstalledAppKind.StartMenu, lnk, target);
@@ -216,7 +216,7 @@ public sealed class StoreAppsSource : IInstalledAppSource
         var output = process.StandardOutput.ReadToEndAsync();
         if (!process.WaitForExit(20_000))
         {
-            try { process.Kill(true); } catch { }
+            try { process.Kill(true); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             return "";
         }
         return output.GetAwaiter().GetResult();
@@ -240,7 +240,7 @@ public sealed class SteamSource : IInstalledAppSource
         string vdf = Path.Combine(_steamRoot, "steamapps", "libraryfolders.vdf");
         if (File.Exists(vdf))
         {
-            try { libraries.AddRange(InstalledAppParsers.ParseSteamLibraryFolders(File.ReadAllText(vdf))); } catch { }
+            try { libraries.AddRange(InstalledAppParsers.ParseSteamLibraryFolders(File.ReadAllText(vdf))); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -259,7 +259,7 @@ public sealed class SteamSource : IInstalledAppSource
                     string id = Path.GetFileNameWithoutExtension(manifest)["appmanifest_".Length..];
                     app = InstalledAppParsers.ParseSteamManifest(text, FindCover(id));
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 if (app != null) yield return app;
             }
         }
@@ -284,7 +284,7 @@ public sealed class SteamSource : IInstalledAppSource
             if (Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) is string p && Directory.Exists(p))
                 return p.Replace('/', Path.DirectorySeparatorChar);
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         string fallback = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam");
         return Directory.Exists(fallback) ? fallback : null;
@@ -313,7 +313,7 @@ public sealed class EpicSource : IInstalledAppSource
         {
             cancellationToken.ThrowIfCancellationRequested();
             InstalledApp? app = null;
-            try { app = InstalledAppParsers.ParseEpicManifest(File.ReadAllText(file)); } catch { }
+            try { app = InstalledAppParsers.ParseEpicManifest(File.ReadAllText(file)); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             if (app != null) yield return app;
         }
     }
@@ -340,7 +340,7 @@ public sealed class GogSource : IInstalledAppSource
                 using var key = games.OpenSubKey(id);
                 if (key != null) app = InstalledAppParsers.ParseGogGame(v => key.GetValue(v)?.ToString());
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             if (app != null) yield return app;
         }
     }

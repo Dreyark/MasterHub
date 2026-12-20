@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:MasterHub.Avalonia.Views.Controls"
+             xmlns:vm="using:MasterHub.Avalonia.ViewModels"
+             xmlns:loc="using:MasterHub.Avalonia.Localization"
+             xmlns:conv="using:MasterHub.Avalonia.Converters"
+             x:Class="MasterHub.Avalonia.Views.Inspector.KeyMultiStateSettingsView"
+             x:DataType="vm:KeyItemViewModel">
+    <!-- Stany klawisza: naciśnięcie wykonuje akcję pokazywanego stanu i pokazuje następny -->
+    <StackPanel Spacing="8">
+        <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{loc:Loc States_Header}" Classes="h3" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="actionBtn" Content="{loc:Loc States_Add}" Command="{Binding AddStateCommand}" IsEnabled="{Binding CanAddState}" />
+        </Grid>
+        <TextBlock Text="{loc:Loc States_Hint}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
+
+        <ItemsControl ItemsSource="{Binding StateItems}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="8" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:StateStepItemViewModel">
+                    <Border Classes="inspectorSection" Padding="10">
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
+                                <TextBlock Text="{Binding Header}" Classes="caption" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Classes="pillBtn" Padding="10,3" Classes.active="{Binding IsCurrent}" Content="{loc:Loc States_Show}"
+                                        Command="{Binding $parent[UserControl].((vm:KeyItemViewModel)DataContext).ShowStateCommand}" CommandParameter="{Binding}" />
+                                <Button Grid.Column="2" Classes="iconBtn" Padding="6" ToolTip.Tip="{loc:Loc States_MoveUp}" IsEnabled="{Binding CanMoveUp}"
+                                        Command="{Binding $parent[UserControl].((vm:KeyItemViewModel)DataContext).MoveStateUpCommand}" CommandParameter="{Binding}">
+                                    <PathIcon Data="{StaticResource IconArrowUp}" Width="12" Height="12" />
+                                </Button>
+                                <Button Grid.Column="3" Classes="iconBtn" Padding="6" ToolTip.Tip="{loc:Loc States_Remove}"
+                                        IsEnabled="{Binding $parent[UserControl].((vm:KeyItemViewModel)DataContext).CanRemoveState}"
+                                        Command="{Binding $parent[UserControl].((vm:KeyItemViewModel)DataContext).RemoveStateCommand}" CommandParameter="{Binding}">
+                                    <PathIcon Data="{StaticResource IconTrash}" Width="12" Height="12" />
+                                </Button>
+                            </Grid>
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                <PathIcon Data="{Binding Action, Converter={x:Static ctl:IconConverters.ByAction}}" Width="18" Height="18"
+                                          Foreground="{StaticResource AccentPrimaryBrush}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{Binding ActionName, Converter={x:Static conv:StripLeadingSymbolConverter.Instance}}"
+                                           FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <Button Grid.Column="2" Classes="pillBtn" Padding="10,4" Content="{loc:Loc Gesture_ChangeAction}" Click="OnChooseActionClick" />
+                            </Grid>
+                            <TextBox Text="{Binding Parameter}" PlaceholderText="{loc:Loc Gesture_ParameterHint}" IsVisible="{Binding ShowsParameter}" />
+                            <TextBox Text="{Binding Title}" PlaceholderText="{loc:Loc States_TitleHint}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Image Source="{Binding Picture}" Width="28" Height="28" IsVisible="{Binding HasPicture}" />
+                                <Button Classes="pillBtn" Padding="10,4" Content="{loc:Loc States_Picture}" Click="OnChoosePictureClick" />
+                                <Button Classes="iconBtn" Padding="6" ToolTip.Tip="{loc:Loc States_PictureRemove}" IsVisible="{Binding HasPicture}" Click="OnRemovePictureClick">
+                                    <PathIcon Data="{StaticResource IconTrash}" Width="12" Height="12" />
+                                </Button>
+                            </StackPanel>
+                            <TextBlock Text="{Binding PictureError}" Classes="dim" FontSize="10.5" TextWrapping="Wrap"
+                                       IsVisible="{Binding PictureError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <Grid ColumnDefinitions="Auto,Auto,12,Auto,Auto" ColumnSpacing="6">
+                                <CheckBox Grid.Column="0" IsChecked="{Binding UseBackground}" Content="{loc:Loc Look_Background}" />
+                                <ColorPicker Grid.Column="1" Color="{Binding BackgroundColor}" IsAlphaEnabled="False" IsEnabled="{Binding UseBackground}" />
+                                <CheckBox Grid.Column="3" IsChecked="{Binding UseTextColor}" Content="{loc:Loc Look_TextColor}" />
+                                <ColorPicker Grid.Column="4" Color="{Binding TextColor}" IsAlphaEnabled="False" IsEnabled="{Binding UseTextColor}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

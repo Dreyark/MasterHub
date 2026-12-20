@@ -175,7 +175,7 @@ public sealed class WindowsInputHooks : IInputEventSource
     {
         if (msg == WM_INPUT)
         {
-            try { OnRawInput(lParam); } catch { }
+            try { OnRawInput(lParam); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
         return DefWindowProcW(hWnd, msg, wParam, lParam);
     }

@@ -38,6 +38,12 @@ public interface IProfileService
     string ExportProfileToJson(string profileId);
     void ExportProfileToFile(string profileId, string filePath);
     ProfileModel ImportProfileFromJson(string json);
+
+    /// <summary>
+    /// What every import does to a profile before it is used (credentials removed, id and name that collide with none, 15 keys
+    /// and a page), without saving it: for a profile that is tried on the deck first. A backup snapshot is taken.
+    /// </summary>
+    ProfileModel PrepareImport(ProfileModel profile);
     ProfileModel ImportProfileFromFile(string filePath);
 
     // --- INTEGRACJA DISCORD ---

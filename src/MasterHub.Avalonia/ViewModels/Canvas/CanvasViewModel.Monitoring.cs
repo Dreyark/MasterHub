@@ -178,7 +178,7 @@ public partial class CanvasViewModel
                         await _discordService.ConnectAsync(dc.ClientId, dc.AccessToken);
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             });
         }
         if (!_obsService.IsConnected)
@@ -202,7 +202,7 @@ public partial class CanvasViewModel
                         }
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             });
         }
         if (!_twitchService.IsConnected)
@@ -217,7 +217,7 @@ public partial class CanvasViewModel
                         await _twitchService.ConnectAsync(twitch.Channel, twitch.OAuthToken, twitch.BotUsername, twitch.ClientId);
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             });
         }
         if (!_kickService.IsConnected)
@@ -232,7 +232,7 @@ public partial class CanvasViewModel
                         await _kickService.ConnectAsync(kick.Channel, kick.AuthToken, kick.BotUsername);
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             });
         }
     }

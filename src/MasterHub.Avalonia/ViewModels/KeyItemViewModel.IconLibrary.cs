@@ -19,6 +19,7 @@ public partial class KeyItemViewModel
             {
                 _iconPicker = new IconPickerViewModel();
                 _iconPicker.Picked += (name, tint) => ApplyLibraryIcon(name, tint);
+                _iconPicker.PickedPicture += path => ApplyPackIcon(path);
             }
             return _iconPicker;
         }
@@ -44,6 +45,22 @@ public partial class KeyItemViewModel
         }
         if (path == null) return false;
 
+        SetIconPicture(path);
+        return true;
+    }
+
+    /// <summary>Puts a picture of an icon pack on the key: copied into the media store, so the key outlives the pack.</summary>
+    public bool ApplyPackIcon(string file, IMediaStore? store = null)
+    {
+        store ??= App.Services?.GetService<IMediaStore>() ?? new MediaStore();
+        if (store.Import(file) is not { } path) return false;
+
+        SetIconPicture(path);
+        return true;
+    }
+
+    private void SetIconPicture(string path)
+    {
         MediaValidationMessage = null;
         if (SelectedEditState == 1)
         {
@@ -57,6 +74,5 @@ public partial class KeyItemViewModel
         }
         NotifyCurrentEditProperties();
         ActionChangedCallback?.Invoke(this);
-        return true;
     }
 }

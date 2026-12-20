@@ -1,0 +1,58 @@
+{
+  "id": "windows-explorer",
+  "version": 1,
+  "ledColor": "#F5B942",
+  "exes": [],
+  "checked": "2026-12-19",
+  "sources": [
+    "https://support.microsoft.com/en-us/windows/keyboard-shortcuts-in-windows-dcc61a57-8ff0-cffe-9796-cb9706c75eec"
+  ],
+  "name": {
+    "en": "File Explorer",
+    "pl": "Eksplorator plików",
+    "de": "Datei-Explorer",
+    "es": "Explorador de archivos",
+    "fr": "Explorateur de fichiers",
+    "ja": "エクスプローラー"
+  },
+  "description": {
+    "en": "New folder, moving between folders, rename, copy and paste, properties and the preview pane.",
+    "pl": "Nowy folder, poruszanie się po folderach, zmiana nazwy, kopiuj i wklej, właściwości i okienko podglądu.",
+    "de": "Neuer Ordner, Ordner wechseln, umbenennen, kopieren und einfügen, Eigenschaften und Vorschaufenster.",
+    "es": "Nueva carpeta, moverse entre carpetas, cambiar nombre, copiar y pegar, propiedades y panel de vista previa.",
+    "fr": "Nouveau dossier, navigation, renommer, copier et coller, propriétés et volet de visualisation.",
+    "ja": "新しいフォルダー、フォルダー間の移動、名前の変更、コピーと貼り付け、プロパティ、プレビューウィンドウ。"
+  },
+  "keys": [
+    {"index": 0, "action": "Hotkey", "parameter": "Win+E", "title": "EXPLORER", "background": "#1B2A3D"},
+    {"index": 1, "action": "Hotkey", "parameter": "Ctrl+N", "title": "NEW WINDOW", "background": "#1B2A3D"},
+    {"index": 2, "action": "Hotkey", "parameter": "Ctrl+Shift+N", "title": "NEW FOLDER", "background": "#1B2A3D"},
+    {"index": 3, "action": "Hotkey", "parameter": "Alt+Up", "title": "UP", "background": "#1F3A2E"},
+    {"index": 4, "action": "Hotkey", "parameter": "F5", "title": "REFRESH", "background": "#1F3A2E"},
+    {"index": 5, "action": "Hotkey", "parameter": "Alt+Left", "title": "BACK", "background": "#1F3A2E"},
+    {"index": 6, "action": "Hotkey", "parameter": "Alt+Right", "title": "FORWARD", "background": "#1F3A2E"},
+    {"index": 7, "action": "Hotkey", "parameter": "F2", "title": "RENAME", "background": "#262A40"},
+    {"index": 8, "action": "Hotkey", "parameter": "Alt+Enter", "title": "PROPERTIES", "background": "#262A40"},
+    {"index": 9, "action": "Hotkey", "parameter": "Alt+P", "title": "PREVIEW", "background": "#262A40"},
+    {"index": 10, "action": "Hotkey", "parameter": "Ctrl+C", "title": "COPY", "background": "#2A2A3A"},
+    {"index": 11, "action": "Hotkey", "parameter": "Ctrl+X", "title": "CUT", "background": "#2A2A3A"},
+    {"index": 12, "action": "Hotkey", "parameter": "Ctrl+V", "title": "PASTE", "background": "#2A2A3A"},
+    {"index": 13, "action": "Hotkey", "parameter": "Ctrl+Z", "title": "UNDO", "background": "#2A2A3A"},
+    {"index": 14, "action": "Hotkey", "parameter": "Ctrl+D", "title": "DELETE", "background": "#4A2226"}
+  ],
+  "controls": [
+    {"control": "faders.0", "action": "MasterPlayback"},
+    {"control": "faders.1", "action": "MasterRecording"},
+    {"control": "faders.2", "action": "ForegroundApp"},
+    {"control": "faders.3", "action": "EverythingElse"},
+    {"control": "knobs.0", "action": "MasterVolume"},
+    {"control": "knobs.0:press", "action": "MasterMute"},
+    {"control": "knobs.1", "action": "MediaTrack"},
+    {"control": "knobs.1:press", "action": "MediaPlayPause"},
+    {"control": "knobs.2", "action": "ScrollVertical"},
+    {"control": "rollers.0", "action": "ScrollVertical"},
+    {"control": "rollers.1", "action": "MasterVolume"},
+    {"control": "dial", "action": "MasterVolume"},
+    {"control": "dial:press", "action": "MediaPlayPause"}
+  ]
+}

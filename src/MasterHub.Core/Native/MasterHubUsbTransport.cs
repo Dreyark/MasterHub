@@ -228,7 +228,7 @@ public sealed class MasterHubDeviceHandle : IDisposable
                     {
                         ReportReceived?.Invoke(packet);
                     }
-                    catch { }
+                    catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 }
             }
         }
@@ -658,7 +658,7 @@ public sealed class MasterHubDeviceHandle : IDisposable
             }
             _readThread.Join(500);
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         if (_writeEvent != IntPtr.Zero)
         {

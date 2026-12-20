@@ -26,6 +26,7 @@ public sealed partial class LocalApiServer
         var validation = ProfileValidator.Validate(new List<ControlChange> { change }, 1, assistant);
         if (change.Clear) validation.Errors.Add("controls[0]: a preview shows a key; 'clear' has nothing to draw.");
         if (ProfileValidator.ParseOtherControl(change.Control) != null) validation.Errors.Add("controls[0].control: a preview shows a key (keys.N).");
+        ResolveImages(new List<ControlChange> { change }, validation);
         if (!validation.IsValid)
             return (422, new { error = "validation failed – nothing was drawn", errors = validation.Errors, warnings = validation.Warnings });
 
@@ -56,7 +57,7 @@ public static class KeyPreview
         int number = (ProfileValidator.ParseKeyIndex(change.Control) ?? 0) + 1;
 
         byte[] jpeg = ButtonImageRenderer.RenderCustomKeyJpeg(
-            action, number, change.Title, change.Subtitle, change.BackgroundColorHex, change.TextColorHex, imagePath: null);
+            action, number, change.Title, change.Subtitle, change.BackgroundColorHex, change.TextColorHex, string.IsNullOrEmpty(change.ImagePath) ? null : change.ImagePath);
 
         using var bitmap = SKBitmap.Decode(jpeg) ?? throw new InvalidOperationException("the key picture could not be read back");
         using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);

@@ -1,0 +1,60 @@
+{
+  "id": "zoom-meetings",
+  "version": 1,
+  "ledColor": "#2D8CFF",
+  "exes": [
+    "Zoom"
+  ],
+  "checked": "2026-12-19",
+  "sources": [
+    "https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0067050"
+  ],
+  "name": {
+    "en": "Zoom meetings",
+    "pl": "Spotkania Zoom",
+    "de": "Zoom-Meetings",
+    "es": "Reuniones de Zoom",
+    "fr": "Réunions Zoom",
+    "ja": "Zoom ミーティング"
+  },
+  "description": {
+    "en": "Microphone, camera, screen sharing, chat, participants, views and recording. Zoom must be the window in front.",
+    "pl": "Mikrofon, kamera, udostępnianie ekranu, czat, uczestnicy, widoki i nagrywanie. Okno Zoom musi być na wierzchu.",
+    "de": "Mikrofon, Kamera, Bildschirmfreigabe, Chat, Teilnehmer, Ansichten und Aufnahme. Zoom muss im Vordergrund sein.",
+    "es": "Micrófono, cámara, compartir pantalla, chat, participantes, vistas y grabación. Zoom debe estar en primer plano.",
+    "fr": "Micro, caméra, partage d’écran, chat, participants, vues et enregistrement. Zoom doit être au premier plan.",
+    "ja": "マイク、カメラ、画面共有、チャット、参加者、表示切替、録画。Zoom を最前面にしてください。"
+  },
+  "keys": [
+    {"index": 0, "action": "Hotkey", "parameter": "Alt+A", "title": "MIC", "background": "#1F3A2E"},
+    {"index": 1, "action": "Hotkey", "parameter": "Alt+V", "title": "VIDEO", "background": "#1F3A2E"},
+    {"index": 2, "action": "Hotkey", "parameter": "Alt+S", "title": "SHARE", "background": "#1F3A2E"},
+    {"index": 3, "action": "Hotkey", "parameter": "Alt+T", "title": "PAUSE SHARE", "background": "#1F3A2E"},
+    {"index": 4, "action": "Hotkey", "parameter": "Alt+Q", "title": "LEAVE", "background": "#4A2226"},
+    {"index": 5, "action": "Hotkey", "parameter": "Alt+H", "title": "CHAT", "background": "#1B2A3D"},
+    {"index": 6, "action": "Hotkey", "parameter": "Alt+U", "title": "PEOPLE", "background": "#1B2A3D"},
+    {"index": 7, "action": "Hotkey", "parameter": "Alt+Y", "title": "RAISE HAND", "background": "#1B2A3D"},
+    {"index": 8, "action": "Hotkey", "parameter": "Alt+F1", "title": "SPEAKER", "background": "#1B2A3D"},
+    {"index": 9, "action": "Hotkey", "parameter": "Alt+F2", "title": "GALLERY", "background": "#1B2A3D"},
+    {"index": 10, "action": "Hotkey", "parameter": "Alt+R", "title": "RECORD", "background": "#262A40"},
+    {"index": 11, "action": "Hotkey", "parameter": "Alt+C", "title": "CLOUD REC", "background": "#262A40"},
+    {"index": 12, "action": "Hotkey", "parameter": "Alt+P", "title": "PAUSE REC", "background": "#262A40"},
+    {"index": 13, "action": "Hotkey", "parameter": "Alt+N", "title": "CAMERA", "background": "#262A40"},
+    {"index": 14, "action": "Hotkey", "parameter": "Alt+F", "title": "FULLSCREEN", "background": "#262A40"}
+  ],
+  "controls": [
+    {"control": "faders.0", "action": "MasterPlayback"},
+    {"control": "faders.1", "action": "MasterRecording"},
+    {"control": "faders.2", "action": "ForegroundApp"},
+    {"control": "faders.3", "action": "EverythingElse"},
+    {"control": "knobs.0", "action": "MasterVolume"},
+    {"control": "knobs.0:press", "action": "MasterMute"},
+    {"control": "knobs.1", "action": "MediaTrack"},
+    {"control": "knobs.1:press", "action": "MediaPlayPause"},
+    {"control": "knobs.2", "action": "ScrollVertical"},
+    {"control": "rollers.0", "action": "ScrollVertical"},
+    {"control": "rollers.1", "action": "MasterVolume"},
+    {"control": "dial", "action": "MasterVolume"},
+    {"control": "dial:press", "action": "MediaPlayPause"}
+  ]
+}

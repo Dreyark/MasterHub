@@ -231,11 +231,11 @@ public partial class ActionStorePageViewModel : ObservableObject
 
             var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "Wybierz wtyczkę Stream Deck",
+                Title = MasterHub.Core.Localization.LocalizationService.Instance.GetString("Store_PickPlugin", "Choose a Stream Deck plugin"),
                 AllowMultiple = false,
                 FileTypeFilter = new[]
                 {
-                    new FilePickerFileType("Wtyczka Stream Deck (*.streamDeckPlugin, *.zip)")
+                    new FilePickerFileType(MasterHub.Core.Localization.LocalizationService.Instance.GetString("Store_PluginFileType", "Stream Deck plugin (*.streamDeckPlugin, *.zip)"))
                     {
                         Patterns = new[] { "*.streamDeckPlugin", "*.zip" }
                     }
@@ -254,13 +254,13 @@ public partial class ActionStorePageViewModel : ObservableObject
                 }
                 else
                 {
-                    StatusMessage = "Błąd: Nie udało się zainstalować wtyczki (nieprawidłowy format lub brak manifestu).";
+                    StatusMessage = MasterHub.Core.Localization.LocalizationService.Instance.GetString("Store_InstallInvalid", "The plugin could not be installed: the file is not a plugin or has no manifest.");
                 }
             }
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Błąd instalacji: {ex.Message}";
+            StatusMessage = string.Format(MasterHub.Core.Localization.LocalizationService.Instance.GetString("Store_InstallError", "Installation error: {0}"), ex.Message);
         }
     }
 
@@ -273,7 +273,7 @@ public partial class ActionStorePageViewModel : ObservableObject
             Directory.CreateDirectory(path);
             Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     [RelayCommand]

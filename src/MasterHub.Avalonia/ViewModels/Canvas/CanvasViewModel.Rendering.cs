@@ -66,9 +66,9 @@ public partial class CanvasViewModel
             bool isStateActive = (key.IsActiveToggleState || key.IsPressed);
             string effectiveMedia = (isStateActive && key.HasActiveImage)
                 ? key.ActiveImagePath
-                : key.ImagePath;
+                : key.CurrentStateStep?.ImagePath ?? key.ImagePath;
 
-            if (!MediaValidationService.IsAnimatedOrVideo(effectiveMedia)) return;
+            if (!MediaValidationService.IsAnimatedOrVideo(effectiveMedia) && WantedMotion(key) == MasterHub.Core.Profiles.KeyMotionKind.None) return;
 
             key.SetRenderedJpeg(jpeg);
         });
@@ -81,6 +81,7 @@ public partial class CanvasViewModel
         UpdateMonitoringDemand();
         UpdateKeyMonitoringValue(key);
         RenderKeyVisual(key, sendToHardware: true);
+        RefreshOtherMovingKeys(key);
         ScheduleAutoSave();
     }
 
@@ -95,26 +96,39 @@ public partial class CanvasViewModel
 
         try
         {
-            bool isStateActive = (key.IsActiveToggleState || key.IsPressed);
+            SyncStateIndex(key);
+            RefreshAppStatusKey(key);
+            var state = key.CurrentStateStep;
+            // a state has its own look; the on/off memory of an action it ran earlier must not change it
+            bool isToggled = state == null && key.IsActiveToggleState;
+            bool isStateActive = (isToggled || key.IsPressed);
+            // a state may have a picture of its own; it fills the key, whatever the fit of the key's picture is
+            string? statePicture = state?.ImagePath;
+            string picture = statePicture ?? key.ImagePath;
+            string fit = statePicture != null ? "Cover" : key.ImageFitMode;
+            int zoom = statePicture != null ? 100 : key.ImageScale;
+            int panX = statePicture != null ? 0 : key.ImageOffsetX;
+            int panY = statePicture != null ? 0 : key.ImageOffsetY;
+
             string effectiveMedia = (isStateActive && key.HasActiveImage)
                 ? key.ActiveImagePath
-                : key.ImagePath;
+                : picture;
 
             string effectiveFit = (isStateActive && key.HasActiveImage)
                 ? key.ActiveImageFitMode
-                : key.ImageFitMode;
+                : fit;
 
             int effectiveScale = (isStateActive && key.HasActiveImage)
                 ? key.ActiveImageScale
-                : key.ImageScale;
+                : zoom;
 
             int effectiveOffX = (isStateActive && key.HasActiveImage)
                 ? key.ActiveImageOffsetX
-                : key.ImageOffsetX;
+                : panX;
 
             int effectiveOffY = (isStateActive && key.HasActiveImage)
                 ? key.ActiveImageOffsetY
-                : key.ImageOffsetY;
+                : panY;
 
             if (MediaValidationService.IsAnimatedOrVideo(effectiveMedia))
             {
@@ -122,11 +136,17 @@ public partial class CanvasViewModel
                 return;
             }
 
-            _animatedKeyRenderer.StopAnimation(key.Index);
+            var motion = MotionFor(key);
+            if (motion == MasterHub.Core.Profiles.KeyMotionKind.None) _animatedKeyRenderer.StopAnimation(key.Index);
 
             // T-12: a rule that holds may replace the label; "{cpu}"-style tokens are filled in every label
-            string? baseTitle = key.AppliedLook.Title ?? key.TimerTitleOverride ?? FillTokens(key.CustomTitle);
-            string? baseSubtitle = key.AppliedLook.Subtitle ?? FillTokens(key.GetEffectiveSubtitle());
+            string? stateTitle = state == null ? null
+                : KeyItemViewModel.NotEmpty(FillTokens(state.Title)) ?? KeyItemViewModel.NotEmpty(FillTokens(key.CustomTitle))
+                  ?? (state.Action == DeckActionType.None && statePicture == null ? (key.StateIndex % key.MultiState.States.Count + 1).ToString() : null);
+            string? baseTitle = key.AppliedLook.Title ?? key.AppStatusTitle ?? key.TimerTitleOverride ?? (state == null ? FillTokens(key.CustomTitle) : stateTitle);
+            string? baseSubtitle = key.AppliedLook.Subtitle ?? key.AppStatusSubtitle ?? KeyItemViewModel.NotEmpty(FillTokens(state?.Subtitle)) ?? FillTokens(key.GetEffectiveSubtitle());
+            // a state without its own label looks like its action (icon and name)
+            var drawnAction = state is { Action: not DeckActionType.None } ? state.Action : key.AssignedAction;
             string? activeTitle = FillTokens(key.ActiveCustomTitle);
             string? activeSubtitle = FillTokens(key.ActiveCustomSubtitle);
 
@@ -139,18 +159,18 @@ public partial class CanvasViewModel
                 : baseSubtitle;
 
             byte[] RenderCustom() => ButtonImageRenderer.RenderCustomKeyJpeg(
-                    key.AssignedAction,
+                    drawnAction,
                     key.Number,
                     effectiveTitle,
                     effectiveSubtitle,
                     key.RenderBackgroundHex,
                     key.RenderTextColorHex,
-                    key.ImagePath,
+                    picture,
                     key.FontFamily,
                     key.FontSize,
                     key.IsPressed,
                     key.ActiveImagePath,
-                    key.IsActiveToggleState,
+                    isToggled,
                     key.RenderSubtitleColorHex,
                     key.IsBold,
                     key.IsItalic,
@@ -160,10 +180,10 @@ public partial class CanvasViewModel
                     key.ActiveBackgroundColorHex,
                     key.ActiveTextColorHex,
                     key.ActiveSubtitleColorHex,
-                    key.ImageFitMode,
-                    key.ImageScale,
-                    key.ImageOffsetX,
-                    key.ImageOffsetY,
+                    fit,
+                    zoom,
+                    panX,
+                    panY,
                     key.ActiveImageFitMode,
                     key.ActiveImageScale,
                     key.ActiveImageOffsetX,
@@ -188,7 +208,8 @@ public partial class CanvasViewModel
                     subtitleAlignment: key.SubtitleAlignment,
                     subtitleVerticalPosition: key.SubtitleVerticalPosition,
                     subtitleOffsetX: key.SubtitleOffsetX,
-                    subtitleOffsetY: key.SubtitleOffsetY);
+                    subtitleOffsetY: key.SubtitleOffsetY,
+                    style: key.ToStyle());
 
             byte[] jpeg;
             if (key.AssignedAction == DeckActionType.StreamDeckPluginAction)
@@ -222,6 +243,12 @@ public partial class CanvasViewModel
             }
 
             if (key.LastActionFailed) jpeg = ButtonImageRenderer.WithFailureCorner(jpeg); // T-07: red corner until a press succeeds
+
+            if (motion != MasterHub.Core.Profiles.KeyMotionKind.None && sendToHardware)
+            {
+                PlayMotion(key, jpeg, motion);   // sends the frames itself
+                return;
+            }
 
             if (!_isUiSuspended)
             {

@@ -19,10 +19,29 @@ public static partial class ButtonImageRenderer
             return GetBlankJpeg();
         }
 
-        string subText = !string.IsNullOrEmpty(title) ? title : (isPressed ? "KLIK" : "");
+        string subText = !string.IsNullOrEmpty(title) ? title : (isPressed ? Word("Click") : "");
         string key = $"num:{buttonNumber}:{subText}:{isPressed}";
 
         return s_cache.GetOrAdd(key, _ => CreateButtonJpeg(buttonNumber, subText, isPressed));
+    }
+
+    /// <summary>
+    /// The size at which the longest word of an automatically sized label stays whole (the font comes back with that size).
+    /// A word that would not fit even at the smallest readable size keeps the normal one and is broken as before.
+    /// </summary>
+    public static float SizeForWholeWords(string text, SKFont font, float maxWidth)
+    {
+        float size = font.Size;
+        var words = (text ?? "").Split(new[] { ' ', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) return size;
+
+        string widest = words.OrderByDescending(w => font.MeasureText(w)).First();
+        // Japanese and Chinese run without spaces and stay readable only when they are larger
+        float smallest = widest.Any(c => c >= '\u2E80') ? 11f : 7.5f;
+
+        while (font.MeasureText(widest) > maxWidth && font.Size - 0.5f >= smallest) font.Size -= 0.5f;
+        if (font.MeasureText(widest) > maxWidth) font.Size = size;
+        return font.Size;
     }
 
     private static bool IsEmojiOrSymbol(string s)
@@ -212,8 +231,8 @@ public static partial class ButtonImageRenderer
                 IsDither = true
             };
 
-            canvas.DrawText(icon, ButtonWidth / 2f, 37, SKTextAlign.Center, fontBig, iconOutline);
-            canvas.DrawText(icon, ButtonWidth / 2f, 37, SKTextAlign.Center, fontBig, iconPaint);
+            DrawWord(canvas, icon, ButtonWidth / 2f, 37, SKTextAlign.Center, fontBig, iconOutline);
+            DrawWord(canvas, icon, ButtonWidth / 2f, 37, SKTextAlign.Center, fontBig, iconPaint);
         }
 
         if (!string.IsNullOrEmpty(subText))
@@ -236,8 +255,8 @@ public static partial class ButtonImageRenderer
                 IsDither = true
             };
 
-            canvas.DrawText(subText, ButtonWidth / 2f, 56, SKTextAlign.Center, fontSmall, subOutline);
-            canvas.DrawText(subText, ButtonWidth / 2f, 56, SKTextAlign.Center, fontSmall, subPaint);
+            DrawWord(canvas, subText, ButtonWidth / 2f, 56, SKTextAlign.Center, fontSmall, subOutline);
+            DrawWord(canvas, subText, ButtonWidth / 2f, 56, SKTextAlign.Center, fontSmall, subPaint);
         }
 
         canvas.Restore();

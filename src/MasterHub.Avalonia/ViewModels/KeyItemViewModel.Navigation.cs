@@ -52,6 +52,8 @@ public partial class KeyItemViewModel
         }
     }
 
+    private static string PageOption(int number) => string.Format(MasterHub.Core.Localization.LocalizationService.Instance.GetString("Default_PageName", "Page {0}"), number);
+
     public IReadOnlyList<string> AvailablePages
     {
         get
@@ -60,9 +62,9 @@ public partial class KeyItemViewModel
             var activeProf = profileService?.GetActiveProfile();
             if (activeProf?.Pages != null && activeProf.Pages.Count > 0)
             {
-                return activeProf.Pages.Select((p, idx) => $"Strona {idx + 1}").ToList();
+                return activeProf.Pages.Select((p, idx) => PageOption(idx + 1)).ToList();
             }
-            return new[] { "Strona 1" };
+            return new[] { PageOption(1) };
         }
     }
 
@@ -75,9 +77,11 @@ public partial class KeyItemViewModel
                 var match = AvailablePages.FirstOrDefault(p => p.Equals(ActionParameter, StringComparison.OrdinalIgnoreCase));
                 if (match != null) return match;
 
-                if (int.TryParse(ActionParameter, out int idx) && idx >= 1 && idx <= AvailablePages.Count)
+                // "3", or a choice saved while the app spoke another language ("Strona 3")
+                var number = System.Text.RegularExpressions.Regex.Match(ActionParameter, @"\d+");
+                if (number.Success && int.TryParse(number.Value, out int idx) && idx >= 1 && idx <= AvailablePages.Count)
                 {
-                    return $"Strona {idx}";
+                    return PageOption(idx);
                 }
             }
             return null;
@@ -160,7 +164,7 @@ public partial class KeyItemViewModel
             string target = !string.IsNullOrWhiteSpace(FolderNameInput) ? FolderNameInput.Trim() : ActionParameter.Trim();
             if (string.IsNullOrWhiteSpace(target))
             {
-                target = "Nowy Folder";
+                target = MasterHub.Core.Localization.LocalizationService.Instance.GetString("Default_FolderName", "New folder");
                 FolderNameInput = target;
             }
             RenameOrEnsureFolderInProfile("", target);

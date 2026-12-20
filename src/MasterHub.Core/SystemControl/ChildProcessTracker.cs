@@ -58,7 +58,7 @@ public static class ChildProcessTracker
         {
             AssignProcessToJobObject(s_jobHandle, process.Handle);
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]

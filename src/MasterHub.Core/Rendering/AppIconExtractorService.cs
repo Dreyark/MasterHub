@@ -103,7 +103,7 @@ public partial class AppIconExtractorService : IAppIconExtractorService
                     }
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
         else if (ext == ".lnk")
         {
@@ -124,7 +124,7 @@ public partial class AppIconExtractorService : IAppIconExtractorService
                 if (!string.IsNullOrWhiteSpace(targetPath) && File.Exists(targetPath))
                     return targetPath;
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         return null;
@@ -165,6 +165,12 @@ public partial class AppIconExtractorService : IAppIconExtractorService
 
     public SKBitmap? ExtractIconBitmap(string targetPathOrUrl, int targetSize = 72)
     {
+        if (IsStoreAppTarget(targetPathOrUrl))
+        {
+            using var icon = ExtractStoreAppIcon(targetPathOrUrl.Trim());
+            return icon == null ? null : ScaleToSquare(icon, targetSize);
+        }
+
         string? resolvedTarget = ResolveEffectiveTarget(targetPathOrUrl);
         if (string.IsNullOrWhiteSpace(resolvedTarget) || !File.Exists(resolvedTarget))
             return null;
@@ -178,7 +184,7 @@ public partial class AppIconExtractorService : IAppIconExtractorService
             {
                 sourceBitmap = SKBitmap.Decode(resolvedTarget);
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
         else if (ext == ".ico")
         {
@@ -217,7 +223,10 @@ public partial class AppIconExtractorService : IAppIconExtractorService
 
         string cacheKey = $"{targetPathOrUrl.Trim().ToLowerInvariant()}_{targetSize}";
         string hash = ComputeHash(cacheKey);
-        string safeName = SanitizeFileName(Path.GetFileNameWithoutExtension(targetPathOrUrl));
+        // "PublisherName.AppName_hash!App": the part before the underscore reads best as a file name
+        string safeName = SanitizeFileName(IsStoreAppTarget(targetPathOrUrl)
+            ? targetPathOrUrl.Trim()[AppsFolderPrefix.Length..].Split('_', '!')[0]
+            : Path.GetFileNameWithoutExtension(targetPathOrUrl));
         if (string.IsNullOrWhiteSpace(safeName)) safeName = "app";
         string cacheFilePath = Path.Combine(_cacheDirectory, $"{safeName}_{hash}.png");
 
@@ -308,7 +317,7 @@ public partial class AppIconExtractorService : IAppIconExtractorService
                     return Path.GetDirectoryName(exeVal.Replace('/', '\\'));
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         try
         {
@@ -321,7 +330,7 @@ public partial class AppIconExtractorService : IAppIconExtractorService
                     return val.Replace('/', '\\');
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         return null;
     }
@@ -356,10 +365,10 @@ public partial class AppIconExtractorService : IAppIconExtractorService
                             }
                         }
                     }
-                    catch { }
+                    catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         return null;
@@ -385,7 +394,7 @@ public partial class AppIconExtractorService : IAppIconExtractorService
                     }
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         foreach (var lib in libraries)
@@ -425,7 +434,7 @@ public partial class AppIconExtractorService : IAppIconExtractorService
                         }
                     }
                 }
-                catch { }
+                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             }
         }
 
@@ -484,7 +493,7 @@ public partial class AppIconExtractorService : IAppIconExtractorService
                 }
             }
         }
-        catch { }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
         return null;
     }

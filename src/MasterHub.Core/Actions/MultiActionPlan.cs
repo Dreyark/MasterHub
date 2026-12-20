@@ -58,7 +58,7 @@ public static class MultiActionPlan
     }
 
     private static bool Allowed(DeckActionType action) =>
-        action is not (DeckActionType.None or DeckActionType.MultiAction or DeckActionType.Delay);
+        action is not (DeckActionType.None or DeckActionType.MultiAction or DeckActionType.MultiState or DeckActionType.Delay);
 
     private static bool TryAction(string text, out DeckActionType action)
     {

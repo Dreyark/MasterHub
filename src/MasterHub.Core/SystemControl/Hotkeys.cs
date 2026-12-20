@@ -57,6 +57,17 @@ public static class HotkeyParser
                 case "left": main = 0x25; break;
                 case "right": main = 0x27; break;
                 case "insert": main = 0x2D; break;
+                case "plus" or "=": main = 0xBB; break;     // the OEM keys, by their US-layout name
+                case "minus" or "-": main = 0xBD; break;
+                case ",": main = 0xBC; break;
+                case ".": main = 0xBE; break;
+                case "/": main = 0xBF; break;
+                case "`": main = 0xC0; break;
+                case ";": main = 0xBA; break;
+                case "'": main = 0xDE; break;
+                case "[": main = 0xDB; break;
+                case "]": main = 0xDD; break;
+                case "\\": main = 0xDC; break;
                 default:
                     if (p.Length >= 2 && p[0] == 'f' && int.TryParse(p[1..], out int f) && f is >= 1 and <= 24) main = (byte)(0x6F + f);
                     else if (p.Length == 1 && char.IsAsciiLetterOrDigit(p[0])) main = (byte)char.ToUpperInvariant(p[0]);

@@ -145,7 +145,7 @@ public partial class ProfileService
         {
             if (PendingDraft == null) return;
             PendingDraft = null;
-            try { if (File.Exists(_draftFilePath)) File.Delete(_draftFilePath); } catch { }
+            try { if (File.Exists(_draftFilePath)) File.Delete(_draftFilePath); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         DraftChanged?.Invoke();
@@ -159,7 +159,7 @@ public partial class ProfileService
         if (_activeDraft != null && _transientActiveProfileId == _activeDraft.Id) _transientActiveProfileId = null;
         _activeDraft = null;
         _activeDraftInfo = null;
-        try { if (File.Exists(_draftFilePath)) File.Delete(_draftFilePath); } catch { }
+        try { if (File.Exists(_draftFilePath)) File.Delete(_draftFilePath); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     /// <summary>Called with <c>_fileLock</c> held.</summary>

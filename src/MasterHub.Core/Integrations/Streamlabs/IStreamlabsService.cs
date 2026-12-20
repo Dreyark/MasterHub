@@ -90,4 +90,16 @@ public interface IStreamlabsService : IDisposable, IAsyncDisposable
     /// Przełącza aktywną scenę w Streamlabs Desktop po nazwie sceny (case-insensitive) lub identyfikatorze (ScenesService.makeSceneActive).
     /// </summary>
     Task<bool> SwitchSceneAsync(string sceneNameOrId, CancellationToken cancellationToken = default);
+
+    /// <summary>Connects with these settings unless a connection is already open.</summary>
+    Task<bool> EnsureConnectedAsync(string host, int port, string? apiToken, CancellationToken cancellationToken = default);
+
+    Task<bool> ToggleStreamingAsync(CancellationToken cancellationToken = default);
+    Task<bool> ToggleRecordingAsync(CancellationToken cancellationToken = default);
+    Task<bool> ToggleReplayBufferAsync(CancellationToken cancellationToken = default);
+    Task<bool> SaveReplayAsync(CancellationToken cancellationToken = default);
+    Task<bool> ToggleStudioModeAsync(CancellationToken cancellationToken = default);
+    Task<bool> ExecuteTransitionAsync(CancellationToken cancellationToken = default);
+    Task<bool> ToggleSourceAsync(string name, CancellationToken cancellationToken = default);
+    Task<bool> ToggleMuteAsync(string name, CancellationToken cancellationToken = default);
 }

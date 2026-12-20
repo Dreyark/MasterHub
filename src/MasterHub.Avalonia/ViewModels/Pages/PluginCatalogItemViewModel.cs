@@ -92,7 +92,7 @@ public partial class PluginCatalogItemViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ButtonText))]
     private bool _isInstalling;
 
-    public string ButtonText => IsInstalling ? "Pobieranie..." : (IsInstalled ? "Zainstalowano" : "Zainstaluj");
+    public string ButtonText => IsInstalling ? MasterHub.Core.Localization.LocalizationService.Instance.GetString("Catalog_Installing", "Downloading...") : (IsInstalled ? MasterHub.Core.Localization.LocalizationService.Instance.GetString("Catalog_Installed", "Installed") : MasterHub.Core.Localization.LocalizationService.Instance.GetString("Catalog_Install", "Install"));
 
     /// <summary>T-31 e: for an installed plugin, the badge of the compatibility check ("Runs here" / "Cannot run here" …).</summary>
     [ObservableProperty]
@@ -133,7 +133,7 @@ public partial class PluginCatalogItemViewModel : ObservableObject
         }
 
         string cacheDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub", "cache", "icons");
-        try { Directory.CreateDirectory(cacheDir); } catch { }
+        try { Directory.CreateDirectory(cacheDir); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         string fileHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url)));
         string localPath = Path.Combine(cacheDir, fileHash + ".img");
 
@@ -141,7 +141,7 @@ public partial class PluginCatalogItemViewModel : ObservableObject
         {
             try
             {
-                byte[] diskBytes = File.ReadAllBytes(localPath);
+                byte[] diskBytes = await File.ReadAllBytesAsync(localPath);
                 if (IsValidRasterImage(diskBytes))
                 {
                     using var diskMs = new MemoryStream(diskBytes);
@@ -153,7 +153,7 @@ public partial class PluginCatalogItemViewModel : ObservableObject
                     return;
                 }
             }
-            catch { }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         bool acquired = false;
@@ -186,7 +186,7 @@ public partial class PluginCatalogItemViewModel : ObservableObject
                 return;
             }
 
-            try { File.WriteAllBytes(localPath, bytes); } catch { }
+            try { await File.WriteAllBytesAsync(localPath, bytes).ConfigureAwait(false); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
             using var ms = new MemoryStream(bytes);
             Bitmap bmp;

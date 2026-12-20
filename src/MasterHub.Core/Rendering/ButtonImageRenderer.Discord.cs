@@ -43,7 +43,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText(isMuted ? "🔇" : "🎙️", ButtonWidth / 2f, 32, SKTextAlign.Center, fontIcon, iconPaint);
+            DrawWord(canvas, isMuted ? "🔇" : "🎙️", ButtonWidth / 2f, 32, SKTextAlign.Center, fontIcon, iconPaint);
 
             using var fontLabel = new SKFont(s_segoeBold, 9.5f);
             using var labelPaint = new SKPaint
@@ -52,7 +52,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText("DISCORD", ButtonWidth / 2f, 49, SKTextAlign.Center, fontLabel, labelPaint);
+            DrawWord(canvas, "DISCORD", ButtonWidth / 2f, 49, SKTextAlign.Center, fontLabel, labelPaint);
 
             using var fontBadge = new SKFont(s_segoeBold, 8f);
             using var badgePaint = new SKPaint
@@ -61,7 +61,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText(isMuted ? "● MUTE" : "MIKROFON", ButtonWidth / 2f, 63, SKTextAlign.Center, fontBadge, badgePaint);
+            DrawWord(canvas, isMuted ? "● MUTE" : Word("Microphone"), ButtonWidth / 2f, 63, SKTextAlign.Center, fontBadge, badgePaint);
 
             canvas.Restore();
 
@@ -114,7 +114,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText(isDeafened ? "🔇" : "🎧", ButtonWidth / 2f, 32, SKTextAlign.Center, fontIcon, iconPaint);
+            DrawWord(canvas, isDeafened ? "🔇" : "🎧", ButtonWidth / 2f, 32, SKTextAlign.Center, fontIcon, iconPaint);
 
             using var fontLabel = new SKFont(s_segoeBold, 9.5f);
             using var labelPaint = new SKPaint
@@ -123,7 +123,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText("DISCORD", ButtonWidth / 2f, 49, SKTextAlign.Center, fontLabel, labelPaint);
+            DrawWord(canvas, "DISCORD", ButtonWidth / 2f, 49, SKTextAlign.Center, fontLabel, labelPaint);
 
             using var fontBadge = new SKFont(s_segoeBold, 8f);
             using var badgePaint = new SKPaint
@@ -132,7 +132,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText(isDeafened ? "● DEAFEN" : "ODSŁUCH", ButtonWidth / 2f, 63, SKTextAlign.Center, fontBadge, badgePaint);
+            DrawWord(canvas, isDeafened ? "● DEAFEN" : Word("HearOn"), ButtonWidth / 2f, 63, SKTextAlign.Center, fontBadge, badgePaint);
 
             canvas.Restore();
 
@@ -185,7 +185,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText("📷", ButtonWidth / 2f, 32, SKTextAlign.Center, fontIcon, iconPaint);
+            DrawWord(canvas, "📷", ButtonWidth / 2f, 32, SKTextAlign.Center, fontIcon, iconPaint);
 
             using var fontLabel = new SKFont(s_segoeBold, 9.5f);
             using var labelPaint = new SKPaint
@@ -194,7 +194,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText("DISCORD", ButtonWidth / 2f, 49, SKTextAlign.Center, fontLabel, labelPaint);
+            DrawWord(canvas, "DISCORD", ButtonWidth / 2f, 49, SKTextAlign.Center, fontLabel, labelPaint);
 
             using var fontBadge = new SKFont(s_segoeBold, 8f);
             using var badgePaint = new SKPaint
@@ -203,7 +203,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText(isCameraEnabled ? "● CAM ON" : "KAMERA", ButtonWidth / 2f, 63, SKTextAlign.Center, fontBadge, badgePaint);
+            DrawWord(canvas, isCameraEnabled ? "● CAM ON" : Word("Camera"), ButtonWidth / 2f, 63, SKTextAlign.Center, fontBadge, badgePaint);
 
             canvas.Restore();
 
@@ -256,7 +256,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText("🖥️", ButtonWidth / 2f, 32, SKTextAlign.Center, fontIcon, iconPaint);
+            DrawWord(canvas, "🖥️", ButtonWidth / 2f, 32, SKTextAlign.Center, fontIcon, iconPaint);
 
             using var fontLabel = new SKFont(s_segoeBold, 9.5f);
             using var labelPaint = new SKPaint
@@ -265,7 +265,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText("DISCORD", ButtonWidth / 2f, 49, SKTextAlign.Center, fontLabel, labelPaint);
+            DrawWord(canvas, "DISCORD", ButtonWidth / 2f, 49, SKTextAlign.Center, fontLabel, labelPaint);
 
             using var fontBadge = new SKFont(s_segoeBold, 8f);
             using var badgePaint = new SKPaint
@@ -274,7 +274,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText(isScreenSharing ? "● GO LIVE" : "EKRAN", ButtonWidth / 2f, 63, SKTextAlign.Center, fontBadge, badgePaint);
+            DrawWord(canvas, isScreenSharing ? "● GO LIVE" : Word("Screen"), ButtonWidth / 2f, 63, SKTextAlign.Center, fontBadge, badgePaint);
 
             canvas.Restore();
 
@@ -328,7 +328,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText(transmitting ? "🗣️" : "🎙️", ButtonWidth / 2f, 32, SKTextAlign.Center, fontIcon, iconPaint);
+            DrawWord(canvas, transmitting ? "🗣️" : "🎙️", ButtonWidth / 2f, 32, SKTextAlign.Center, fontIcon, iconPaint);
 
             using var fontLabel = new SKFont(s_segoeBold, 9.5f);
             using var labelPaint = new SKPaint
@@ -337,7 +337,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText("DISCORD", ButtonWidth / 2f, 49, SKTextAlign.Center, fontLabel, labelPaint);
+            DrawWord(canvas, "DISCORD", ButtonWidth / 2f, 49, SKTextAlign.Center, fontLabel, labelPaint);
 
             using var fontBadge = new SKFont(s_segoeBold, 8f);
             using var badgePaint = new SKPaint
@@ -346,7 +346,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText(transmitting ? "● NADAWANIE" : "PTT", ButtonWidth / 2f, 63, SKTextAlign.Center, fontBadge, badgePaint);
+            DrawWord(canvas, transmitting ? "● " + Word("Broadcasting") : "PTT", ButtonWidth / 2f, 63, SKTextAlign.Center, fontBadge, badgePaint);
 
             canvas.Restore();
 
@@ -372,7 +372,7 @@ public static partial class ButtonImageRenderer
     /// </summary>
     public static byte[] RenderDiscordVoiceChannelJpeg(string? channelNameOrId, bool isConnectedToChannel, bool isPressed = false)
     {
-        string safeName = string.IsNullOrWhiteSpace(channelNameOrId) ? "KANAŁ" : channelNameOrId.Trim();
+        string safeName = string.IsNullOrWhiteSpace(channelNameOrId) ? Word("Channel") : channelNameOrId.Trim();
         string cacheKey = $"discord_voice_chan_{safeName}_{isConnectedToChannel}_{isPressed}";
         return s_cache.GetOrAdd(cacheKey, _ =>
         {
@@ -400,7 +400,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText("🔊", ButtonWidth / 2f, 32, SKTextAlign.Center, fontIcon, iconPaint);
+            DrawWord(canvas, "🔊", ButtonWidth / 2f, 32, SKTextAlign.Center, fontIcon, iconPaint);
 
             using var fontLabel = new SKFont(s_segoeBold, 9.5f);
             using var labelPaint = new SKPaint
@@ -409,9 +409,9 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText("DISCORD", ButtonWidth / 2f, 49, SKTextAlign.Center, fontLabel, labelPaint);
+            DrawWord(canvas, "DISCORD", ButtonWidth / 2f, 49, SKTextAlign.Center, fontLabel, labelPaint);
 
-            string badgeText = isConnectedToChannel ? "● POŁĄCZONO" : (safeName.Length > 8 ? safeName.Substring(0, 8) : safeName);
+            string badgeText = isConnectedToChannel ? "● " + Word("Connected") : (safeName.Length > 8 ? safeName.Substring(0, 8) : safeName);
             using var fontBadge = new SKFont(s_segoeBold, 8f);
             using var badgePaint = new SKPaint
             {
@@ -419,7 +419,7 @@ public static partial class ButtonImageRenderer
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawText(badgeText.ToUpperInvariant(), ButtonWidth / 2f, 63, SKTextAlign.Center, fontBadge, badgePaint);
+            DrawWord(canvas, badgeText.ToUpperInvariant(), ButtonWidth / 2f, 63, SKTextAlign.Center, fontBadge, badgePaint);
 
             canvas.Restore();
 
