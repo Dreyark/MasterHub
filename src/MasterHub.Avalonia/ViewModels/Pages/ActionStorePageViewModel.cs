@@ -242,25 +242,47 @@ public partial class ActionStorePageViewModel : ObservableObject
                 }
             });
 
-            if (files.Count > 0)
-            {
-                string path = files[0].Path.LocalPath;
-                StatusMessage = "Instalowanie wtyczki...";
-                var installed = await _streamDeckHost.InstallPluginPackageAsync(path);
-                if (installed != null)
-                {
-                    StatusMessage = (await PluginInstallFollowUp.RunAsync(_streamDeckHost, installed)).Message;
-                    RefreshPlugins();
-                }
-                else
-                {
-                    StatusMessage = MasterHub.Core.Localization.LocalizationService.Instance.GetString("Store_InstallInvalid", "The plugin could not be installed: the file is not a plugin or has no manifest.");
-                }
-            }
+            if (files.Count > 0) await InstallPackageAsync(files[0].Path.LocalPath);
         }
         catch (Exception ex)
         {
             StatusMessage = string.Format(MasterHub.Core.Localization.LocalizationService.Instance.GetString("Store_InstallError", "Installation error: {0}"), ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// A plugin file opened from outside the window (double-click). A plugin is a program, and the file may not come from a
+    /// choice made here, so it is asked first.
+    /// </summary>
+    public async Task OpenPluginFileAsync(string path)
+    {
+        if (_streamDeckHost == null) return;
+        try
+        {
+            if (!await _confirmDialog.ConfirmAsync(MasterHub.Avalonia.Services.ConfirmRequests.InstallPlugin(Path.GetFileName(path)))) return;
+            await InstallPackageAsync(path);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = string.Format(MasterHub.Core.Localization.LocalizationService.Instance.GetString("Store_InstallError", "Installation error: {0}"), ex.Message);
+        }
+    }
+
+    private async Task InstallPackageAsync(string path)
+    {
+        if (_streamDeckHost == null) return;
+        var loc = MasterHub.Core.Localization.LocalizationService.Instance;
+
+        StatusMessage = loc.GetString("Store_Installing", "Installing the plugin…");
+        var installed = await _streamDeckHost.InstallPluginPackageAsync(path);
+        if (installed != null)
+        {
+            StatusMessage = (await PluginInstallFollowUp.RunAsync(_streamDeckHost, installed)).Message;
+            RefreshPlugins();
+        }
+        else
+        {
+            StatusMessage = loc.GetString("Store_InstallInvalid", "The plugin could not be installed: the file is not a plugin or has no manifest.");
         }
     }
 

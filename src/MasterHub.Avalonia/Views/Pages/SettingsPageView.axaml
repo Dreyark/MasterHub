@@ -93,6 +93,8 @@
             <!-- Karta 5: Integracja z OBS Studio -->
             <pages:ObsSettingsCardView />
 
+            <pages:StreamlabsSettingsCardView DataContext="{Binding Streamlabs}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
             <!-- Karta 6: Integracja z Twitch -->
             <pages:TwitchSettingsCardView />
 

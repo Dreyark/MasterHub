@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MasterHub.Avalonia.ViewModels.Pages"
              xmlns:loc="using:MasterHub.Avalonia.Localization"
+             xmlns:pages="using:MasterHub.Avalonia.Views.Pages"
              x:Class="MasterHub.Avalonia.Views.Pages.TwitchSettingsCardView"
              x:DataType="vm:SettingsPageViewModel">
 
@@ -44,6 +45,9 @@
                     <TextBox Text="{Binding TwitchClientId, Mode=TwoWay}" PlaceholderText="{loc:Loc Twitch_ClientIdPlaceholder}" />
                 </StackPanel>
             </Grid>
+
+            <pages:TwitchSignInView DataContext="{Binding TwitchSignIn}"
+                                    IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
             <!-- Opcja Auto-Connect -->
             <Border Classes="statusBadgeCard" Padding="12,10">

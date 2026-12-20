@@ -13,7 +13,7 @@ The app only contacts a service when you use the feature that needs it.
 | `api.open-meteo.com`, `geocoding-api.open-meteo.com` | Weather live value (the city name you typed is sent) | A key shows the weather |
 | `api.spotify.com`, `accounts.spotify.com` | Spotify control | You connected Spotify |
 | `discord.com` | Discord control | You connected Discord |
-| `api.twitch.tv`, `id.twitch.tv`, `clips.twitch.tv` | Twitch control | You connected Twitch |
+| `api.twitch.tv`, `id.twitch.tv`, `clips.twitch.tv` | Twitch control, signing in and renewing the sign-in | You connected Twitch or pressed Sign in |
 | `api.kick.com`, `kick.com` | Kick control | You connected Kick |
 | `www.googleapis.com`, `www.youtube.com` | YouTube control | You connected YouTube |
 | `homeassistant.local` (or the address you set) | Home Assistant | You set it up |

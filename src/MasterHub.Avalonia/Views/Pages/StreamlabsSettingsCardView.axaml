@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MasterHub.Avalonia.ViewModels.Pages"
+             xmlns:loc="using:MasterHub.Avalonia.Localization"
+             x:Class="MasterHub.Avalonia.Views.Pages.StreamlabsSettingsCardView"
+             x:DataType="vm:StreamlabsCardViewModel">
+
+    <Border Classes="glassCard" Padding="18">
+        <StackPanel Spacing="14">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="{loc:Loc Streamlabs_Title}" Classes="h3" VerticalAlignment="Center" />
+                <Border Grid.Column="1" Classes="statusBadgeCard" Padding="8,3" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding ConnectionText}" FontSize="11" FontWeight="Bold" />
+                </Border>
+            </Grid>
+
+            <TextBlock Text="{loc:Loc Streamlabs_Subtitle}" Classes="dim" FontSize="11" TextWrapping="Wrap" />
+
+            <Grid ColumnDefinitions="*,12,*,12,*">
+                <StackPanel Grid.Column="0" Spacing="4">
+                    <TextBlock Text="{loc:Loc Streamlabs_Host}" Classes="caption" />
+                    <TextBox Text="{Binding Host, Mode=TwoWay}" PlaceholderText="127.0.0.1" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="4">
+                    <TextBlock Text="{loc:Loc Streamlabs_Port}" Classes="caption" />
+                    <TextBox Text="{Binding Port, Mode=TwoWay}" PlaceholderText="59650" />
+                </StackPanel>
+                <StackPanel Grid.Column="4" Spacing="4">
+                    <TextBlock Text="{loc:Loc Streamlabs_Token}" Classes="caption" />
+                    <TextBox Text="{Binding Token, Mode=TwoWay}" PasswordChar="•" />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Classes="pillBtn" Command="{Binding ConnectCommand}"
+                        Content="{loc:Loc Streamlabs_Connect}" IsEnabled="{Binding !IsConnected}" />
+                <Button Classes="pillBtn" Command="{Binding DisconnectCommand}"
+                        Content="{loc:Loc Streamlabs_Disconnect}" IsEnabled="{Binding IsConnected}" />
+                <Button Classes="pillBtn" Command="{Binding SaveCommand}" Content="{loc:Loc Obs_SaveSettings}" />
+            </StackPanel>
+
+            <TextBlock Text="{Binding Status}" FontWeight="SemiBold" FontSize="11" TextWrapping="Wrap" />
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -79,6 +79,9 @@ public sealed class ControlChange
     public string? BackgroundColorHex { get; set; }
     public string? TextColorHex { get; set; }
 
+    /// <summary>The extras of a key's look: background style, pattern, frame, badge, animation.</summary>
+    public KeyStyleChange? Style { get; set; }
+
     /// <summary>LED colour of a fader, knob or the dial (<c>#rrggbb</c>).</summary>
     public string? Color { get; set; }
 

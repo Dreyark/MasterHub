@@ -11,15 +11,15 @@ namespace MasterHub.Avalonia.ViewModels.Canvas;
 /// Key editing ergonomics (T-06): copy / cut / paste / clear, drag to move or swap, "paste look" and undo / redo.
 /// Every edit is a change of the saved keys of the current view (page or folder), recorded as a snapshot first, so undo
 /// is exact. The history is per view and per profile (it is cleared when either changes). The operations run one after
-/// another on the UI thread, so rapid repeated pastes cannot lose each other.
+/// another on the UI thread, so rapid repeated pastes cannot lose each other. With several keys selected they work on all of them.
 /// </summary>
 public partial class CanvasViewModel
 {
     private readonly EditHistory<string> _editHistory = new(50);
     private string _historyView = "";
-    private KeyAssignmentModel? _keyClipboard;
+    private IReadOnlyList<KeyAssignmentModel> _keyClipboard = Array.Empty<KeyAssignmentModel>();
 
-    public bool HasKeyClipboard => _keyClipboard != null;
+    public bool HasKeyClipboard => _keyClipboard.Count > 0;
     public bool CanUndoEdit => _editHistory.CanUndo;
     public bool CanRedoEdit => _editHistory.CanRedo;
 
@@ -37,14 +37,24 @@ public partial class CanvasViewModel
         if (key == null) return;
 
         var models = BuildKeyAssignments();
-        _keyClipboard = KeyEditing.Clone(KeyEditing.Get(models, key.Index), key.Index);
+        if (key.IsSelected && IsMultiSelection)
+        {
+            // a group is copied without its empty keys, so pasting it never wipes a key
+            var group = TargetsOf(key).Select(i => KeyEditing.Get(models, i)).Where(k => !KeyEditing.IsEmpty(k)).Select(k => KeyEditing.Clone(k, k.Index)).ToList();
+            if (group.Count == 0) return;
+            _keyClipboard = group;
+        }
+        else
+        {
+            _keyClipboard = new[] { KeyEditing.Clone(KeyEditing.Get(models, key.Index), key.Index) };
+        }
         NotifyEditState();
     }
 
     public void CutKey(KeyItemViewModel? key = null)
     {
         key ??= SelectedKey;
-        if (key == null || !CanEditKey(key.Index)) return;
+        if (key == null || TargetsOf(key).Count == 0) return;
 
         CopyKey(key);
         ClearKey(key);
@@ -53,29 +63,49 @@ public partial class CanvasViewModel
     public void PasteKey(KeyItemViewModel? target = null)
     {
         target ??= SelectedKey;
-        if (target == null || _keyClipboard == null || !CanEditKey(target.Index)) return;
+        if (target == null || _keyClipboard.Count == 0) return;
 
         var clipboard = _keyClipboard;
-        Edit(models => KeyEditing.Paste(models, target.Index, clipboard), target.Index);
+        if (clipboard.Count == 1)
+        {
+            var targets = TargetsOf(target);
+            if (targets.Count == 0) return;
+            Edit(models => { foreach (int i in targets) KeyEditing.Paste(models, i, clipboard[0]); }, targets, target.Index);
+            return;
+        }
+
+        var block = KeyEditing.BlockTargets(clipboard, target.Index, KeypadColumns, Keys.Count).Where(t => CanEditKey(t.Index)).ToList();
+        if (block.Count < clipboard.Count)
+        {
+            var loc = MasterHub.Core.Localization.LocalizationService.Instance;
+            Notices.Post(MasterHub.Core.Notices.NoticeLevel.Warning,
+                string.Format(loc.GetString("MultiKey_DidNotFit", "{0} of {1} copied keys did not fit here."), clipboard.Count - block.Count, clipboard.Count), "pastefit");
+        }
+        if (block.Count == 0) return;
+        Edit(models => { foreach (var (source, i) in block) KeyEditing.Paste(models, i, source); }, block.Select(t => t.Index).ToList());
     }
 
     /// <summary>Applies only the appearance of the copied key (colours, typography, picture fit) and keeps the target's action.</summary>
     public void PasteLook(KeyItemViewModel? target = null)
     {
         target ??= SelectedKey;
-        if (target == null || _keyClipboard == null || !CanEditKey(target.Index)) return;
+        if (target == null || _keyClipboard.Count == 0) return;
 
-        var clipboard = _keyClipboard;
-        Edit(models => KeyEditing.PasteLook(clipboard, KeyEditing.Get(models, target.Index)), target.Index);
+        var source = _keyClipboard[0];
+        var targets = TargetsOf(target);
+        if (targets.Count == 0) return;
+        Edit(models => { foreach (int i in targets) KeyEditing.PasteLook(source, KeyEditing.Get(models, i)); }, targets, target.Index);
     }
 
     public void ClearKey(KeyItemViewModel? key = null)
     {
         key ??= SelectedKey;
-        if (key == null || !CanEditKey(key.Index)) return;
-        if (KeyEditing.IsEmpty(KeyEditing.Get(BuildKeyAssignments(), key.Index))) return; // already empty: no history entry
+        if (key == null) return;
+        var models = BuildKeyAssignments();
+        var targets = TargetsOf(key);
+        if (targets.All(i => KeyEditing.IsEmpty(KeyEditing.Get(models, i)))) return; // already empty: no history entry
 
-        Edit(models => KeyEditing.Clear(models, key.Index), key.Index);
+        Edit(list => { foreach (int i in targets) KeyEditing.Clear(list, i); }, targets, key.Index);
     }
 
     /// <summary>
@@ -114,17 +144,19 @@ public partial class CanvasViewModel
         if (from == to || !CanEditKey(from) || !CanEditKey(to)) return;
         if (from < 0 || to < 0 || from >= Keys.Count || to >= Keys.Count) return;
 
-        Edit(models => KeyEditing.Move(models, from, to), to);
+        Edit(models => KeyEditing.Move(models, from, to), new[] { to });
     }
 
     public void UndoEdit()
     {
+        _multiEdit?.Flush();
         EnsureHistoryView();
         if (_editHistory.TryUndo(Snapshot(), out var previous)) Restore(previous);
     }
 
     public void RedoEdit()
     {
+        _multiEdit?.Flush();
         EnsureHistoryView();
         if (_editHistory.TryRedo(Snapshot(), out var next)) Restore(next);
     }
@@ -149,7 +181,8 @@ public partial class CanvasViewModel
 
     private string Snapshot() => JsonSerializer.Serialize(BuildKeyAssignments());
 
-    private void Edit(Action<List<KeyAssignmentModel>> mutate, int? selectIndex = null)
+    /// <param name="select">The keys selected afterwards; left out, the selection stays.</param>
+    private void Edit(Action<List<KeyAssignmentModel>> mutate, IReadOnlyCollection<int>? select = null, int? first = null)
     {
         EnsureHistoryView();
         var models = BuildKeyAssignments();
@@ -160,7 +193,7 @@ public partial class CanvasViewModel
 
         _editHistory.Record(before);
         ApplyKeyModels(models);
-        if (selectIndex is int i && i >= 0 && i < Keys.Count) SelectKey(Keys[i]);
+        if (select != null) SelectKeys(select, first);
     }
 
     private void Restore(string snapshot)
@@ -179,7 +212,11 @@ public partial class CanvasViewModel
 
         StoreViewKeys(profile, models);
         _profileService.SaveProfile(profile);
+
+        var selected = SelectedKeys.Select(k => k.Index).ToList();
+        int? first = SelectedKey?.Index;
         LoadCurrentViewKeys(profile);
+        if (first != null) SelectKeys(selected, first);   // reloading takes the highlights away
         NotifyEditState();
     }
 

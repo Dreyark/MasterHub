@@ -37,7 +37,8 @@ public partial class InspectorViewModel : ObservableObject, System.IDisposable
 
         _onCanvasPropertyChanged = (s, e) =>
         {
-            if (e.PropertyName == nameof(CanvasViewModel.SelectedElement))
+            if (e.PropertyName == nameof(CanvasViewModel.SelectedElement) ||
+                e.PropertyName == nameof(CanvasViewModel.IsMultiSelection) && _wasMulti != Canvas.IsMultiSelection)
             {
                 UpdateSelectionState();
             }
@@ -105,7 +106,9 @@ public partial class InspectorViewModel : ObservableObject, System.IDisposable
                         _ = Canvas.SendStreamDeckWillDisappearAsync(Canvas.SelectedKey.Index, prevPluginUuid, prevActionUuid);
                     }
 
+                    bool isNewKey = Canvas.SelectedKey.IsUntouched;
                     Canvas.SelectedKey.AssignedAction = item.KeyAction;
+                    if (isNewKey && item.KeyAction != DeckActionType.StreamDeckPluginAction) Canvas.SelectedKey.ApplyNewKeyLook();
                     if (item.KeyAction == DeckActionType.StreamDeckPluginAction)
                     {
                         Canvas.SelectedKey.StreamDeckPluginUuid = item.StreamDeckPluginUuid ?? "";
@@ -174,6 +177,7 @@ public partial class InspectorViewModel : ObservableObject, System.IDisposable
     }
 
     private KeyItemViewModel? _watchedKey;
+    private bool _wasMulti;
 
     private void WatchSelectedKey()
     {
@@ -217,7 +221,14 @@ public partial class InspectorViewModel : ObservableObject, System.IDisposable
     {
         WatchSelectedKey();
         UpdateSlotBanner();
-        if (Canvas.IsBaseSelected)
+        _wasMulti = Canvas.IsMultiSelection;
+        if (_wasMulti)
+        {
+            // an action is picked for one key; several keys only share a look
+            IsActionLibraryVisible = false;
+            SelectedTabIndex = 1;
+        }
+        else if (Canvas.IsBaseSelected)
         {
             // Podstawa dock jest tylko podstawką z podświetleniem LED - nie jest kontrolerem wejściowym i nie wykonuje akcji.
             // Ukrywamy zakładkę biblioteki akcji i otwieramy bezpośrednio właściwości (kolor i jasność LED).

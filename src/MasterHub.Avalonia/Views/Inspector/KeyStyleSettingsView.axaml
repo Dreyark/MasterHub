@@ -18,6 +18,17 @@
             </ComboBox>
         </Grid>
 
+        <Grid ColumnDefinitions="*,150">
+            <TextBlock Grid.Column="0" Text="{loc:Loc KeyStyle_Pattern}" Classes="dim" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="{Binding PatternIndex, Mode=TwoWay}">
+                <ComboBoxItem Content="{loc:Loc KeyStyle_PatternNone}" />
+                <ComboBoxItem Content="{loc:Loc KeyStyle_Dots}" />
+                <ComboBoxItem Content="{loc:Loc KeyStyle_Stripes}" />
+                <ComboBoxItem Content="{loc:Loc KeyStyle_Grid}" />
+                <ComboBoxItem Content="{loc:Loc KeyStyle_Checks}" />
+            </ComboBox>
+        </Grid>
+
         <Grid ColumnDefinitions="*,Auto">
             <CheckBox Grid.Column="0" Content="{loc:Loc KeyStyle_Frame}" IsChecked="{Binding HasFrame, Mode=TwoWay}" />
             <ColorPicker Grid.Column="1" Color="{Binding FrameColor, Mode=TwoWay}" IsAlphaEnabled="False" IsVisible="{Binding HasFrame}" />
@@ -43,5 +54,15 @@
 
         <CheckBox Content="{loc:Loc KeyStyle_Mirror}" IsChecked="{Binding MirrorPicture, Mode=TwoWay}" IsVisible="{Binding HasAnyImage}" />
         <TextBlock Text="{loc:Loc KeyStyle_Note}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
+
+        <TextBlock Text="{loc:Loc KeyStyle_LowContrast}" Foreground="{StaticResource AccentWarningBrush}" FontSize="11"
+                   TextWrapping="Wrap" IsVisible="{Binding HasLowContrast}" />
+
+        <WrapPanel>
+            <Button Classes="pillBtn" Margin="0,0,6,4" Content="{loc:Loc KeyStyle_ForNewKeys}"
+                    ToolTip.Tip="{loc:Loc KeyStyle_ForNewKeysTip}" Command="{Binding UseLookForNewKeysCommand}" />
+            <Button Classes="pillBtn" Margin="0,0,0,4" Content="{loc:Loc KeyStyle_ForgetNewKeys}"
+                    Command="{Binding ForgetNewKeyLookCommand}" IsVisible="{Binding HasNewKeyLook}" />
+        </WrapPanel>
     </StackPanel>
 </UserControl>

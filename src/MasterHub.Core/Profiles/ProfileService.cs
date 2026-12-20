@@ -178,10 +178,12 @@ public partial class ProfileService : IProfileService
                         _obsSettings = JsonSerializer.Deserialize<ObsSettingsModel>(obsProp.GetRawText(), _jsonOptions) ?? new();
                         _obsSettings.Password = _secretProtection.Unprotect(_obsSettings.Password) ?? "";
                     }
+                    LoadStreamlabsSettings(doc.RootElement);
                     if (doc.RootElement.TryGetProperty("TwitchSettings", out var twitchProp) && twitchProp.ValueKind == JsonValueKind.Object)
                     {
                         _twitchSettings = JsonSerializer.Deserialize<TwitchSettingsModel>(twitchProp.GetRawText(), _jsonOptions) ?? new();
                         _twitchSettings.OAuthToken = _secretProtection.Unprotect(_twitchSettings.OAuthToken) ?? "";
+                        _twitchSettings.RefreshToken = _secretProtection.Unprotect(_twitchSettings.RefreshToken);
                     }
                     if (doc.RootElement.TryGetProperty("KickSettings", out var kickProp) && kickProp.ValueKind == JsonValueKind.Object)
                     {
@@ -284,6 +286,7 @@ public partial class ProfileService : IProfileService
                     Channel = _twitchSettings.Channel,
                     BotUsername = _twitchSettings.BotUsername,
                     OAuthToken = Seal(rootObj, "TwitchSettings", "OAuthToken", _twitchSettings.OAuthToken),
+                    RefreshToken = Seal(rootObj, "TwitchSettings", "RefreshToken", _twitchSettings.RefreshToken),
                     ClientId = _twitchSettings.ClientId,
                     AutoConnect = _twitchSettings.AutoConnect
                 };
@@ -349,6 +352,7 @@ public partial class ProfileService : IProfileService
                 rootObj["VlcSettings"] = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(vlcToSave, _jsonOptions));
                 rootObj["VoicemodSettings"] = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(voicemodToSave, _jsonOptions));
                 rootObj["HomeAssistantSettings"] = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(haToSave, _jsonOptions));
+                rootObj["StreamlabsSettings"] = StreamlabsSection(rootObj);
                 rootObj["AppSettings"] = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(_appSettings, _jsonOptions));
 
                 string json = rootObj.ToJsonString(_jsonOptions);
@@ -392,7 +396,10 @@ public partial class ProfileService : IProfileService
 
     public void SaveTwitchSettings(TwitchSettingsModel settings)
     {
-        _twitchSettings = settings ?? new();
+        settings ??= new();
+        // the renewal token belongs to the access token it came with: it stays while that one does
+        settings.RefreshToken ??= settings.OAuthToken == _twitchSettings.OAuthToken ? _twitchSettings.RefreshToken : "";
+        _twitchSettings = settings;
         SaveSettings();
     }
 

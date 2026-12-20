@@ -83,24 +83,60 @@ public sealed partial class StreamlabsService
         return await ToggleNamedAsync(sources, name, "muted", "setMuted", cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Flips a yes/no field on every entry of the list that has this name (all of them end up the same).</summary>
-    private async Task<bool> ToggleNamedAsync(JsonElement? list, string name, string flag, string setter, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(name) || list is not { ValueKind: JsonValueKind.Array } array) return false;
+    /// <summary>Who a name is in the mixer, so a moving fader does not ask for the whole list at every step.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string[]> _mixerNames = new(StringComparer.OrdinalIgnoreCase);
 
-        bool? next = null;
-        bool done = false;
+    public async Task<bool> SetVolumeAsync(string name, int percent, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(name) || !_isConnected) return false;
+        name = name.Trim();
+
+        if (!_mixerNames.TryGetValue(name, out var resources))
+        {
+            var sources = await ReadAsync("AudioService", "getSources", cancellationToken).ConfigureAwait(false);
+            var found = new List<string>();
+            await foreach (var (resource, _) in NamedAsync(sources, name, "name", cancellationToken).ConfigureAwait(false)) found.Add(resource);
+            if (found.Count == 0) return Refuse($"[Streamlabs] Nothing called '{name}' was found.");
+            _mixerNames[name] = resources = found.ToArray();
+        }
+
+        double deflection = Math.Clamp(percent, 0, 100) / 100.0;   // the position of the mixer's own fader
+        foreach (string resource in resources)
+        {
+            if ((await SendRpcRequestAsync(resource, "setDeflection", new object?[] { deflection }, cancellationToken).ConfigureAwait(false)).HasValue) continue;
+            _mixerNames.TryRemove(name, out _);   // gone or another scene collection: looked up again next time
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>The entries of a list with this name. A list entry normally carries its fields; where it does not, the object is asked for them.</summary>
+    private async IAsyncEnumerable<(string Resource, JsonElement? Model)> NamedAsync(JsonElement? list, string name, string field,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(name) || list is not { ValueKind: JsonValueKind.Array } array) yield break;
+
         foreach (var entry in array.EnumerateArray())
         {
             string? resource = Text(entry, "resourceId");
             if (resource == null) continue;
 
-            // a list entry normally carries its fields; where it does not, the object is asked for them
-            JsonElement? model = entry.TryGetProperty("name", out _) && entry.TryGetProperty(flag, out _)
+            JsonElement? model = entry.TryGetProperty("name", out _) && entry.TryGetProperty(field, out _)
                 ? entry
                 : await ReadAsync(resource, "getModel", cancellationToken).ConfigureAwait(false);
-            if (!string.Equals(Text(model, "name"), name.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+            if (string.Equals(Text(model, "name"), name.Trim(), StringComparison.OrdinalIgnoreCase)) yield return (resource, model);
+        }
+    }
 
+    /// <summary>Flips a yes/no field on every entry of the list that has this name (all of them end up the same).</summary>
+    private async Task<bool> ToggleNamedAsync(JsonElement? list, string name, string flag, string setter, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(name) || list is not { ValueKind: JsonValueKind.Array }) return false;
+
+        bool? next = null;
+        bool done = false;
+        await foreach (var (resource, model) in NamedAsync(list, name, flag, cancellationToken).ConfigureAwait(false))
+        {
             next ??= !(Flag(model, flag) ?? false);
             var reply = await SendRpcRequestAsync(resource, setter, new object?[] { next.Value }, cancellationToken).ConfigureAwait(false);
             if (!reply.HasValue) return false;

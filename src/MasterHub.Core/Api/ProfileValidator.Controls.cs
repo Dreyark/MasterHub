@@ -67,6 +67,8 @@ public static partial class ProfileValidator
         if (c.Title != null || c.Subtitle != null || c.BackgroundColorHex != null || c.TextColorHex != null)
             result.Errors.Add($"{at}: title, subtitle, backgroundColorHex and textColorHex belong to keys, not to '{c.Control}'.");
 
+        if (c.Style != null) result.Errors.Add($"{at}: 'style' belongs to keys, not to '{c.Control}'.");
+
         bool setsLight = !string.IsNullOrEmpty(c.Color) || c.Brightness != null;
         if (setsLight && !target.HasLed)
         {
@@ -111,10 +113,16 @@ public static partial class ProfileValidator
             return;
         }
 
-        bool named = type is AudioTargetType.Process or AudioTargetType.HomeAssistantLight;
-        if (named && string.IsNullOrWhiteSpace(c.Parameter))
-            result.Errors.Add($"{at}.parameter ({(type == AudioTargetType.Process ? "a process name such as 'Spotify'" : "a light's entity id")}) is required for {type}.");
-        else if (!named && !string.IsNullOrEmpty(c.Parameter))
+        string? asks = type switch
+        {
+            AudioTargetType.Process => "a process name such as 'Spotify'",
+            AudioTargetType.HomeAssistantLight => "a light's entity id",
+            AudioTargetType.ObsSource or AudioTargetType.StreamlabsSource => "the name of an audio source in its mixer",
+            _ => null
+        };
+        if (asks != null && string.IsNullOrWhiteSpace(c.Parameter))
+            result.Errors.Add($"{at}.parameter ({asks}) is required for {type}.");
+        else if (asks == null && !string.IsNullOrEmpty(c.Parameter))
             result.Errors.Add($"{at}.parameter is not used by {type}.");
     }
 
@@ -200,6 +208,8 @@ public static partial class ProfileValidator
             AudioTargetType.EverythingElse => loc.GetString("Fader_EverythingElse", "Everything else"),
             AudioTargetType.None => loc.GetString("Slider_Unassigned", "Unassigned"),
             AudioTargetType.HomeAssistantLight => "💡 " + process,
+            AudioTargetType.ObsSource => "OBS: " + process,
+            AudioTargetType.StreamlabsSource => "Streamlabs: " + process,
             _ => "🎵 " + process
         };
     }

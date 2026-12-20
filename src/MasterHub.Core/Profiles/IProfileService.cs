@@ -54,6 +54,10 @@ public interface IProfileService
     ObsSettingsModel GetObsSettings();
     void SaveObsSettings(ObsSettingsModel settings);
 
+    // --- STREAMLABS DESKTOP ---
+    StreamlabsSettingsModel GetStreamlabsSettings();
+    void SaveStreamlabsSettings(StreamlabsSettingsModel settings);
+
     // --- INTEGRACJA TWITCH ---
     TwitchSettingsModel GetTwitchSettings();
     void SaveTwitchSettings(TwitchSettingsModel settings);

@@ -123,16 +123,14 @@ public partial class CanvasViewModel
                 break;
             case DeckActionType.MasterMute:
                 _audioService.ToggleMasterPlaybackMute();
-                key.IsActiveToggleState = !key.IsActiveToggleState;
-                RenderKeyVisual(key, sendToHardware: true);
+                SyncMuteKeys();   // what Windows says now, not the opposite of what the key showed
                 break;
             case DeckActionType.AudioOutputSwitch:
                 SwitchAudioDevice(key);
                 break;
             case DeckActionType.MicMute:
                 _audioService.ToggleMasterRecordingMute();
-                key.IsActiveToggleState = !key.IsActiveToggleState;
-                RenderKeyVisual(key, sendToHardware: true);
+                SyncMuteKeys();
                 break;
 
             default:

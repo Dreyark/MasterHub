@@ -85,6 +85,31 @@ public sealed class KeyStyleUiTests : IDisposable
         key.HasFrame = true;
         key.BadgeText = "2";
 
-        Shot.Render(new KeyStyleSettingsView { DataContext = key }, "inspector_keystyle", 340, 260);
+        Shot.Render(new KeyStyleSettingsView { DataContext = key }, "inspector_keystyle", 340, 320);
+    }
+
+    [AvaloniaFact]
+    public void AKey_AndAPage_CanBeSavedAsPictures()
+    {
+        Directory.CreateDirectory(_dir);
+        var canvas = Create();
+        string png = Path.Combine(_dir, "key.png"), pack = Path.Combine(_dir, "page.streamDeckIconPack");
+        Assert.False(canvas.SaveViewAsIconPack(pack));   // nothing on the page yet
+        Assert.False(File.Exists(pack));
+
+        canvas.Keys[0].AssignedAction = DeckActionType.MediaNext;
+        canvas.Keys[0].CustomTitle = "Next\nsong";
+        canvas.Keys[4].AssignedAction = DeckActionType.MediaStop;
+
+        Assert.True(canvas.SaveKeyPicture(canvas.Keys[0], png));
+        using (var picture = SkiaSharp.SKBitmap.Decode(png)) Assert.Equal((72, 72), (picture.Width, picture.Height));
+        Assert.True(canvas.SaveViewAsIconPack(pack));
+        Assert.Contains(canvas.Notices.Current, n => n.Text.Contains("page.streamDeckIconPack"));
+
+        var icons = new MasterHub.Core.Rendering.Icons.IconPackStore(Path.Combine(_dir, "packs")).Import(pack).Icons;
+        Assert.Equal(new[] { "Next song", "STOP" }, icons.Select(i => i.Name).ToArray());
+
+        Assert.False(canvas.SaveKeyPicture(canvas.Keys[0], Path.Combine(_dir, "no", "such", "folder.png")));
+        Assert.Contains(canvas.Notices.Current, n => n.Level == NoticeLevel.Error);
     }
 }

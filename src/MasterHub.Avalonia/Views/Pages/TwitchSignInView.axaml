@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MasterHub.Avalonia.ViewModels.Pages"
+             xmlns:loc="using:MasterHub.Avalonia.Localization"
+             x:Class="MasterHub.Avalonia.Views.Pages.TwitchSignInView"
+             x:DataType="vm:TwitchSignInViewModel">
+
+    <StackPanel Spacing="6">
+        <WrapPanel>
+            <Button Classes="pillBtn" Margin="0,0,8,0" Content="{loc:Loc Twitch_SignInBtn}"
+                    Command="{Binding SignInCommand}" IsVisible="{Binding !IsWaiting}" />
+            <Button Classes="pillBtn" Content="{loc:Loc Confirm_Cancel}" Command="{Binding CancelCommand}" IsVisible="{Binding IsWaiting}" />
+            <SelectableTextBlock Text="{Binding Code}" Classes="h3" Margin="12,0,0,0" VerticalAlignment="Center"
+                                 IsVisible="{Binding Code, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </WrapPanel>
+        <TextBlock Text="{Binding Message}" Classes="dim" FontSize="11" TextWrapping="Wrap"
+                   IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    </StackPanel>
+</UserControl>

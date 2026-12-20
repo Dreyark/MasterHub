@@ -92,6 +92,7 @@ public partial class CanvasViewModel
 
     private void ClearSelection()
     {
+        _multiEdit?.Flush();
         foreach (var k in Keys)
         {
             k.IsSelected = false;
@@ -118,5 +119,6 @@ public partial class CanvasViewModel
         OnPropertyChanged(nameof(SelectedKnob));
         OnPropertyChanged(nameof(SelectedDial));
         OnPropertyChanged(nameof(SelectedBase));
+        NotifyMultiSelection();
     }
 }

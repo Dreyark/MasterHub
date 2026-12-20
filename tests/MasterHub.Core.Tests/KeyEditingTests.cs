@@ -188,6 +188,36 @@ public class KeyEditingTests
         Assert.False(h.CanRedo);
     }
 
+    [Theory]
+    [InlineData(7, 5, "7,8,12")]      // row 1, column 2
+    [InlineData(4, 5, "4,9")]         // the right one falls off the edge, it does not wrap to the next row
+    [InlineData(13, 5, "13,14")]      // the lower one falls off the bottom
+    public void AGroupOfKeys_KeepsItsShape_AndNeverWraps(int anchor, int columns, string expected)
+    {
+        var group = new[] { 0, 1, 5 }.Select(i => new KeyAssignmentModel { Index = i }).ToList();   // an L
+
+        var targets = KeyEditing.BlockTargets(group, anchor, columns, 15);
+
+        Assert.Equal(expected, string.Join(",", targets.Select(t => t.Index)));
+    }
+
+    [Fact]
+    public void AGroupOfKeys_GoesFromItsOwnCorner_AndAnEmptyOneNowhere()
+    {
+        var group = new[] { 8, 12 }.Select(i => new KeyAssignmentModel { Index = i }).ToList();   // corner = row 1, column 2
+
+        Assert.Equal(new[] { 1, 5 }, KeyEditing.BlockTargets(group, 0, 5, 15).Select(t => t.Index));
+        Assert.Empty(KeyEditing.BlockTargets(Array.Empty<KeyAssignmentModel>(), 0, 5, 15));
+    }
+
+    [Theory]
+    [InlineData(1, 7, 5, "1,2,6,7")]
+    [InlineData(7, 1, 5, "1,2,6,7")]
+    [InlineData(3, 11, 5, "1,2,3,6,7,8,11,12,13")]
+    [InlineData(0, 4, 3, "0,1,3,4")]   // a deck standing upright has 3 columns
+    public void Rectangle_SpansBothCorners(int from, int to, int columns, string expected) =>
+        Assert.Equal(expected, string.Join(",", KeyEditing.Rectangle(from, to, columns, 15)));
+
     [Fact]
     public void RapidPastes_EachOneIsRecorded_AndUndoneOneByOne()
     {

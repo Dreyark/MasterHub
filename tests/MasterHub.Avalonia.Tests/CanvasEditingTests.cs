@@ -207,7 +207,7 @@ public class KeyContextMenuTests
         var menu = Assert.IsType<global::Avalonia.Controls.ContextMenu>(border.ContextMenu);
 
         var names = menu.Items.OfType<global::Avalonia.Controls.MenuItem>().Select(i => i.Name).ToArray();
-        Assert.Equal(new[] { "MenuCopy", "MenuCut", "MenuPaste", "MenuPasteLook", "MenuClear", "MenuClearAll", "MenuUndo", "MenuRedo" }, names);
+        Assert.Equal(new[] { "MenuCopy", "MenuCut", "MenuPaste", "MenuPasteLook", "MenuSelectAll", "MenuClear", "MenuClearAll", "MenuSavePicture", "MenuSavePack", "MenuUndo", "MenuRedo" }, names);
         Assert.Contains("Ctrl+Shift+V", menu.Items.OfType<global::Avalonia.Controls.MenuItem>().Select(i => i.InputGesture?.ToString()));
     }
 }

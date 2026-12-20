@@ -1,0 +1,60 @@
+{
+  "id": "kdenlive",
+  "version": 1,
+  "ledColor": "#3D8BDB",
+  "exes": [
+    "kdenlive"
+  ],
+  "checked": "2026-12-20",
+  "sources": [
+    "https://docs.kdenlive.org/en/user_interface/shortcuts.html"
+  ],
+  "name": {
+    "en": "Kdenlive",
+    "pl": "Kdenlive",
+    "de": "Kdenlive",
+    "es": "Kdenlive",
+    "fr": "Kdenlive",
+    "ja": "Kdenlive"
+  },
+  "description": {
+    "en": "Playback, cutting, the zone, timeline tools, guides and rendering.",
+    "pl": "Odtwarzanie, cięcie, strefa, narzędzia osi czasu, znaczniki i renderowanie.",
+    "de": "Wiedergabe, Schneiden, Bereich, Zeitleisten-Werkzeuge, Markierungen und Rendern.",
+    "es": "Reproducción, cortes, zona, herramientas de la línea de tiempo, guías y renderizado.",
+    "fr": "Lecture, coupe, zone, outils de la timeline, repères et rendu.",
+    "ja": "再生、カット、ゾーン、タイムラインのツール、ガイド、レンダリング。"
+  },
+  "keys": [
+    {"index": 0, "action": "Hotkey", "parameter": "Space", "title": "PLAY", "background": "#1B2C3D"},
+    {"index": 1, "action": "Hotkey", "parameter": "I", "title": "ZONE IN", "background": "#1B2C3D"},
+    {"index": 2, "action": "Hotkey", "parameter": "O", "title": "ZONE OUT", "background": "#1B2C3D"},
+    {"index": 3, "action": "Hotkey", "parameter": "G", "title": "GUIDE", "background": "#1B2C3D"},
+    {"index": 4, "action": "Hotkey", "parameter": "Ctrl+Enter", "title": "RENDER", "background": "#1B2C3D"},
+    {"index": 5, "action": "Hotkey", "parameter": "Shift+R", "title": "CUT CLIP", "background": "#33231F"},
+    {"index": 6, "action": "Hotkey", "parameter": "Ctrl+Shift+R", "title": "CUT ALL", "background": "#33231F"},
+    {"index": 7, "action": "Hotkey", "parameter": "Shift+Delete", "title": "EXTRACT", "background": "#33231F"},
+    {"index": 8, "action": "Hotkey", "parameter": "Ctrl+G", "title": "GROUP", "background": "#33231F"},
+    {"index": 9, "action": "Hotkey", "parameter": "Ctrl+S", "title": "SAVE", "background": "#33231F"},
+    {"index": 10, "action": "Hotkey", "parameter": "S", "title": "SELECT TOOL", "background": "#26293D"},
+    {"index": 11, "action": "Hotkey", "parameter": "X", "title": "RAZOR", "background": "#26293D"},
+    {"index": 12, "action": "Hotkey", "parameter": "M", "title": "SPACER", "background": "#26293D"},
+    {"index": 13, "action": "Hotkey", "parameter": "Ctrl+Z", "title": "UNDO", "background": "#26293D"},
+    {"index": 14, "action": "Hotkey", "parameter": "Ctrl+Shift+Z", "title": "REDO", "background": "#26293D"}
+  ],
+  "controls": [
+    {"control": "faders.0", "action": "MasterPlayback"},
+    {"control": "faders.1", "action": "MasterRecording"},
+    {"control": "faders.2", "action": "ForegroundApp"},
+    {"control": "faders.3", "action": "EverythingElse"},
+    {"control": "knobs.0", "action": "MasterVolume"},
+    {"control": "knobs.0:press", "action": "MasterMute"},
+    {"control": "knobs.1", "action": "MediaTrack"},
+    {"control": "knobs.1:press", "action": "MediaPlayPause"},
+    {"control": "knobs.2", "action": "ScrollVertical"},
+    {"control": "rollers.0", "action": "ScrollVertical"},
+    {"control": "rollers.1", "action": "MasterVolume"},
+    {"control": "dial", "action": "MasterVolume"},
+    {"control": "dial:press", "action": "MediaPlayPause"}
+  ]
+}

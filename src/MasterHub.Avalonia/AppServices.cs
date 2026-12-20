@@ -53,7 +53,14 @@ public partial class App
         services.AddSingleton<IObsService, ObsService>();
         services.AddSingleton<IDiscordService>(_ => new DiscordService());
         services.AddSingleton<ITeamsService>(_ => new TeamsService());
-        services.AddSingleton<ITwitchService>(_ => new TwitchService());
+        services.AddSingleton(_ => new TwitchDeviceAuth(new System.Net.Http.HttpClient()));
+        services.AddSingleton<ITwitchTokenSource>(sp => new TwitchTokenSource(
+            sp.GetRequiredService<IProfileService>(), sp.GetRequiredService<TwitchDeviceAuth>(), new System.Net.Http.HttpClient()));
+        services.AddSingleton<ITwitchService>(sp =>
+        {
+            var tokens = sp.GetRequiredService<ITwitchTokenSource>();
+            return new TwitchService(new System.Net.Http.HttpClient(new TwitchTokenHandler(tokens, new System.Net.Http.HttpClientHandler())), tokens);
+        });
         services.AddSingleton<IKickService>(_ => new KickService());
         services.AddSingleton<IJetKvmService>(_ => new JetKvmService());
         services.AddSingleton<ISpotifyService, SpotifyService>();

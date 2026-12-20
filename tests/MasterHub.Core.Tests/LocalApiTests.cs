@@ -382,6 +382,76 @@ public sealed class LocalApiTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, (await Send(Request(HttpMethod.Get, "/api/state"))).Status);
     }
 
+    // ── style (T-21) ────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void AStyle_ChangesOnlyWhatItNames_AndGoesAwayWithItsLastPart()
+    {
+        var profile = new ProfileModel();
+        KeyStyleModel? Set(KeyStyleChange style)
+        {
+            var change = new[] { new ControlChange { Control = "keys.2", Style = style } };
+            Assert.Empty(ProfileValidator.Validate(change).Errors);
+            ProfileValidator.Apply(profile, change);
+            Assert.Equal(JsonSerializer.Serialize(profile.Keys.Single(k => k.Index == 2).Style), JsonSerializer.Serialize(profile.Pages[0].Keys.Single(k => k.Index == 2).Style));
+            return profile.Keys.Single(k => k.Index == 2).Style;
+        }
+
+        Set(new KeyStyleChange { Background = "glass", Pattern = "Dots", Badge = "2" });
+        var style = Set(new KeyStyleChange { Frame = "#00ff00", Badge = "" })!;
+
+        Assert.Equal((KeyBackgroundStyle.Glass, KeyPatternKind.Dots, "#00ff00", ""), (style.Background, style.Pattern, style.FrameColorHex, style.BadgeText));
+        Assert.Null(Set(new KeyStyleChange { Background = "flat", Pattern = "none", Frame = "none" }));
+    }
+
+    [Fact]
+    public void ClearingAKey_TakesItsStyleToo()
+    {
+        var profile = new ProfileModel();
+        ProfileValidator.Apply(profile, new[] { new ControlChange { Control = "keys.0", Action = "MediaNext", Style = new KeyStyleChange { Badge = "1" } } });
+        ProfileValidator.Apply(profile, new[] { new ControlChange { Control = "keys.0", Clear = true } });
+
+        Assert.True(MasterHub.Core.Editing.KeyEditing.IsEmpty(profile.Keys.Single(k => k.Index == 0)));
+    }
+
+    [Fact]
+    public void AWrongStyle_IsRefused_WithTheRightNames()
+    {
+        string Errors(ControlChange change) => string.Join("\n", ProfileValidator.Validate(new[] { change }).Errors);
+
+        Assert.Contains("Gradient", Errors(new ControlChange { Control = "keys.0", Style = new KeyStyleChange { Background = "shiny" } }));
+        Assert.Contains("Stripes", Errors(new ControlChange { Control = "keys.0", Style = new KeyStyleChange { Pattern = "2" } }));
+        Assert.Contains("style.frame", Errors(new ControlChange { Control = "keys.0", Style = new KeyStyleChange { Frame = "red" } }));
+        Assert.Contains("style.badge", Errors(new ControlChange { Control = "keys.0", Style = new KeyStyleChange { Badge = "LIVE" } }));
+        Assert.Contains("empty", Errors(new ControlChange { Control = "keys.0", Style = new KeyStyleChange() }));
+        Assert.Contains("belongs to keys", Errors(new ControlChange { Control = "faders.0", Action = "MasterPlayback", Style = new KeyStyleChange { Badge = "1" } }));
+        Assert.Contains("tap binding", Errors(new ControlChange { Control = "keys.0:hold", Action = "MediaNext", Style = new KeyStyleChange { Badge = "1" } }));
+        Assert.Contains("'clear'", Errors(new ControlChange { Control = "keys.0", Clear = true, Style = new KeyStyleChange { Badge = "1" } }));
+    }
+
+    [Fact]
+    public void ThePreview_DrawsTheStyle()
+    {
+        var plain = KeyPreview.Render(new ControlChange { Action = "MediaNext", BackgroundColorHex = "#2050a0" }).Png;
+        var styled = KeyPreview.Render(new ControlChange { Action = "MediaNext", BackgroundColorHex = "#2050a0", Style = new KeyStyleChange { Pattern = "checks" } }).Png;
+
+        Assert.NotEqual(plain, styled);
+    }
+
+    [Fact]
+    public void AMixerFader_NeedsTheNameOfItsSource()
+    {
+        Assert.Contains("mixer", string.Join("\n", ProfileValidator.Validate(new[] { new ControlChange { Control = "faders.1", Action = "ObsSource" } }).Errors));
+
+        var profile = new ProfileModel();
+        var change = new[] { new ControlChange { Control = "faders.1", Action = "StreamlabsSource", Parameter = "Mic/Aux" } };
+        Assert.Empty(ProfileValidator.Validate(change).Errors);
+        ProfileValidator.Apply(profile, change);
+
+        var fader = profile.Sliders.Single(s => s.Index == 1);
+        Assert.Equal((MasterHub.Core.Audio.AudioTargetType.StreamlabsSource, "Mic/Aux", "Streamlabs: Mic/Aux"), (fader.TargetType, fader.TargetProcessName, fader.DisplayTarget));
+    }
+
     // ── POST /api/preview ───────────────────────────────────────────────────────────────────
 
     [Fact]

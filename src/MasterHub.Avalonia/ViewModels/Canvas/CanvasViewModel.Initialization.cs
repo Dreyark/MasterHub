@@ -277,6 +277,7 @@ public partial class CanvasViewModel
                 Title = string.Format(MasterHub.Core.Localization.LocalizationService.Instance.GetString("Default_KeyName", "Key {0}"), i + 1)
             };
             key.ActionChangedCallback = OnKeyChanged;
+            key.NewKeyLooks = this;
             key.ApplyPanoramicWallpaperRequested = (path, fitMode) => ApplyPanoramicWallpaper(path, fitMode);
             key.ClearPanoramicWallpaperRequested = () => ClearPanoramicWallpaper();
             key.PanoramicTransformRequested = (scale, x, y) => ApplyPanoramicTransform(scale, x, y);

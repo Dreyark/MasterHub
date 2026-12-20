@@ -293,6 +293,7 @@ public partial class CanvasViewModel
             }
 
             OnPropertyChanged(nameof(SelectedKey));
+            NotifyMultiSelection();   // the highlights went away with the reload
         }
         finally
         {

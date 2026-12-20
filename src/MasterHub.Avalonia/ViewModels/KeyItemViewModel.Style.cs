@@ -3,7 +3,7 @@ using MasterHub.Core.Profiles;
 
 namespace MasterHub.Avalonia.ViewModels;
 
-/// <summary>The extras of the key's look (T-21): background style, frame, badge, mirrored picture.</summary>
+/// <summary>The extras of the key's look (T-21): background style, pattern, frame, badge, mirrored picture.</summary>
 public partial class KeyItemViewModel
 {
     private const string DefaultFrameColor = "#5E81F4";
@@ -30,6 +30,18 @@ public partial class KeyItemViewModel
         {
             if (value < 0 || value > (int)KeyBackgroundStyle.Outline || value == (int)_style.Background) return;
             _style.Background = (KeyBackgroundStyle)value;
+            StyleChanged();
+        }
+    }
+
+    /// <summary>Position in the list of patterns (the order of <see cref="KeyPatternKind"/>).</summary>
+    public int PatternIndex
+    {
+        get => (int)_style.Pattern;
+        set
+        {
+            if (value < 0 || value > (int)KeyPatternKind.Checks || value == (int)_style.Pattern) return;
+            _style.Pattern = (KeyPatternKind)value;
             StyleChanged();
         }
     }
@@ -116,6 +128,7 @@ public partial class KeyItemViewModel
     {
         OnPropertyChanged(nameof(HasKeyStyle));
         OnPropertyChanged(nameof(BackgroundStyleIndex));
+        OnPropertyChanged(nameof(PatternIndex));
         OnPropertyChanged(nameof(HasFrame));
         OnPropertyChanged(nameof(FrameColor));
         OnPropertyChanged(nameof(BadgeText));
@@ -123,5 +136,6 @@ public partial class KeyItemViewModel
         OnPropertyChanged(nameof(BadgeColor));
         OnPropertyChanged(nameof(MirrorPicture));
         OnPropertyChanged(nameof(MotionIndex));
+        OnPropertyChanged(nameof(HasNewKeyLook));
     }
 }

@@ -164,6 +164,7 @@ public partial class CanvasViewModel
     private void ReconnectIntegrationsTick()
     {
         if (_disposed || _deviceService.IsStandby) return;
+        global::Avalonia.Threading.Dispatcher.UIThread.Post(ConnectStreamlabsForShownKeys);
         if (!_discordService.IsConnected)
         {
             _ = Task.Run(async () =>
@@ -280,6 +281,8 @@ public partial class CanvasViewModel
         UpdateLiveValueDemand();
         RefreshTimerKeys(render: !_isApplyingProfile);   // T-13: a view that shows a timer shows where it stands
         EnsureTimerTick();
+        ApplyStreamlabsState();   // a view that shows Streamlabs keys shows what was reported last
+        SyncMuteKeys();
         var needed = MonitorMetrics.None;
         bool needsClockTick = false;
         bool needsNowPlaying = false;

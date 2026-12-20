@@ -46,8 +46,12 @@
                 <MenuItem x:Name="MenuCut" Header="{loc:Loc Edit_Cut}" InputGesture="Ctrl+X" Click="OnMenuCut" />
                 <MenuItem x:Name="MenuPaste" Header="{loc:Loc Edit_Paste}" InputGesture="Ctrl+V" Click="OnMenuPaste" />
                 <MenuItem x:Name="MenuPasteLook" Header="{loc:Loc Edit_PasteLook}" InputGesture="Ctrl+Shift+V" Click="OnMenuPasteLook" />
+                <MenuItem x:Name="MenuSelectAll" Header="{loc:Loc MultiKey_SelectAll}" InputGesture="Ctrl+A" Click="OnMenuSelectAll" />
                 <MenuItem x:Name="MenuClear" Header="{loc:Loc Edit_Clear}" InputGesture="Delete" Click="OnMenuClear" />
                 <MenuItem x:Name="MenuClearAll" Header="{loc:Loc Edit_ClearAll}" Click="OnMenuClearAll" />
+                <Separator />
+                <MenuItem x:Name="MenuSavePicture" Header="{loc:Loc KeyExport_Picture}" Click="OnMenuSavePicture" />
+                <MenuItem x:Name="MenuSavePack" Header="{loc:Loc KeyExport_Pack}" Click="OnMenuSavePack" />
                 <Separator />
                 <MenuItem x:Name="MenuUndo" Header="{loc:Loc Edit_Undo}" InputGesture="Ctrl+Z" Click="OnMenuUndo" />
                 <MenuItem x:Name="MenuRedo" Header="{loc:Loc Edit_Redo}" InputGesture="Ctrl+Y" Click="OnMenuRedo" />

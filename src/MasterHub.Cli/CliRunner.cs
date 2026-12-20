@@ -25,7 +25,8 @@ public sealed partial class CliRunner
     private static readonly HashSet<string> JsonFlag = new(StringComparer.OrdinalIgnoreCase) { "json" };
 
     private static readonly HashSet<string> KeyValueOptions = new(StringComparer.OrdinalIgnoreCase)
-        { "label", "subtitle", "color", "text-color", "action", "param", "page", "profile", "icon" };
+        { "label", "subtitle", "color", "text-color", "action", "param", "page", "profile", "icon",
+          "style", "pattern", "frame", "badge", "badge-color", "motion" };
     private static readonly HashSet<string> KeyFlags = new(StringComparer.OrdinalIgnoreCase) { "clear" };
 
     [GeneratedRegex(@"^#[0-9a-fA-F]{6}$")]
@@ -199,6 +200,7 @@ public sealed partial class CliRunner
 
         if (args.Positionals.Count != 1 || !int.TryParse(args.Positionals[0], out int number) || number is < 1 or > ProfileValidator.KeyCount)
             return Fail(error, $"Usage: masterhub-cli key <1-{ProfileValidator.KeyCount}> [--label TEXT] [--subtitle TEXT] [--color #rrggbb] [--text-color #rrggbb] "
+                               + "[--style NAME] [--pattern NAME] [--frame #rrggbb|none] [--badge TEXT] [--badge-color #rrggbb] [--motion NAME] "
                                + "[--action NAME [--param TEXT]] [--clear] [--page N] [--profile NAME]. Keys are numbered left to right, top to bottom.");
 
         if (args.Has("icon"))
@@ -216,9 +218,20 @@ public sealed partial class CliRunner
         }
 
         bool clear = args.Has("clear");
-        bool any = args.Has("label") || args.Has("subtitle") || args.Has("color") || args.Has("text-color") || args.Has("action");
+        // the names are checked by the app, which answers with the list of the right ones
+        var style = new KeyStyleChange
+        {
+            Background = args.Value("style"),
+            Pattern = args.Value("pattern"),
+            Frame = args.Value("frame"),
+            Badge = args.Value("badge"),
+            BadgeColor = args.Value("badge-color"),
+            Motion = args.Value("motion")
+        };
+        bool styled = new[] { "style", "pattern", "frame", "badge", "badge-color", "motion" }.Any(args.Has);
+        bool any = args.Has("label") || args.Has("subtitle") || args.Has("color") || args.Has("text-color") || args.Has("action") || styled;
         if (clear && any) return Fail(error, "--clear cannot be combined with other changes.");
-        if (!clear && !any) return Fail(error, "Nothing to change: give --label, --subtitle, --color, --text-color, --action or --clear.");
+        if (!clear && !any) return Fail(error, "Nothing to change: give --label, --subtitle, --color, --text-color, --style, --pattern, --frame, --badge, --motion, --action or --clear.");
         if (args.Has("param") && !args.Has("action")) return Fail(error, "--param belongs to --action.");
 
         using var client = _connect();
@@ -244,6 +257,7 @@ public sealed partial class CliRunner
             Subtitle = args.Value("subtitle"),
             BackgroundColorHex = args.Value("color"),
             TextColorHex = args.Value("text-color"),
+            Style = styled ? style : null,
             Action = args.Value("action"),
             Parameter = args.Value("param"),
             Page = page
@@ -310,6 +324,8 @@ public sealed partial class CliRunner
           masterhub-cli profile <name or id>             put a profile on the deck
           masterhub-cli key <1-15> [options]             change a key of the active profile
               --label TEXT  --subtitle TEXT  --color #rrggbb  --text-color #rrggbb
+              --style flat|gradient|glass|outline  --pattern none|dots|stripes|grid|checks  --frame #rrggbb|none
+              --badge TEXT  --badge-color #rrggbb  --motion none|pulse|shine|glow
               --action NAME [--param TEXT]   --clear   --page N   --profile NAME
           masterhub-cli lights <rainbow | color #rrggbb | profile | off>
           masterhub-cli notify TEXT [--title T] [--color #rrggbb] [--seconds N]   a message on the dial

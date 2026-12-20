@@ -98,8 +98,12 @@ public static partial class ProfileValidator
             {
                 if (!string.IsNullOrEmpty(c.Action))
                     result.Errors.Add($"{at}: 'clear' cannot be combined with 'action'.");
+                if (c.Style != null)
+                    result.Errors.Add($"{at}: 'clear' cannot be combined with 'style'.");
                 continue;
             }
+
+            if (c.Style != null) ValidateStyle(c.Style, $"{at}.style", result);
 
             // A change without an action only changes how the key looks (a label, a colour) and keeps what it does.
             if (IsLookOnly(c)) ValidateLookOnly(c, at, result);
@@ -108,9 +112,9 @@ public static partial class ProfileValidator
                 Enum.TryParse<DeckActionType>(c.Action, ignoreCase: true, out var asked) && Enum.IsDefined(asked) && !int.TryParse(c.Action, out _))
                 AssistantGuard.Check(c, asked, parsed.Gesture, at, limits, result);
             if (ParseControl(c.Control) is { Gesture: not KeyGesture.Press } &&
-                (c.Title != null || c.Subtitle != null || c.BackgroundColorHex != null || c.TextColorHex != null))
+                (c.Title != null || c.Subtitle != null || c.BackgroundColorHex != null || c.TextColorHex != null || c.Style != null))
             {
-                result.Errors.Add($"{at}: title, subtitle and colours belong to the tap binding; '{c.Control}' only takes 'action' and 'parameter'.");
+                result.Errors.Add($"{at}: title, subtitle, colours and style belong to the tap binding; '{c.Control}' only takes 'action' and 'parameter'.");
             }
             if (ParseControl(c.Control) is { Gesture: not KeyGesture.Press } && TryName<DeckActionType>(c.Action, out var bound) && bound == DeckActionType.MultiState)
                 result.Errors.Add($"{at}: a MultiState action is the key itself; put it on 'keys.N', not on a hold or a double press.");
@@ -128,7 +132,7 @@ public static partial class ProfileValidator
         !c.Clear && string.IsNullOrWhiteSpace(c.Action) && string.IsNullOrEmpty(c.Parameter) &&
         ParseControl(c.Control) is { Gesture: KeyGesture.Press } &&
         (c.Title != null || c.Subtitle != null || !string.IsNullOrEmpty(c.BackgroundColorHex) || !string.IsNullOrEmpty(c.TextColorHex) ||
-         !string.IsNullOrEmpty(c.Image));
+         !string.IsNullOrEmpty(c.Image) || c.Style != null);
 
     private static void ValidateLookOnly(ControlChange c, string at, ValidationResult result)
     {
@@ -309,6 +313,7 @@ public static partial class ProfileValidator
                     key.CustomTitle = "";
                     key.CustomSubtitle = "";
                     key.ImagePath = "";
+                    key.Style = null;
                     continue;
                 }
 
@@ -321,6 +326,7 @@ public static partial class ProfileValidator
                 if (change.Subtitle != null) key.CustomSubtitle = change.Subtitle;
                 if (!string.IsNullOrEmpty(change.BackgroundColorHex)) key.BackgroundColorHex = change.BackgroundColorHex;
                 if (!string.IsNullOrEmpty(change.TextColorHex)) key.TextColorHex = change.TextColorHex;
+                if (change.Style != null) key.Style = change.Style.ApplyTo(key.Style);
                 if (change.ImagePath != null)
                 {
                     // a new picture is shown whole, whatever was zoomed or moved before

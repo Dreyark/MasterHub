@@ -174,7 +174,8 @@ public sealed partial class McpServer
                     ["subtitle"] = Str("Second line."),
                     ["background"] = Str("#rrggbb"),
                     ["text_color"] = Str("#rrggbb"),
-                    ["image"] = Str("A picture from add_image or add_animation (or 'none' to take it off). Give title and subtitle \"\" to show the picture alone.")
+                    ["image"] = Str("A picture from add_image or add_animation (or 'none' to take it off). Give title and subtitle \"\" to show the picture alone."),
+                    ["style"] = StyleSchema()
                 })),
             ("set_control", Schema("Change one control: a key, a fader, a roller, a knob or the dial. A change without 'action' only changes how it looks and keeps what it does. All or nothing: a refused change says why.",
                 new JsonObject
@@ -187,6 +188,7 @@ public sealed partial class McpServer
                     ["background"] = Str("#rrggbb"),
                     ["text_color"] = Str("#rrggbb"),
                     ["image"] = Str("A picture from add_image or add_animation (or 'none' to take it off). Give title and subtitle \"\" to show the picture alone."),
+                    ["style"] = StyleSchema(),
                     ["color"] = Str("#rrggbb light of a fader, knob or the dial."),
                     ["brightness"] = new JsonObject { ["type"] = "integer", ["description"] = "0–100, fader, knob or dial (dial from 1)." },
                     ["page"] = new JsonObject { ["type"] = "integer", ["description"] = "Page of the profile, from 1." },
@@ -298,6 +300,7 @@ public sealed partial class McpServer
                     BackgroundColorHex = clear ? null : Text(a, "background"),
                     TextColorHex = clear ? null : Text(a, "text_color"),
                     Image = clear ? null : Text(a, "image"),
+                    Style = clear ? null : Style(a),
                     Color = clear ? null : Text(a, "color"),
                     Brightness = !clear && a["brightness"] is JsonValue b && b.TryGetValue<int>(out int level) ? level : null,
                     Page = a["page"] is JsonValue v && v.TryGetValue<int>(out int page) ? page : null
@@ -330,7 +333,8 @@ public sealed partial class McpServer
             Subtitle = Text(a, "subtitle"),
             BackgroundColorHex = Text(a, "background"),
             TextColorHex = Text(a, "text_color"),
-            Image = Text(a, "image")
+            Image = Text(a, "image"),
+            Style = Style(a)
         };
 
         var preview = await client.PreviewKeyAsync(change, ct);

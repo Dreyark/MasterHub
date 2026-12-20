@@ -609,6 +609,7 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
     {
         string catMain = LocalizationService.Instance.GetString("Cat_MainAudio", "Audio Główne");
         string catApps = LocalizationService.Instance.GetString("Cat_Applications", "Aplikacje");
+        string catStreaming = LocalizationService.Instance.GetString("Cat_Streaming", "Streaming");
 
         _allItems.Add(new(LocalizationService.Instance.GetString("Fader_Master", "Główna głośność"), catMain, "🔊", ManipulatorType.Slider, SliderTargetType: AudioTargetType.MasterPlayback));
         _allItems.Add(new(LocalizationService.Instance.GetString("Fader_Mic", "Głośność mikrofonu"), catMain, "🎙️", ManipulatorType.Slider, SliderTargetType: AudioTargetType.MasterRecording));
@@ -616,6 +617,8 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         // T-17 d, h
         _allItems.Add(new(LocalizationService.Instance.GetString("Fader_ForegroundApp", "Program on top"), catMain, "🪟", ManipulatorType.Slider, SliderTargetType: AudioTargetType.ForegroundApp));
         _allItems.Add(new(LocalizationService.Instance.GetString("Fader_EverythingElse", "Everything else"), catMain, "🎚", ManipulatorType.Slider, SliderTargetType: AudioTargetType.EverythingElse));
+        _allItems.Add(new(LocalizationService.Instance.GetString("Fader_ObsSource", "OBS source volume"), catStreaming, "🎬", ManipulatorType.Slider, SliderTargetType: AudioTargetType.ObsSource));
+        _allItems.Add(new(LocalizationService.Instance.GetString("Fader_StreamlabsSource", "Streamlabs source volume"), catStreaming, "🎬", ManipulatorType.Slider, SliderTargetType: AudioTargetType.StreamlabsSource));
         _allItems.Add(new(LocalizationService.Instance.GetString("Fader_None", "Brak (Nieprzypisany)"), catMain, "⚪", ManipulatorType.Slider, SliderTargetType: AudioTargetType.None));
 
         try

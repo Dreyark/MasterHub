@@ -39,6 +39,31 @@ public static class KeyEditing
         Set(keys, index, Clone(source, index));
     }
 
+    /// <summary>
+    /// Where a copied group of keys goes when its top left corner is put on <paramref name="anchor"/>: the group keeps its shape.
+    /// A key that would fall off the grid is left out.
+    /// </summary>
+    public static IReadOnlyList<(KeyAssignmentModel Source, int Index)> BlockTargets(IReadOnlyList<KeyAssignmentModel> group, int anchor, int columns, int count)
+    {
+        if (group.Count == 0 || columns < 1) return Array.Empty<(KeyAssignmentModel, int)>();
+        int top = group.Min(k => k.Index / columns), left = group.Min(k => k.Index % columns);
+        int rows = (count + columns - 1) / columns;
+
+        return group
+            .Select(k => (Source: k, Row: anchor / columns + k.Index / columns - top, Column: anchor % columns + k.Index % columns - left))
+            .Where(t => t.Row < rows && t.Column < columns && t.Row * columns + t.Column < count)
+            .Select(t => (t.Source, t.Row * columns + t.Column))
+            .ToList();
+    }
+
+    /// <summary>The keys of the rectangle between two keys of the grid, both included.</summary>
+    public static IReadOnlyList<int> Rectangle(int from, int to, int columns, int count)
+    {
+        int top = Math.Min(from / columns, to / columns), bottom = Math.Max(from / columns, to / columns);
+        int left = Math.Min(from % columns, to % columns), right = Math.Max(from % columns, to % columns);
+        return Enumerable.Range(0, count).Where(i => i / columns >= top && i / columns <= bottom && i % columns >= left && i % columns <= right).ToList();
+    }
+
     /// <summary>Empties a key (it keeps only its index).</summary>
     public static void Clear(IList<KeyAssignmentModel> keys, int index)
     {

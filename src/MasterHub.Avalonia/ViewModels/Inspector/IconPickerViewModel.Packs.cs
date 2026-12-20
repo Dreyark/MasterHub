@@ -61,22 +61,29 @@ public partial class IconPickerViewModel
 
     public async Task ImportPackAsync(string file)
     {
+        PackStatus = LocalizationService.Instance.GetString("IconPack_Importing", "Adding the pack…");
+        var (message, pack) = await ImportAsync(_packs, file);
+        if (pack != null) ReloadSources(pack.Id);
+        PackStatus = message;
+    }
+
+    /// <summary>Adds a pack and says in words how it went; the pack is null when it was not added.</summary>
+    public static async Task<(string Message, IconPack? Pack)> ImportAsync(IconPackStore packs, string file)
+    {
         var loc = LocalizationService.Instance;
-        PackStatus = loc.GetString("IconPack_Importing", "Adding the pack…");
         try
         {
-            var pack = await Task.Run(() => _packs.Import(file));
-            ReloadSources(pack.Id);
-            PackStatus = string.Format(loc.GetString("IconPack_Imported", "{0}: {1} icons"), pack.Name, pack.Icons.Count);
+            var pack = await Task.Run(() => packs.Import(file));
+            return (string.Format(loc.GetString("IconPack_Imported", "{0}: {1} icons"), pack.Name, pack.Icons.Count), pack);
         }
         catch (IconPackException ex)
         {
-            PackStatus = ex.Problem switch
+            return (ex.Problem switch
             {
                 IconPackProblem.NoPictures => loc.GetString("IconPack_Empty", "The pack has no pictures the deck can show."),
                 IconPackProblem.TooLarge => loc.GetString("IconPack_TooLarge", "The pack is too large."),
                 _ => loc.GetString("IconPack_NotAPack", "This file is not an icon pack.")
-            };
+            }, null);
         }
     }
 

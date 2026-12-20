@@ -83,6 +83,10 @@ public partial class CanvasViewModel
                         _audioService.SetProcessVolume(slider.TargetProcessName, vol);
                     }
                     break;
+                case AudioTargetType.ObsSource:
+                case AudioTargetType.StreamlabsSource:
+                    MoveMixerFader(slider, percent);
+                    break;
                 case AudioTargetType.HomeAssistantLight:
                     if (!string.IsNullOrWhiteSpace(slider.TargetProcessName) && _homeAssistantService != null)
                     {

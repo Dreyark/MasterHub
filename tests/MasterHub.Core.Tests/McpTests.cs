@@ -396,6 +396,25 @@ public sealed class McpTests : IDisposable
     }
 
     [Fact]
+    public async Task AStyle_IsSet_AndAMisspeltOneIsExplained()
+    {
+        var server = Server();
+        var (isError, text) = await Call(server, "set_control", new { control = "keys.2", style = new { background = "gradient", pattern = "stripes", badge = 3, mirror = true } });
+
+        Assert.False(isError, text);
+        var style = _profiles.GetActiveProfile().Keys.Single(k => k.Index == 2).Style!;
+        Assert.Equal((KeyBackgroundStyle.Gradient, KeyPatternKind.Stripes, "3", true), (style.Background, style.Pattern, style.BadgeText, style.MirrorPicture));
+
+        (isError, text) = await Call(server, "set_control", new { control = "keys.2", style = new { colour = "#112233" } });
+        Assert.True(isError);
+        Assert.Contains("badge_color", text);
+
+        (isError, text) = await Call(server, "preview_key", new { style = "gradient" });
+        Assert.True(isError);
+        Assert.Contains("object", text);
+    }
+
+    [Fact]
     public async Task ARefusedShutdownOnAPress_ChangesNothing_AndTheModelIsToldWhy()
     {
         var (isError, text) = await Call(Server(), "set_control", new { control = "keys.4", action = "SystemShutdown" });

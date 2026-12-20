@@ -12,6 +12,9 @@ public sealed record StreamlabsSceneInfo(
     string Id,
     string Name);
 
+/// <summary>What Streamlabs does right now, as the keys show it.</summary>
+public readonly record struct StreamlabsState(bool Streaming, bool Recording, bool ReplayBuffer, bool StudioMode);
+
 /// <summary>
 /// Interfejs serwisu integracji ze Streamlabs Desktop (Etap 4.10) przez lokalne API JSON-RPC 2.0 (port 59650 / Named Pipe).
 /// </summary>
@@ -91,6 +94,10 @@ public interface IStreamlabsService : IDisposable, IAsyncDisposable
     /// </summary>
     Task<bool> SwitchSceneAsync(string sceneNameOrId, CancellationToken cancellationToken = default);
 
+    StreamlabsState State { get; }
+    event Action<StreamlabsState>? StateChanged;
+    Task RefreshStateAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Connects with these settings unless a connection is already open.</summary>
     Task<bool> EnsureConnectedAsync(string host, int port, string? apiToken, CancellationToken cancellationToken = default);
 
@@ -102,4 +109,7 @@ public interface IStreamlabsService : IDisposable, IAsyncDisposable
     Task<bool> ExecuteTransitionAsync(CancellationToken cancellationToken = default);
     Task<bool> ToggleSourceAsync(string name, CancellationToken cancellationToken = default);
     Task<bool> ToggleMuteAsync(string name, CancellationToken cancellationToken = default);
+
+    /// <summary>Puts the mixer's fader of an audio source at 0–100 %.</summary>
+    Task<bool> SetVolumeAsync(string name, int percent, CancellationToken cancellationToken = default);
 }

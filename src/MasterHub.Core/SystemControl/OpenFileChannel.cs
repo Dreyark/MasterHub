@@ -12,7 +12,7 @@ namespace MasterHub.Core.SystemControl;
 
 /// <summary>
 /// How a second start of the app hands the file it was given to the one that already runs: a named pipe that only the same Windows user
-/// can open. The receiver accepts nothing but the path of an existing package (see <see cref="OpenRequest"/>).
+/// can open. The receiver accepts nothing but the path of an existing file of a type it opens (see <see cref="OpenRequest"/>).
 /// </summary>
 public sealed class OpenFileChannel : IDisposable
 {

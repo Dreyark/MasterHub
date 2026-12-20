@@ -8,7 +8,9 @@ public enum AudioTargetType
     None,               // Brak powiązania
     HomeAssistantLight, // 💡 Suwak: Jasność oświetlenia Home Assistant (0..255)
     ForegroundApp,      // 🔊 Program na wierzchu (T-17 d)
-    EverythingElse      // 🎚 Wszystko inne – programy, których nie obsługuje żaden inny suwak profilu (T-17 h)
+    EverythingElse,     // 🎚 Wszystko inne – programy, których nie obsługuje żaden inny suwak profilu (T-17 h)
+    ObsSource,          // 🎬 Głośność źródła w mikserze OBS; nazwa źródła w TargetProcessName (T-34 #14)
+    StreamlabsSource    // 🎬 Głośność źródła w mikserze Streamlabs Desktop (T-34 #21)
 }
 
 public class AudioSessionItem

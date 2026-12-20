@@ -15,6 +15,14 @@ public static class ObsCommands
     public static async Task<bool> ToggleSourceMuteAsync(this IObsService obs, string source, CancellationToken ct = default)
         => source.Length > 0 && await obs.SendRequestAsync("ToggleInputMute", new { inputName = source }, ct) != null;
 
+    /// <summary>
+    /// The volume of a source in the mixer, 0–100 % of the way. The way is cubic, like a fader of a mixer: 100 % is 0 dB and
+    /// the middle about -18 dB, so the lower half is still usable.
+    /// </summary>
+    public static async Task<bool> SetSourceVolumeAsync(this IObsService obs, string source, int percent, CancellationToken ct = default)
+        => source.Length > 0 && await obs.SendRequestAsync("SetInputVolume",
+            new { inputName = source, inputVolumeMul = Math.Pow(Math.Clamp(percent, 0, 100) / 100.0, 3) }, ct) != null;
+
     public static async Task<bool> SetSceneCollectionAsync(this IObsService obs, string name, CancellationToken ct = default)
         => name.Length > 0 && await obs.SendRequestAsync("SetCurrentSceneCollection", new { sceneCollectionName = name }, ct) != null;
 

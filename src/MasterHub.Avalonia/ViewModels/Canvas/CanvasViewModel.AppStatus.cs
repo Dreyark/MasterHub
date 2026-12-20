@@ -17,7 +17,9 @@ public partial class CanvasViewModel
         var key = Keys.FirstOrDefault(k => k.AssignedAction == DeckActionType.None && string.IsNullOrEmpty(k.CustomTitle) && !k.HasCustomImage);
         if (key == null) return null;
 
+        bool isNewKey = key.IsUntouched;
         key.AssignedAction = DeckActionType.AppStatus;
+        if (isNewKey) key.ApplyNewKeyLook();
         key.ActionParameter = source;
         return key.Number;
     }

@@ -44,6 +44,8 @@ public partial class KeyItemView : UserControl
 
             if (canvasVm != null)
             {
+                if (SelectsSeveral(canvasVm, key, e)) return;
+
                 bool isDoubleClick = e.ClickCount >= 2 ||
                     ((DateTime.UtcNow - _lastClickTime).TotalMilliseconds < 500 && _lastClickedIndex == key.Index);
 

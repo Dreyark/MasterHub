@@ -1,0 +1,60 @@
+{
+  "id": "audacity",
+  "version": 1,
+  "ledColor": "#E0A030",
+  "exes": [
+    "Audacity"
+  ],
+  "checked": "2026-12-20",
+  "sources": [
+    "https://manual.audacityteam.org/man/keyboard_shortcut_reference.html"
+  ],
+  "name": {
+    "en": "Audacity",
+    "pl": "Audacity",
+    "de": "Audacity",
+    "es": "Audacity",
+    "fr": "Audacity",
+    "ja": "Audacity"
+  },
+  "description": {
+    "en": "Recording, playback, splitting, silencing a part, labels and export.",
+    "pl": "Nagrywanie, odtwarzanie, cięcie, wyciszanie fragmentu, etykiety i eksport.",
+    "de": "Aufnahme, Wiedergabe, Teilen, Stille einfügen, Textmarken und Export.",
+    "es": "Grabación, reproducción, división, silenciar un fragmento, etiquetas y exportación.",
+    "fr": "Enregistrement, lecture, découpe, silence, marqueurs et export.",
+    "ja": "録音、再生、分割、無音化、ラベル、書き出し。"
+  },
+  "keys": [
+    {"index": 0, "action": "Hotkey", "parameter": "R", "title": "RECORD", "background": "#3A1F24"},
+    {"index": 1, "action": "Hotkey", "parameter": "Shift+R", "title": "NEW TRACK", "background": "#3A1F24"},
+    {"index": 2, "action": "Hotkey", "parameter": "Space", "title": "PLAY", "background": "#3A1F24"},
+    {"index": 3, "action": "Hotkey", "parameter": "P", "title": "PAUSE", "background": "#3A1F24"},
+    {"index": 4, "action": "Hotkey", "parameter": "Ctrl+B", "title": "LABEL", "background": "#3A1F24"},
+    {"index": 5, "action": "Hotkey", "parameter": "Ctrl+I", "title": "SPLIT", "background": "#33301B"},
+    {"index": 6, "action": "Hotkey", "parameter": "Ctrl+T", "title": "TRIM", "background": "#33301B"},
+    {"index": 7, "action": "Hotkey", "parameter": "Ctrl+L", "title": "SILENCE", "background": "#33301B"},
+    {"index": 8, "action": "Hotkey", "parameter": "Ctrl+D", "title": "DUPLICATE", "background": "#33301B"},
+    {"index": 9, "action": "Hotkey", "parameter": "Ctrl+K", "title": "DELETE", "background": "#33301B"},
+    {"index": 10, "action": "Hotkey", "parameter": "Ctrl+E", "title": "ZOOM SEL", "background": "#1F2A3A"},
+    {"index": 11, "action": "Hotkey", "parameter": "Ctrl+F", "title": "FIT VIEW", "background": "#1F2A3A"},
+    {"index": 12, "action": "Hotkey", "parameter": "Ctrl+Z", "title": "UNDO", "background": "#1F2A3A"},
+    {"index": 13, "action": "Hotkey", "parameter": "Ctrl+S", "title": "SAVE", "background": "#1F2A3A"},
+    {"index": 14, "action": "Hotkey", "parameter": "Ctrl+Shift+E", "title": "EXPORT", "background": "#1F2A3A"}
+  ],
+  "controls": [
+    {"control": "faders.0", "action": "MasterPlayback"},
+    {"control": "faders.1", "action": "MasterRecording"},
+    {"control": "faders.2", "action": "ForegroundApp"},
+    {"control": "faders.3", "action": "EverythingElse"},
+    {"control": "knobs.0", "action": "MasterVolume"},
+    {"control": "knobs.0:press", "action": "MasterMute"},
+    {"control": "knobs.1", "action": "MediaTrack"},
+    {"control": "knobs.1:press", "action": "MediaPlayPause"},
+    {"control": "knobs.2", "action": "ScrollVertical"},
+    {"control": "rollers.0", "action": "ScrollVertical"},
+    {"control": "rollers.1", "action": "MasterVolume"},
+    {"control": "dial", "action": "MasterVolume"},
+    {"control": "dial:press", "action": "MediaPlayPause"}
+  ]
+}

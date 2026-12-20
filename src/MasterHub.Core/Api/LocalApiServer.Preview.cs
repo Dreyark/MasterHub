@@ -57,7 +57,8 @@ public static class KeyPreview
         int number = (ProfileValidator.ParseKeyIndex(change.Control) ?? 0) + 1;
 
         byte[] jpeg = ButtonImageRenderer.RenderCustomKeyJpeg(
-            action, number, change.Title, change.Subtitle, change.BackgroundColorHex, change.TextColorHex, string.IsNullOrEmpty(change.ImagePath) ? null : change.ImagePath);
+            action, number, change.Title, change.Subtitle, change.BackgroundColorHex, change.TextColorHex, string.IsNullOrEmpty(change.ImagePath) ? null : change.ImagePath,
+            style: change.Style?.ApplyTo(null));
 
         using var bitmap = SKBitmap.Decode(jpeg) ?? throw new InvalidOperationException("the key picture could not be read back");
         using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);

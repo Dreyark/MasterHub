@@ -22,6 +22,7 @@ public sealed partial class TwitchService : ITwitchService
 
     private readonly HttpClient _httpClient;
     private readonly bool _ownsHttpClient;
+    private readonly ITwitchTokenSource? _tokens;
     private string? _cachedToken;
     private string? _cachedClientId;
     private string? _cachedBroadcasterId;
@@ -36,8 +37,10 @@ public sealed partial class TwitchService : ITwitchService
     private Task? _receiveTask;
     private bool _isDisposed;
 
-    public TwitchService(HttpClient? httpClient = null)
+    /// <param name="tokens">Renews a sign-in made with a code before the chat connects.</param>
+    public TwitchService(HttpClient? httpClient = null, ITwitchTokenSource? tokens = null)
     {
+        _tokens = tokens;
         if (httpClient != null)
         {
             _httpClient = httpClient;
@@ -173,6 +176,11 @@ public sealed partial class TwitchService : ITwitchService
             string rawBearerToken = cleanToken.StartsWith("oauth:", StringComparison.OrdinalIgnoreCase)
                 ? cleanToken[6..].Trim()
                 : cleanToken;
+            if (_tokens != null && rawBearerToken.Length > 0)
+            {
+                rawBearerToken = await _tokens.CurrentAsync(rawBearerToken, cancellationToken);
+                cleanToken = rawBearerToken;
+            }
             _cachedToken = rawBearerToken;
             _cachedClientId = !string.IsNullOrWhiteSpace(clientId) ? clientId.Trim() : null;
             _cachedBroadcasterId = null;

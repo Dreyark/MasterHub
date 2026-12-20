@@ -36,6 +36,7 @@ OutputBaseFilename=MasterHub-Setup-{#AppVersion}
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; Flags: unchecked
 Name: "assocmhdeck"; Description: "Open .mhdeck profile packages with MasterHub"
+Name: "assocstreamdeck"; Description: "Open Stream Deck plugins and icon packs with MasterHub (where no other program does)"
 
 [Files]
 Source: "{#SourceDir}\MasterHub.Avalonia.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -55,7 +56,25 @@ Root: HKA; Subkey: "Software\Classes\MasterHub.Package"; ValueType: string; Valu
 Root: HKA; Subkey: "Software\Classes\MasterHub.Package\DefaultIcon"; ValueType: string; ValueData: "{app}\MasterHub.Avalonia.exe,0"; Tasks: assocmhdeck
 Root: HKA; Subkey: "Software\Classes\MasterHub.Package\shell\open\command"; ValueType: string; ValueData: """{app}\MasterHub.Avalonia.exe"" ""%1"""; Tasks: assocmhdeck
 
+; Stream Deck files: offered under "Open with"; made the default only when nothing on the PC opens the type (see TypeIsFree).
+Root: HKA; Subkey: "Software\Classes\.streamDeckPlugin"; ValueType: string; ValueData: "MasterHub.StreamDeckFile"; Flags: createvalueifdoesntexist uninsdeletevalue uninsdeletekeyifempty; Tasks: assocstreamdeck; Check: TypeIsFree('.streamDeckPlugin')
+Root: HKA; Subkey: "Software\Classes\.streamDeckPlugin\OpenWithProgids"; ValueType: string; ValueName: "MasterHub.StreamDeckFile"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: assocstreamdeck
+Root: HKA; Subkey: "Software\Classes\.streamDeckIconPack"; ValueType: string; ValueData: "MasterHub.StreamDeckFile"; Flags: createvalueifdoesntexist uninsdeletevalue uninsdeletekeyifempty; Tasks: assocstreamdeck; Check: TypeIsFree('.streamDeckIconPack')
+Root: HKA; Subkey: "Software\Classes\.streamDeckIconPack\OpenWithProgids"; ValueType: string; ValueName: "MasterHub.StreamDeckFile"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: assocstreamdeck
+Root: HKA; Subkey: "Software\Classes\MasterHub.StreamDeckFile"; ValueType: string; ValueData: "Stream Deck plugin or icon pack"; Flags: uninsdeletekey; Tasks: assocstreamdeck
+Root: HKA; Subkey: "Software\Classes\MasterHub.StreamDeckFile\DefaultIcon"; ValueType: string; ValueData: "{app}\MasterHub.Avalonia.exe,0"; Tasks: assocstreamdeck
+Root: HKA; Subkey: "Software\Classes\MasterHub.StreamDeckFile\shell\open\command"; ValueType: string; ValueData: """{app}\MasterHub.Avalonia.exe"" ""%1"""; Tasks: assocstreamdeck
+
 [Run]
 Filename: "{app}\MasterHub.Avalonia.exe"; Description: "Start MasterHub"; Flags: nowait postinstall skipifsilent
 
 ; Uninstalling removes only the program files. Profiles and settings stay in %APPDATA%\MasterHub.
+
+[Code]
+// Another program's registration for all users would be hidden by one of ours for this user, so the whole PC is asked.
+function TypeIsFree(Extension: String): Boolean;
+var
+  Current: String;
+begin
+  Result := (not RegQueryStringValue(HKCR, Extension, '', Current)) or (Current = '') or (Current = 'MasterHub.StreamDeckFile');
+end;

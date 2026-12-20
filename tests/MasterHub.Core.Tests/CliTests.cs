@@ -353,6 +353,20 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
+    public async Task Key_CanSetAStyle_AndAnUnknownOneNamesTheRightOnes()
+    {
+        var (code, _, error) = await Run("key", "1", "--style", "glass", "--pattern", "grid", "--badge", "2", "--frame", "#00aa00");
+
+        Assert.True(code == 0, error);
+        var style = _profiles.GetActiveProfile().Keys.Single(k => k.Index == 0).Style!;
+        Assert.Equal((KeyBackgroundStyle.Glass, KeyPatternKind.Grid, "2", "#00aa00"), (style.Background, style.Pattern, style.BadgeText, style.FrameColorHex));
+
+        (code, _, error) = await Run("key", "1", "--pattern", "zigzag");
+        Assert.NotEqual(0, code);
+        Assert.Contains("Stripes", error);
+    }
+
+    [Fact]
     public async Task Key_CanTargetAnotherProfile_AndAnotherPage()
     {
         var other = AddProfile("Streaming");

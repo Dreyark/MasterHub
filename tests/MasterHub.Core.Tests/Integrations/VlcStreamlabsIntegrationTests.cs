@@ -216,6 +216,35 @@ public class VlcStreamlabsIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task Streamlabs_StateEvents_AreFollowed_AndForgottenOnDisconnect()
+    {
+        var mock = new SlobsMock();
+        await using var server = await StartSlobs(mock);
+        using var slobs = new StreamlabsService();
+        var seen = new List<StreamlabsState>();
+        slobs.StateChanged += s => { lock (seen) seen.Add(s); };
+        Assert.True(await slobs.ConnectAsync(MockServer.Host, server.Port, SlobsMock.Token));
+        Assert.Contains("StreamingService.streamingStatusChange", mock.Methods);
+        Assert.Contains("TransitionsService.studioModeChanged", mock.Methods);
+
+        async Task Send(string resourceId, object data) =>
+            await MockServer.SendJsonAsync(mock.Socket!, new { jsonrpc = "2.0", result = new { _type = "EVENT", resourceId, data } });
+
+        await Send("StreamingService.streamingStatusChange", "live");
+        await Send("StreamingService.recordingStatusChange", "recording");
+        await Send("StreamingService.replayBufferStatusChange", "running");
+        await Send("TransitionsService.studioModeChanged", true);
+        Assert.True(await ObsIntegrationTests.WaitFor(() => slobs.State == new StreamlabsState(true, true, true, true)));
+
+        await Send("StreamingService.streamingStatusChange", "ending");
+        Assert.True(await ObsIntegrationTests.WaitFor(() => !slobs.State.Streaming));
+
+        await slobs.DisconnectAsync();
+        Assert.Equal(default, slobs.State);
+        lock (seen) Assert.Equal(default, seen[^1]);
+    }
+
+    [Fact]
     public async Task Streamlabs_WrongToken_IsRejected()
     {
         await using var server = await StartSlobs(new SlobsMock());

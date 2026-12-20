@@ -59,6 +59,35 @@ public sealed class KeyStyleTests : IDisposable
         Assert.True(Near(key.GetPixel(3, 36), 0x20, 0x50, 0xA0));
     }
 
+    [Theory]
+    [InlineData(KeyPatternKind.Dots)]
+    [InlineData(KeyPatternKind.Stripes)]
+    [InlineData(KeyPatternKind.Grid)]
+    [InlineData(KeyPatternKind.Checks)]
+    public void APattern_IsFaint_LighterOnADarkKey_DarkerOnALightOne(KeyPatternKind pattern)
+    {
+        foreach (var (background, lighter) in new[] { ("#2050A0", true), ("#F0F0F0", false) })
+        {
+            using var plain = Draw(null, background);
+            using var key = Draw(new KeyStyleModel { Pattern = pattern }, background);
+
+            int marked = 0, wrongWay = 0, strongest = 0;
+            for (int y = 10; y < 62; y++)
+                for (int x = 10; x < 62; x++)
+                {
+                    int change = Brightness(key.GetPixel(x, y)) - Brightness(plain.GetPixel(x, y));
+                    if (!lighter) change = -change;
+                    if (change > 25) marked++;
+                    if (change < -25) wrongWay++;
+                    strongest = Math.Max(strongest, change);
+                }
+
+            Assert.InRange(marked, 52 * 52 / 20, 52 * 52 * 3 / 4);   // marks, and key left between them
+            Assert.Equal(0, wrongWay);
+            Assert.True(strongest < 220, $"{pattern} on {background}: {strongest}");
+        }
+    }
+
     [Fact]
     public void Frame_AndBadge_AreDrawn()
     {

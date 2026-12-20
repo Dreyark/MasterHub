@@ -115,7 +115,7 @@ public static partial class ButtonImageRenderer
                 ? new SKColor((byte)Math.Min(255, parsedBg.Red + 40), (byte)Math.Min(255, parsedBg.Green + 40), (byte)Math.Min(255, parsedBg.Blue + 40))
                 : parsedBg;
         }
-        if (!overlay) DrawKeyBackground(canvas, frame, bg, style);
+        if (!overlay) DrawKeyBackground(canvas, frame, bg, style, Scale);
 
         // 4. Obrazek na całej powierzchni klawisza
         if (picture != null)

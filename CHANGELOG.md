@@ -4,7 +4,21 @@ All notable changes to MasterHub. Format: [Keep a Changelog](https://keepachange
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-20
+
 ### Added
+- Several keys at once in the Studio: Ctrl + click adds a key, Shift + click takes a rectangle, Ctrl+A all. Copy, cut, paste, paste look and clear then work on all of them as one undo step, and the inspector changes their colours, background, pattern and frame together. A copied group keeps its shape when pasted.
+- Shortcut packs for GIMP 2.10, Kdenlive and Audacity.
+- Image tab → **Pattern**: dots, stripes, a grid or checks, faint, over the key's colour.
+- Right-click a key → **Save the key's picture** (PNG, 72×72 as on the deck) or **Save this page as an icon pack** (`.streamDeckIconPack`). Only pictures, labels and action names are written.
+- A fader can move one source in the mixer of OBS or Streamlabs Desktop. The app connects when the fader is moved and says so when the program or the source is not there.
+- Key styles (background, pattern, frame, badge, animation, mirrored picture) through the local API and the MCP tools `set_control` / `preview_key` (`style`), and in `masterhub-cli key` (`--style`, `--pattern`, `--frame`, `--badge`, `--badge-color`, `--motion`).
+- Settings → Twitch → **Sign in with a code**: with the Client ID of your own Twitch app (type Public) there is no token to make by hand, and the sign-in renews itself.
+- Image tab → **Use for new keys**: keys of the profile then start with this key's colours, background, frame and fonts. Existing keys stay as they are.
+- A warning when the text of a key is hard to read on its background.
+- A `.streamDeckPlugin` or `.streamDeckIconPack` file can be opened from Explorer. A plugin is asked about first; the installer takes these types only where no other program has them.
+- Settings → **Streamlabs Desktop**: address, port and token, with Connect.
+- Streamlabs keys show the truth: live, recording, replay buffer, studio mode and the scene on air.
 - Streamlabs Desktop keys: stream, recording, replay buffer and saving it, studio mode and its transition, showing a source and muting one.
 - The dial shows which mode a "Modes" control switched to.
 - A finished timer makes the edge light pulse orange (with the status lights on).
@@ -41,6 +55,9 @@ All notable changes to MasterHub. Format: [Keep a Changelog](https://keepachange
 - Importing a `.mhdeck` package now shows it on the deck first: keys run nothing and nothing is saved until you choose Keep.
 
 ### Fixed
+- A fader set to a Home Assistant light did nothing: there was nowhere to say which light. The inspector now has a field for it.
+- Clearing a key through the API or an assistant left its frame, badge and animation on it.
+- The speaker and microphone mute keys show what Windows says. Before, they only flipped their own look on each press, so after a restart or a mute made elsewhere they showed the opposite.
 - A Cooler Master profile’s Streamlabs stream and record keys are imported as Streamlabs keys, not OBS ones.
 - The Streamlabs scene key works: the app now connects to Streamlabs Desktop when a key needs it (before, nothing ever connected).
 - A long word on a key is no longer cut in two: with automatic text size the letters get smaller first.

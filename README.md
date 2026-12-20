@@ -57,7 +57,7 @@ All modules connect magnetically to the MasterHub Base Dock and communicate via 
 - **Key Gestures**: Distinct triggers for Single Tap, Double Tap, Long Press, and Hold.
 
 ### 🎧 Windows Audio Mixer Subsystem (WASAPI / CoreAudio)
-- **Assign Any Fader**: Bind each of the 5 hardware sliders to **Master Volume**, **Microphone Input Level**, or any running process/game (e.g., Spotify, Discord, Chrome, CS2).
+- **Assign Any Fader**: Bind each of the 5 hardware sliders to **Master Volume**, **Microphone Input Level**, any running process/game (e.g., Spotify, Discord, Chrome, CS2), or one source in the mixer of OBS or Streamlabs Desktop.
 - **Auto-Discovery of Audio Sessions**: Dynamic scanning of Windows audio endpoints to automatically populate active apps into dropdown selectors.
 - **Instant Mute Toggles**: Dedicated deck keys toggle system or app mute states instantly.
 
@@ -78,8 +78,8 @@ All modules connect magnetically to the MasterHub Base Dock and communicate via 
 ### 🔌 Third-Party Integrations & Streaming Suite
 - **Home Assistant**: Direct REST and live bidirectional WebSocket event-stream integration (Toggle lights, switches, triggers, sensors, and dial/roller light brightness).
 - **OBS Studio**: Direct WebSocket v5 integration (Record, Stream, Scene Switch, Source Mute, Replay Buffer, Studio Mode Toggle & Transitions), plus record pause, screenshot, source mute and visibility, scene collection, profile and filters.
-- **Streamlabs Desktop**: JSON-RPC 2.0 via WebSocket port 59650 and Named Pipe `\\.\pipe\slobs`: scenes, stream, recording, replay buffer, studio mode, sources and mute.
-- **Twitch**: Helix API & chat client (Emote-Only, Slow Mode, Sub-Only, Clear Chat, Send Message, Clips, Markers, Raids, Commercials, Shield Mode, stream title and category).
+- **Streamlabs Desktop**: JSON-RPC 2.0 via WebSocket port 59650 and Named Pipe `\\.\pipe\slobs`: scenes, stream, recording, replay buffer, studio mode, sources, mute and source volume on a fader.
+- **Twitch**: Helix API & chat client (Emote-Only, Slow Mode, Sub-Only, Clear Chat, Send Message, Clips, Markers, Raids, Commercials, Shield Mode, stream title and category). Sign in with a code (your own Client ID) or paste a token.
 - **Kick**: Pusher WebSocket & Kick API (Chat modes, clear chat, send messages, create clips).
 - **YouTube Live**: Official YouTube Data API v3 and keyless public scraping fallback for live status and concurrent viewer counter.
 - **Discord**: Discord Local IPC RPC integration for microphone mute, deafen, camera toggle, screen share (Go Live), Push-To-Talk, and voice channel join.
@@ -125,6 +125,8 @@ All modules connect magnetically to the MasterHub Base Dock and communicate via 
 - **Timer, Pomodoro & Stopwatch Keys**: a key can count down, run Pomodoro work/break phases with colour shifts, or time with splits. Press starts or pauses, hold resets, double-press adds a minute (a split on a stopwatch). A knob, roller or the dial can set the minutes of a countdown. A finished timer blinks red, timers keep running on other pages and profiles, and a small panel lists them with a Stop button.
 - **Conditional Looks**: a key can change colours or label while a condition holds (CPU/RAM/GPU load or temperature, music playing, microphone or speakers muted, a program in front, time of day). Rules are layers, metric rules do not flicker around their limit, and labels accept tokens such as `{cpu}`, `{time}` or `{song}`. Nothing is sampled unless a key on screen uses it.
 - **Icon Library**: 2 359 searchable [Lucide](https://lucide.dev) icons in any colour become the key picture; pictures fill the whole LCD key.
+- **Several Keys at Once**: Ctrl + click, Shift + click or Ctrl+A, then copy, paste, clear or restyle them together (one undo step).
+- **Shortcut Packs**: ready-made profiles for Chrome and Edge, Visual Studio Code, File Explorer, Zoom, GIMP, Kdenlive and Audacity, each with the manual its shortcuts were read from.
 - **Small Actions**: type text without the clipboard, seek with the player's own keys, volume and mute of the program in front, push-to-talk / push-to-mute, "Call a URL", knob and dial modes, deck brightness on a knob.
 - **Stream Deck plugin extras**: compatibility badge with plain reasons, CPU flag for busy plugins, Node.js resolved by the version a plugin needs (downloaded only after you agree, checksum verified), multi-state actions ([docs/STREAMDECK_COMPAT.md](docs/STREAMDECK_COMPAT.md)).
 

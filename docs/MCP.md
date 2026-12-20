@@ -46,6 +46,10 @@ Claude Desktop (`claude_desktop_config.json`; keep a copy of the file first):
 | `show_status` | A message that stays on the dial until `clear` is asked for. |
 | `ask_physical` | A question on the dial with 1–5 answers on the bottom row of keys; waits and returns the answer. While it waits the keys answer instead of doing their job, and a press of the dial dismisses it. |
 
+**Key style.** `set_control` and `preview_key` take `style`, an object: `background` (`flat`, `gradient`, `glass`, `outline`), `pattern` (`none`, `dots`, `stripes`, `grid`, `checks`), `frame` (`#rrggbb` or `none`), `badge` (up to 3 characters, `""` takes it off), `badge_color`, `motion` (`none`, `pulse`, `shine`, `glow`; a preview is a still picture) and `mirror`. What is left out stays as it is. Over HTTP the same object is `style` of a control, with `badgeColor` instead of `badge_color`.
+
+**Mixer faders.** The fader targets `ObsSource` and `StreamlabsSource` take the name of an audio source as `parameter`.
+
 **Pictures.** An assistant cannot point a key at a file on your disk: it can only send the drawing itself, which MasterHub draws again and stores in `%APPDATA%\MasterHub\images\assistant` (500 files or 50 MB at most). SVG may not contain `DOCTYPE` or `ENTITY` declarations, and links to files or the web are not followed. `"image": "none"` takes the picture off a key.
 
 ## Only the deck: `--mcp-deck`

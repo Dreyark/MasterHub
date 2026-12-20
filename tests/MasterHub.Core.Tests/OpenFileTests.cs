@@ -33,6 +33,19 @@ public sealed class OpenFileTests : IDisposable
         Assert.Null(OpenRequest.PackagePath(null));
     }
 
+    [Theory]
+    [InlineData("deck.mhdeck", OpenKind.Profile)]
+    [InlineData("Obs.streamDeckPlugin", OpenKind.Plugin)]
+    [InlineData("Icons.STREAMDECKICONPACK", OpenKind.IconPack)]
+    public void StreamDeckFiles_AreOpenedToo(string name, OpenKind kind)
+    {
+        string file = FileNamed(name);
+
+        Assert.Equal(file, OpenRequest.PackagePath(new[] { file }));
+        Assert.Equal(kind, OpenRequest.KindOf(file));
+        Assert.Null(OpenRequest.KindOf(file + ".exe"));
+    }
+
     [Fact]
     public void ASecondStart_HandsTheFile_ToTheRunningInstance()
     {

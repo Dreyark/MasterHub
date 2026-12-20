@@ -60,6 +60,21 @@ public sealed class StreamlabsControlTests
     }
 
     [Fact]
+    public async Task AFader_MovesTheMixer_AndLooksTheNameUpOnce()
+    {
+        var (service, studio) = await Connected();
+        using var _ = service;
+
+        Assert.True(await service.SetVolumeAsync(" mic/aux ", 50));
+        Assert.True(await service.SetVolumeAsync("Mic/Aux", 100));
+        Assert.False(await service.SetVolumeAsync("no such", 50));
+        Assert.False(await service.SetVolumeAsync("", 50));
+
+        Assert.Equal(new[] { $"Audio[mic].setDeflection({0.5})", "Audio[mic].setDeflection(1)" }, studio.Calls.Where(c => c.Contains("setDeflection")).ToArray());
+        Assert.Equal(2, studio.Calls.Count(c => c == "AudioService.getSources"));   // the known name once, the unknown one once
+    }
+
+    [Fact]
     public async Task StreamRecordingReplayAndTransition_CallTheirMethods()
     {
         var (service, studio) = await Connected();

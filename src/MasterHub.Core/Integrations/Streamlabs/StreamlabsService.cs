@@ -375,6 +375,7 @@ public sealed partial class StreamlabsService : IStreamlabsService
     {
         await GetScenesAsync(cancellationToken).ConfigureAwait(false);
         await GetActiveSceneAsync(cancellationToken).ConfigureAwait(false);
+        await RefreshStateAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private async Task SubscribeToSceneEventsAsync(CancellationToken cancellationToken)
@@ -382,6 +383,8 @@ public sealed partial class StreamlabsService : IStreamlabsService
         try
         {
             await SendRpcRequestAsync("ScenesService", "sceneSwitched", Array.Empty<object?>(), cancellationToken).ConfigureAwait(false);
+            foreach (var (resource, name) in StateEvents)
+                await SendRpcRequestAsync(resource, name, Array.Empty<object?>(), cancellationToken).ConfigureAwait(false);
         }
         catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
@@ -556,6 +559,12 @@ public sealed partial class StreamlabsService : IStreamlabsService
                 string? type = eventRes.TryGetProperty("_type", out var typeProp) ? typeProp.GetString() : null;
                 string? resourceId = eventRes.TryGetProperty("resourceId", out var resIdProp) ? resIdProp.GetString() : null;
 
+                if (string.Equals(type, "EVENT", StringComparison.OrdinalIgnoreCase) && resourceId != null &&
+                    eventRes.TryGetProperty("data", out var stateData))
+                {
+                    ApplyStateEvent(resourceId, stateData);
+                }
+
                 if (string.Equals(type, "EVENT", StringComparison.OrdinalIgnoreCase) &&
                     resourceId != null &&
                     resourceId.Contains("sceneSwitched", StringComparison.OrdinalIgnoreCase) &&
@@ -595,6 +604,7 @@ public sealed partial class StreamlabsService : IStreamlabsService
         if (_isConnected != connected)
         {
             _isConnected = connected;
+            if (!connected) Change(_ => default);   // nothing is known about a program that is not there
             ConnectionStateChanged?.Invoke(connected);
         }
     }

@@ -627,6 +627,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
 
     /// <summary>Settings → Your apps (T-25); set by the main view model when there is a status board.</summary>
     public YourAppsCardViewModel? YourApps { get; set; }
+    public StreamlabsCardViewModel? Streamlabs { get; set; }
 
     public SettingsPageViewModel(
         IMasterHubDeviceService deviceService,
@@ -694,7 +695,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
         var twitch = _profileService.GetTwitchSettings();
         _twitchChannel = twitch.Channel;
         _twitchBotUsername = twitch.BotUsername;
-        _twitchOAuthToken = twitch.OAuthToken;
+        _twitchOAuthToken = _twitchTokenShown = twitch.OAuthToken;
         _twitchClientId = twitch.ClientId;
         _twitchAutoConnect = twitch.AutoConnect;
 
@@ -1231,7 +1232,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
         {
             Channel = TwitchChannel?.Trim() ?? "",
             BotUsername = TwitchBotUsername?.Trim() ?? "",
-            OAuthToken = TwitchOAuthToken?.Trim() ?? "",
+            OAuthToken = TwitchTokenToSave(),
             ClientId = TwitchClientId?.Trim() ?? "",
             AutoConnect = TwitchAutoConnect
         });

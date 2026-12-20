@@ -8,7 +8,7 @@ using MasterHub.Core.SystemControl;
 
 namespace MasterHub.Avalonia;
 
-/// <summary>Opening a <c>.mhdeck</c> package from Explorer (T-34 #23): at start, or handed over by a second start.</summary>
+/// <summary>Opening a package, plugin or icon pack from Explorer (T-34 #23): at start, or handed over by a second start.</summary>
 public partial class App
 {
     private OpenFileChannel? _openFiles;
@@ -25,7 +25,6 @@ public partial class App
             Dispatcher.UIThread.Post(() => OpenPackage(first), DispatcherPriority.Background);
     }
 
-    // The import is the one the Profiles page runs, with its question about programs the package would start.
     private static void OpenPackage(string path) =>
         Services?.GetService<MasterHub.Avalonia.ViewModels.MainViewModel>()?.OpenPackageFile(path);
 }

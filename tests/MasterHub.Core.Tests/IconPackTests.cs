@@ -98,6 +98,42 @@ public sealed class IconPackTests : IDisposable
     }
 
     [Fact]
+    public void ASavedPack_CanBeImportedAgain()
+    {
+        string path = Path.Combine(_dir, "mine.streamDeckIconPack");
+        File.WriteAllText(path, "an older file");
+
+        IconPackWriter.SavePack(path, "Nagrywanie: 1/2", new[]
+        {
+            new KeyPicture("Wycisz ../\\ mikrofon", new[] { "MicMute" }, Png()),
+            new KeyPicture("ミュート", new[] { "MasterMute" }, Png())
+        });
+
+        var pack = Store().Import(path);
+        Assert.Equal("Nagrywanie: 1/2", pack.Name);
+        Assert.Equal(new[] { "Wycisz ../\\ mikrofon", "ミュート" }, pack.Icons.Select(i => i.Name).ToArray());
+        Assert.Equal(new[] { "MicMute" }, pack.Icons[0].Tags);
+        using (var zip = ZipFile.OpenRead(path))
+        {
+            Assert.Contains(zip.Entries, e => e.FullName == "masterhub.nagrywanie-1-2.sdIconPack/icons/01-wycisz-mikrofon.png");
+            Assert.Contains(zip.Entries, e => e.FullName == "masterhub.nagrywanie-1-2.sdIconPack/icons/02-key.png");
+        }
+        Assert.Equal(new[] { path }, Directory.GetFiles(_dir));   // no temporary file is left
+    }
+
+    [Fact]
+    public void APictureThatCannotBeRead_LeavesTheOldFileAlone()
+    {
+        string path = Path.Combine(_dir, "mine.png");
+        File.WriteAllText(path, "old");
+
+        Assert.Throws<InvalidDataException>(() => IconPackWriter.SavePng(path, Encoding.ASCII.GetBytes("no picture")));
+
+        Assert.Equal("old", File.ReadAllText(path));
+        Assert.Equal(new[] { path }, Directory.GetFiles(_dir));
+    }
+
+    [Fact]
     public void AFileThatIsNotAZip_IsRefused()
     {
         string path = Path.Combine(_dir, "x.streamDeckIconPack");

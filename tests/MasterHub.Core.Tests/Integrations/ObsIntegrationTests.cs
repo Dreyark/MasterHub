@@ -146,6 +146,8 @@ public class ObsIntegrationTests
         Assert.True(await obs.ToggleFilterAsync("Webcam | Blur"));
         Assert.True(await obs.ToggleRecordPauseAsync());
         Assert.True(await obs.SetSceneCollectionAsync("Streaming"));
+        Assert.True(await obs.SetSourceVolumeAsync("Mic/Aux", 50));
+        Assert.False(await obs.SetSourceVolumeAsync("", 50));
         Assert.False(await obs.ToggleSourceMuteAsync("nope"));
         Assert.False(await obs.ToggleSourceMuteAsync(""));
         Assert.False(await obs.ToggleFilterAsync("no separator"));
@@ -156,6 +158,9 @@ public class ObsIntegrationTests
         Assert.Contains("\"filterEnabled\":true", Data("SetSourceFilterEnabled"));
         Assert.Contains("\"filterName\":\"Blur\"", Data("SetSourceFilterEnabled"));
         Assert.Contains("\"sceneCollectionName\":\"Streaming\"", Data("SetCurrentSceneCollection"));
+
+        Assert.Contains("\"inputName\":\"Mic/Aux\"", Data("SetInputVolume"));
+        Assert.Contains("\"inputVolumeMul\":0.125", Data("SetInputVolume"));
 
         string folder = Path.Combine(Path.GetTempPath(), "mh_obs_" + Guid.NewGuid().ToString("N"));
         Assert.True(await obs.SaveScreenshotAsync(folder, new DateTime(2026, 1, 2, 3, 4, 5)));

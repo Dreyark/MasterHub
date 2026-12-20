@@ -405,6 +405,10 @@ public class ProfileModel
     public List<KeyFolderModel> Folders { get; set; } = new();
     public List<SmartProfileRule> SmartRules { get; set; } = new();
 
+    /// <summary>The look keys start with when they get their first action (T-21 f). Null: the plain black key.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public NewKeyLookModel? NewKeyLook { get; set; }
+
     // --- ETAP 4: INTEGRACJA OBS STUDIO ---
     public string ObsHost { get; set; } = "localhost";
     public int ObsPort { get; set; } = 4455;

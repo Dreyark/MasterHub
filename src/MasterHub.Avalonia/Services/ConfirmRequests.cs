@@ -31,6 +31,10 @@ public static class ConfirmRequests
     public static ConfirmRequest DeleteFolder() =>
         Create("DeleteFolder", "Delete folder?", "The current folder and all its keys will be removed from this profile.", "Delete folder");
 
+    /// <summary>Before a plugin opened from outside the window is installed.</summary>
+    public static ConfirmRequest InstallPlugin(string fileName) =>
+        Create("InstallPlugin", "Install this plugin?", "\"{0}\" is a program: once installed it runs on this PC with your rights. Install only plugins from people you trust.", "Install", fileName);
+
     public static ConfirmRequest UninstallPlugin(string pluginName) =>
         Create("UninstallPlugin", "Uninstall plugin?", "Plugin \"{0}\" and its files will be removed.", "Uninstall", pluginName);
 

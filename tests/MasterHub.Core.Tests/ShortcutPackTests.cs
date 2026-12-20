@@ -7,7 +7,7 @@ namespace MasterHub.Tests;
 /// <summary>The shortcut packs for programs (T-10): every shortcut can be sent, and each pack says where it was read.</summary>
 public sealed class ShortcutPackTests
 {
-    private static readonly string[] Packs = { "web-browser", "vs-code", "windows-explorer", "zoom-meetings" };
+    private static readonly string[] Packs = { "web-browser", "vs-code", "windows-explorer", "zoom-meetings", "gimp", "kdenlive", "audacity" };
 
     [Fact]
     public void EveryPack_IsValid_AndNamesItsSources()

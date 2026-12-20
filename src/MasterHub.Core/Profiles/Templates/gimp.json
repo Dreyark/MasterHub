@@ -1,0 +1,65 @@
+{
+  "id": "gimp",
+  "version": 1,
+  "ledColor": "#C08A4A",
+  "exes": [
+    "gimp-2.10"
+  ],
+  "checked": "2026-12-20",
+  "sources": [
+    "https://docs.gimp.org/2.10/en/key-reference-file.html",
+    "https://docs.gimp.org/2.10/en/key-reference-edit.html",
+    "https://docs.gimp.org/2.10/en/key-reference-select.html",
+    "https://docs.gimp.org/2.10/en/key-reference-view.html",
+    "https://docs.gimp.org/2.10/en/key-reference-layer.html",
+    "https://docs.gimp.org/2.10/en/key-reference-tools.html"
+  ],
+  "name": {
+    "en": "GIMP",
+    "pl": "GIMP",
+    "de": "GIMP",
+    "es": "GIMP",
+    "fr": "GIMP",
+    "ja": "GIMP"
+  },
+  "description": {
+    "en": "Brush, eraser, crop, selection, colours and layers. Shortcuts from the GIMP 2.10 manual.",
+    "pl": "Pędzel, gumka, kadrowanie, zaznaczanie, kolory i warstwy. Skróty z instrukcji GIMP 2.10.",
+    "de": "Pinsel, Radierer, Zuschneiden, Auswahl, Farben und Ebenen. Kürzel aus dem Handbuch von GIMP 2.10.",
+    "es": "Pincel, goma, recorte, selección, colores y capas. Atajos del manual de GIMP 2.10.",
+    "fr": "Pinceau, gomme, recadrage, sélection, couleurs et calques. Raccourcis du manuel de GIMP 2.10.",
+    "ja": "ブラシ、消しゴム、切り抜き、選択、色、レイヤー。GIMP 2.10 のマニュアルのショートカット。"
+  },
+  "keys": [
+    {"index": 0, "action": "Hotkey", "parameter": "P", "title": "BRUSH", "background": "#33281B"},
+    {"index": 1, "action": "Hotkey", "parameter": "Shift+E", "title": "ERASER", "background": "#33281B"},
+    {"index": 2, "action": "Hotkey", "parameter": "M", "title": "MOVE", "background": "#33281B"},
+    {"index": 3, "action": "Hotkey", "parameter": "Shift+C", "title": "CROP", "background": "#33281B"},
+    {"index": 4, "action": "Hotkey", "parameter": "O", "title": "PICK COLOR", "background": "#33281B"},
+    {"index": 5, "action": "Hotkey", "parameter": "U", "title": "FUZZY SELECT", "background": "#2B2433"},
+    {"index": 6, "action": "Hotkey", "parameter": "Ctrl+Shift+A", "title": "DESELECT", "background": "#2B2433"},
+    {"index": 7, "action": "Hotkey", "parameter": "Shift+Q", "title": "QUICK MASK", "background": "#2B2433"},
+    {"index": 8, "action": "Hotkey", "parameter": "X", "title": "SWAP COLORS", "background": "#2B2433"},
+    {"index": 9, "action": "Hotkey", "parameter": "Ctrl+Shift+D", "title": "COPY LAYER", "background": "#2B2433"},
+    {"index": 10, "action": "Hotkey", "parameter": "Ctrl+Z", "title": "UNDO", "background": "#1F2F33"},
+    {"index": 11, "action": "Hotkey", "parameter": "Ctrl+Y", "title": "REDO", "background": "#1F2F33"},
+    {"index": 12, "action": "Hotkey", "parameter": "Ctrl+Shift+J", "title": "FIT VIEW", "background": "#1F2F33"},
+    {"index": 13, "action": "Hotkey", "parameter": "Ctrl+S", "title": "SAVE", "background": "#1F2F33"},
+    {"index": 14, "action": "Hotkey", "parameter": "Ctrl+Shift+E", "title": "EXPORT", "background": "#1F2F33"}
+  ],
+  "controls": [
+    {"control": "faders.0", "action": "MasterPlayback"},
+    {"control": "faders.1", "action": "MasterRecording"},
+    {"control": "faders.2", "action": "ForegroundApp"},
+    {"control": "faders.3", "action": "EverythingElse"},
+    {"control": "knobs.0", "action": "MasterVolume"},
+    {"control": "knobs.0:press", "action": "MasterMute"},
+    {"control": "knobs.1", "action": "MediaTrack"},
+    {"control": "knobs.1:press", "action": "MediaPlayPause"},
+    {"control": "knobs.2", "action": "ScrollVertical"},
+    {"control": "rollers.0", "action": "ScrollVertical"},
+    {"control": "rollers.1", "action": "MasterVolume"},
+    {"control": "dial", "action": "MasterVolume"},
+    {"control": "dial:press", "action": "MediaPlayPause"}
+  ]
+}

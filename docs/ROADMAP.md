@@ -29,7 +29,7 @@ Items marked ✅/🧪 were verified **statically** (code review + build + unit t
 | **Crash safety** | `HardwareWatchdog` extinguishes the hardware; no automatic restart or crash report yet (B-15) |
 | **Automation surface** | Local HTTP API (T-04), CLI `masterhub-cli` (T-24), status board and Claude Code hook (T-25), MCP design server `masterhub-cli --mcp` (T-26) — partly done |
 | **Profiles UX** | Backups, `.mhdeck` sharing, tour, drafts, undo, drag/swap, press/hold/double on one key, conditional looks (T-01…T-12, mostly done) |
-| **Visuals** | Static/animated panoramic wallpaper, icon library (T-21 a); a living deck is planned (T-23) |
+| **Visuals** | Static/animated panoramic wallpaper, icon library, icon packs, key styles and patterns, editing several keys at once (T-21); a living deck is planned (T-23) |
 
 ---
 

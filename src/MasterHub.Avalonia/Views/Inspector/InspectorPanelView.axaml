@@ -36,8 +36,13 @@
                 <ScrollViewer Margin="0,8,0,0" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Spacing="8" Margin="2,0">
                         <!-- Tryb 1: Klawisz LCD -->
-                        <Border IsVisible="{Binding Canvas.IsKeySelected}">
+                        <Border IsVisible="{Binding Canvas.IsSingleKeySelected}">
                             <ins:KeyInspectorView DataContext="{Binding Canvas.SelectedKey}" />
+                        </Border>
+
+                        <!-- Tryb 1b: kilka klawiszy naraz -->
+                        <Border IsVisible="{Binding Canvas.IsMultiSelection}">
+                            <ins:MultiKeyInspectorView DataContext="{Binding Canvas.MultiEdit}" />
                         </Border>
 
                         <!-- Tryb 2: Suwak Audio -->

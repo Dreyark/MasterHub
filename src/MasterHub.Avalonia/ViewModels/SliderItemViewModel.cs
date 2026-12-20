@@ -222,7 +222,7 @@ public partial class SliderItemViewModel : ObservableObject, IDisposable
             {
                 return LocalizationService.Instance.GetString("Fader_Mic", "🎙️ Mikrofon");
             }
-            return _selectedTarget;
+            return NeedsTargetName ? NamedTargetTitle(_targetProcessName) : _selectedTarget;
         }
         set
         {
@@ -247,6 +247,7 @@ public partial class SliderItemViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(TargetType));
         OnPropertyChanged(nameof(TargetProcessName));
         OnPropertyChanged(nameof(HasTarget));
+        NotifyTargetName();
         TargetChangedCallback?.Invoke(this, displayTarget);
     }
 
@@ -286,11 +287,13 @@ public partial class SliderItemViewModel : ObservableObject, IDisposable
         }
         OnPropertyChanged(nameof(TargetType));
         OnPropertyChanged(nameof(TargetProcessName));
+        NotifyTargetName();
     }
 
     public void NotifyLanguageChanged()
     {
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(SelectedTarget));
+        NotifyTargetName();
     }
 }

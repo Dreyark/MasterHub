@@ -23,9 +23,15 @@
         </Border>
 
         <!-- Cel audio -->
-        <StackPanel Spacing="4">
+        <StackPanel Spacing="4" IsVisible="{Binding !NeedsTargetName}">
             <TextBlock Text="{loc:Loc Slider_AudioTargetLabel}" Classes="caption" />
             <TextBox Text="{Binding SelectedTarget}" PlaceholderText="{loc:Loc Slider_AudioTargetPlaceholder}" />
+        </StackPanel>
+
+        <!-- Nazwa źródła w mikserze OBS / Streamlabs albo encja światła -->
+        <StackPanel Spacing="4" IsVisible="{Binding NeedsTargetName}">
+            <TextBlock Text="{Binding TargetNameLabel}" Classes="caption" />
+            <TextBox Text="{Binding TargetName, Mode=TwoWay}" PlaceholderText="{Binding TargetNameHint}" />
         </StackPanel>
 
         <!-- Poziom suwaka (Odczyt fizyczny ze sprzętu) -->

@@ -13,6 +13,16 @@ public enum KeyBackgroundStyle
     Outline
 }
 
+/// <summary>A quiet pattern over the key's colour, under its picture and text.</summary>
+public enum KeyPatternKind
+{
+    None,
+    Dots,
+    Stripes,
+    Grid,
+    Checks
+}
+
 /// <summary>A slow movement of the whole key.</summary>
 public enum KeyMotionKind
 {
@@ -34,6 +44,9 @@ public sealed class KeyStyleModel
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public KeyBackgroundStyle Background { get; set; }
 
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public KeyPatternKind Pattern { get; set; }
+
     /// <summary>A ring around the key; empty = none of its own.</summary>
     public string FrameColorHex { get; set; } = "";
 
@@ -49,11 +62,11 @@ public sealed class KeyStyleModel
     public KeyMotionKind Motion { get; set; }
 
     [JsonIgnore]
-    public bool IsDefault => Background == KeyBackgroundStyle.Flat && string.IsNullOrWhiteSpace(FrameColorHex) &&
+    public bool IsDefault => Background == KeyBackgroundStyle.Flat && Pattern == KeyPatternKind.None && string.IsNullOrWhiteSpace(FrameColorHex) &&
                              string.IsNullOrWhiteSpace(BadgeText) && !MirrorPicture && Motion == KeyMotionKind.None;
 
     [JsonIgnore]
-    internal string CacheKey => $"{Background}|{FrameColorHex}|{Badge(BadgeText)}|{BadgeColorHex}|{MirrorPicture}";
+    internal string CacheKey => $"{Background}|{Pattern}|{FrameColorHex}|{Badge(BadgeText)}|{BadgeColorHex}|{MirrorPicture}";
 
     /// <summary>The badge as it is drawn: trimmed, at most <see cref="MaxBadgeLength"/> characters (an emoji is one).</summary>
     public static string Badge(string? text)

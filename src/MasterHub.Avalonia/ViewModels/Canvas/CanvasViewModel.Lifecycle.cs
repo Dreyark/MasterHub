@@ -62,6 +62,9 @@ public partial class CanvasViewModel
         _obsService.ReplayBufferStateChanged -= OnObsReplayBufferChanged;
         _obsService.StudioModeStateChanged -= OnObsStudioModeChanged;
         _obsService.ConnectionStateChanged -= OnObsConnectionStateChanged;
+        StopMuteTimer();
+        _streamlabsService.StateChanged -= OnStreamlabsStateChanged;
+        _streamlabsService.ActiveSceneChanged -= OnStreamlabsSceneChanged;
         _nowPlayingService.TrackChanged -= OnMetricsUpdated;
         _discordService.VoiceStateChanged -= OnDiscordVoiceStateChanged;
         _youtubeService.StatusUpdated -= OnYouTubeStatusUpdated;

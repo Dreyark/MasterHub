@@ -90,8 +90,13 @@ public partial class MainViewModel : ObservableObject
         MasterHub.Core.Profiles.Auto.INudgeService? nudges = null,
         MasterHub.Core.Updates.IUpdateService? updateService = null,
         MasterHub.Avalonia.ViewModels.Pages.DiagnosticsPageViewModel? diagnostics = null,
-        MasterHub.Core.Status.IStatusBoard? statusBoard = null)
+        MasterHub.Core.Status.IStatusBoard? statusBoard = null,
+        MasterHub.Core.Integrations.Streamlabs.IStreamlabsService? streamlabs = null,
+        MasterHub.Core.Integrations.Twitch.TwitchDeviceAuth? twitchAuth = null)
     {
+        if (twitchAuth != null) settings.UseTwitchSignIn(twitchAuth);
+        if (streamlabs != null)
+            settings.Streamlabs = new MasterHub.Avalonia.ViewModels.Pages.StreamlabsCardViewModel(streamlabs, profileService);
         if (statusBoard != null)
             settings.YourApps = new MasterHub.Avalonia.ViewModels.Pages.YourAppsCardViewModel(statusBoard, canvas.PutAppStatusKey);
         Diagnostics = diagnostics;
