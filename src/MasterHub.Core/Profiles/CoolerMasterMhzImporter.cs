@@ -350,21 +350,18 @@ public static class CoolerMasterMhzImporter
         else if (btnFunc == "multi-tasking")
         {
             key.Action = DeckActionType.MultiAction;
-            key.MultiActions = new List<MultiActionStepModel>();
+            var steps = new List<MultiActionStepModel>();
             var skippedSteps = new List<string>();
             if (btn["actionList"] is JsonArray actList)
             {
                 for (int s = 0; s < actList.Count; s++)
                 {
                     var (subAct, subParam) = ConvertAction(actList[s]);
-                    if (subAct != DeckActionType.None)
+                    var written = subAct == DeckActionType.None ? null : WritableSteps(subAct, subParam);
+                    if (written != null)
                     {
-                        key.MultiActions.Add(new MultiActionStepModel
-                        {
-                            Action = subAct,
-                            Parameter = subParam,
-                            DelayMs = s == 0 ? 0 : 280
-                        });
+                        if (steps.Count > 0) steps[^1].DelayMs = 280;   // the pause the official app makes between two steps
+                        steps.AddRange(written);
                     }
                     else if (OriginalName(actList[s]) is { } lostStep)
                     {
@@ -372,6 +369,7 @@ public static class CoolerMasterMhzImporter
                     }
                 }
             }
+            key.ActionParameter = MultiActionPlan.ToParameter(steps);   // what the deck runs and the editor shows
 
             if (skippedSteps.Count > 0) MarkNotSupported(key, string.Join(", ", skippedSteps), profile, steps: true);
         }
@@ -405,6 +403,24 @@ public static class CoolerMasterMhzImporter
                 key.HotkeyKeys = param.Split('+').ToList();
             }
         }
+    }
+
+    /// <summary>
+    /// One step of the official app in a form a multi-action can store: text with line breaks becomes its lines with Enter between
+    /// them. <c>null</c> when it cannot be stored (a <c>;</c> separates steps), so the key says which step is missing.
+    /// </summary>
+    private static List<MultiActionStepModel>? WritableSteps(DeckActionType action, string parameter)
+    {
+        var parts = action == DeckActionType.TextPaste ? parameter.Replace("\r\n", "\n").Split('\n') : new[] { parameter };
+        if (!parts.All(MultiActionPlan.CanWrite)) return null;
+
+        var steps = new List<MultiActionStepModel>();
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (i > 0) steps.Add(new MultiActionStepModel { Action = DeckActionType.Hotkey, Parameter = "Enter" });
+            if (parts[i].Length > 0 || parts.Length == 1) steps.Add(new MultiActionStepModel { Action = action, Parameter = parts[i] });
+        }
+        return steps;
     }
 
     /// <summary>The official app's name of a control's function (e.g. <c>ps-brush</c>), or null for an empty slot that never had one.</summary>

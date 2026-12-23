@@ -76,10 +76,10 @@ public class WindowsSystemControlService : ISystemControlService
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
-    [DllImport("user32.dll", CharSet = CharSet.Auto)]
-    private static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
-
     private const uint WM_CLOSE = 0x0010;
+
+    /// <summary>Asks a window to close and does not wait for it: a program that hangs, or asks "save changes?", must not hold up the deck.</summary>
+    internal static void RequestClose(IntPtr window) => PostMessage(window, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct INPUT
@@ -250,7 +250,7 @@ public class WindowsSystemControlService : ISystemControlService
                 IntPtr hWnd = GetForegroundWindow();
                 if (hWnd != IntPtr.Zero)
                 {
-                    SendMessage(hWnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                    RequestClose(hWnd);
                 }
             }
             else
@@ -271,7 +271,7 @@ public class WindowsSystemControlService : ISystemControlService
                         {
                             if (proc.MainWindowHandle != IntPtr.Zero)
                             {
-                                SendMessage(proc.MainWindowHandle, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                                RequestClose(proc.MainWindowHandle);
                             }
                             else
                             {
@@ -358,6 +358,11 @@ public class WindowsSystemControlService : ISystemControlService
         if (mode == HotkeySendMode.Normal) { SendHotkey(hotkeyString); return; }
         try { _gameHotkeys.Send(hotkeyString, mode, holdMs); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
+
+    private readonly WindowInput _windowInput = new();
+
+    public System.Threading.Tasks.Task<bool> SendHotkeyToAppAsync(string processName, string hotkey, CancellationToken ct = default) =>
+        _windowInput.SendAsync(_windowInput.WindowOf(processName), () => SendHotkey(hotkey), ct);
 
     public void SendHotkey(string hotkeyString)
     {

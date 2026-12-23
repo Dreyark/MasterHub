@@ -138,8 +138,10 @@ public static partial class ProfileValidator
 
         if (job == RollerActionType.Modes && RollerModes.Parse(c.Parameter).Count < 2)
             result.Errors.Add($"{at}.parameter must name 2–4 turn jobs for Modes, e.g. 'MasterVolume, ScrollVertical'.");
-        else if (job != RollerActionType.Modes && !string.IsNullOrEmpty(c.Parameter))
-            result.Errors.Add($"{at}.parameter is only used by Modes.");
+        else if (job.NeedsSource() && string.IsNullOrWhiteSpace(c.Parameter))
+            result.Errors.Add($"{at}.parameter (the name of an audio source in its mixer) is required for {job}.");
+        else if (job != RollerActionType.Modes && !job.NeedsSource() && !string.IsNullOrEmpty(c.Parameter))
+            result.Errors.Add($"{at}.parameter is only used by Modes and by the volume of a mixer source.");
     }
 
     private static void ValidateClick(ControlChange c, ControlRef target, string at, AssistantLimits? limits, ValidationResult result)
@@ -163,8 +165,8 @@ public static partial class ProfileValidator
             case ControlKind.Fader: ApplyFader(profile, target.Index, c); break;
             case ControlKind.Roller:
                 var roller = Entry(profile.Rollers ??= new(), r => r.Index == target.Index, () => new RollerAssignmentModel { Index = target.Index });
-                if (c.Clear) roller.Action = RollerActionType.None;
-                else roller.Action = Enum.Parse<RollerActionType>(c.Action!, ignoreCase: true);
+                roller.Action = c.Clear ? RollerActionType.None : Enum.Parse<RollerActionType>(c.Action!, ignoreCase: true);
+                roller.Parameter = roller.Action.NeedsSource() ? c.Parameter ?? "" : "";
                 break;
             case ControlKind.Knob: ApplyKnob(profile, target, c); break;
             default: ApplyDial(profile.Dial ??= new(), target, c); break;

@@ -19,7 +19,8 @@ public partial class CanvasViewModel
         }
         else
         {
-            global::Avalonia.Threading.Dispatcher.UIThread.Post(() => RunGesture(keyIndex, gesture));
+            int view = _pageRenderVersion;   // a page that came up meanwhile has another key there
+            global::Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (view == _pageRenderVersion || keyIndex >= KnobGestureBase) RunGesture(keyIndex, gesture); });
         }
     }
 

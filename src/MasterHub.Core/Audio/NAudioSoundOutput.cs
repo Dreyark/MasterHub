@@ -15,7 +15,8 @@ public sealed class NAudioSoundOutputFactory : ISoundOutputFactory
 
 /// <summary>
 /// One WASAPI output with a mixer in front of it: every sound is a voice that is mixed in, so overlapping sounds need no
-/// second output stream. Files are decoded by Media Foundation (WAV, MP3, AAC, WMA, FLAC).
+/// second output stream. Files are decoded by Media Foundation (WAV, MP3, AAC, WMA, FLAC)
+/// or, for Ogg Vorbis, by NVorbis.
 /// </summary>
 internal sealed class NAudioSoundDevice : ISoundDevice
 {
@@ -79,11 +80,22 @@ internal static class SoundPipeline
     /// <summary>Throws <see cref="SoundException"/> when the file cannot be decoded or has more than two channels.</summary>
     public static MixerVoice Open(string file, int sampleRate, float gain)
     {
-        MediaFoundationReader? reader = null;
+        IDisposable? reader = null;
         try
         {
-            reader = new MediaFoundationReader(file);
-            ISampleProvider source = reader.ToSampleProvider();
+            ISampleProvider source;
+            if (string.Equals(System.IO.Path.GetExtension(file.Trim()), ".ogg", StringComparison.OrdinalIgnoreCase))
+            {
+                var vorbis = new VorbisSampleProvider(file);
+                reader = vorbis;
+                source = vorbis;
+            }
+            else
+            {
+                var media = new MediaFoundationReader(file);
+                reader = media;
+                source = media.ToSampleProvider();
+            }
 
             if (source.WaveFormat.Channels == 1) source = new MonoToStereoSampleProvider(source);
             else if (source.WaveFormat.Channels != 2) throw new SoundException(SoundProblem.UnsupportedType, "Only mono and stereo files are supported.");

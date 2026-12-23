@@ -25,6 +25,9 @@ public static partial class ButtonImageRenderer
     public const int KeyWindowWidth = 79;
     public const int KeyWindowHeight = 75;
 
+    /// <summary>The size of the whole panel as the user sees it: an upright deck is 272 wide and 480 high.</summary>
+    public static (int Width, int Height) PanelViewSize(bool portrait) => portrait ? (PanelHeight, PanelWidth) : (PanelWidth, PanelHeight);
+
     public const int DialWidth = 240;
     public const int DialHeight = 240;
 
@@ -169,12 +172,13 @@ public static partial class ButtonImageRenderer
     }
 
     /// <summary>
-    /// Obraca pełnopanelowy bufor JPEG 480x272 o 180° w przypadku odwróconego montażu decka.
+    /// Turns the picture of the whole deck, as it is seen (480 × 272, or 272 × 480 on an upright deck), into the 480 × 272 picture
+    /// the panel takes. It turns the same way as the picture of a single key.
     /// </summary>
     public static byte[] RotatePanoramicJpeg(byte[] jpegBytes, int angleDegrees)
     {
         int normAngle = KeyOrientationHelper.NormalizeAngle(angleDegrees);
-        if (normAngle != 180 || jpegBytes == null || jpegBytes.Length == 0)
+        if (normAngle == 0 || jpegBytes == null || jpegBytes.Length == 0)
         {
             return jpegBytes ?? Array.Empty<byte>();
         }
@@ -189,10 +193,11 @@ public static partial class ButtonImageRenderer
             {
                 canvas.Clear(SKColors.Black);
                 canvas.Save();
+                var (width, height) = PanelViewSize(KeyOrientationHelper.IsPortrait(normAngle));
                 canvas.Translate(PanelWidth / 2f, PanelHeight / 2f);
-                canvas.RotateDegrees(180);
-                canvas.Translate(-PanelWidth / 2f, -PanelHeight / 2f);
-                canvas.DrawBitmap(originalBmp, 0, 0, SKSamplingOptions.Default, null);
+                canvas.RotateDegrees(normAngle);
+                canvas.Translate(-width / 2f, -height / 2f);
+                canvas.DrawBitmap(originalBmp, new SKRect(0, 0, width, height), SKSamplingOptions.Default, null);
                 canvas.Restore();
             }
 

@@ -53,11 +53,11 @@ public static class AssistantGuard
         "cmd", "powershell", "pwsh", "wscript", "cscript", "mshta", "regedit", "rundll32", "regsvr32", "msiexec", "bash", "wsl"
     };
 
-    /// <summary>Shortcuts that close or delete things (modifiers sorted, joined with '+').</summary>
-    private static readonly HashSet<string> DestructiveHotkeys = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>Shortcuts that close or delete things, as the keys that are really pressed (one key has several names: Del, Delete).</summary>
+    private static readonly HashSet<string> DestructiveHotkeys = new[]
     {
-        "alt+f4", "ctrl+w", "ctrl+f4", "ctrl+q", "delete", "shift+delete", "ctrl+shift+delete", "ctrl+shift+w", "alt+shift+f4", "alt+ctrl+delete"
-    };
+        "Alt+F4", "Ctrl+W", "Ctrl+F4", "Ctrl+Q", "Delete", "Shift+Delete", "Ctrl+Shift+Delete", "Ctrl+Shift+W", "Alt+Shift+F4", "Ctrl+Alt+Delete"
+    }.Select(h => PressedKeys(h)!).ToHashSet();
 
     public static void Check(ControlChange change, DeckActionType action, KeyGesture gesture, string at, AssistantLimits limits, ValidationResult result)
     {
@@ -73,11 +73,12 @@ public static class AssistantGuard
                               "Choose a normal program or a document, or ask the user to switch on \"more power\".");
         }
 
-        bool destructive = HoldOnly.Contains(action) || (action == DeckActionType.Hotkey && IsDestructiveHotkey(change.Parameter));
+        bool isHotkey = action is DeckActionType.Hotkey or DeckActionType.HotkeySwitch;
+        bool destructive = HoldOnly.Contains(action) || (isHotkey && IsDestructiveHotkey(change.Parameter));
         if (destructive && gesture != KeyGesture.Hold)
         {
             string id = change.Control.Split(':')[0];
-            result.Errors.Add($"{at}: '{action}'{(action == DeckActionType.Hotkey ? $" ({change.Parameter})" : "")} closes or shuts something down, so it is only accepted on a hold. " +
+            result.Errors.Add($"{at}: '{action}'{(isHotkey ? $" ({change.Parameter})" : "")} closes or shuts something down, so it is only accepted on a hold. " +
                               $"Use the control id '{id}:hold' instead of '{change.Control}'.");
         }
 
@@ -103,19 +104,14 @@ public static class AssistantGuard
         return RiskyExtensions.Contains(Path.GetExtension(name)) || RiskyPrograms.Contains(Path.GetFileNameWithoutExtension(name));
     }
 
+    /// <summary>Whether a shortcut, or either of the two of a switch (<c>Ctrl+M|Alt+F4</c>), closes or deletes something.</summary>
     public static bool IsDestructiveHotkey(string? hotkey)
     {
         if (string.IsNullOrWhiteSpace(hotkey)) return false;
-
-        var parts = hotkey.Split('+', StringSplitOptions.TrimEntries).Select(p => p.ToLowerInvariant()).Select(p => p switch
-        {
-            "control" => "ctrl",
-            "windows" or "cmd" => "win",
-            _ => p
-        }).ToList();
-
-        string key = parts[^1];
-        var mods = parts[..^1].OrderBy(m => m, StringComparer.Ordinal);
-        return DestructiveHotkeys.Contains(string.Join('+', mods.Append(key)));
+        return hotkey.Split('|').Append(hotkey).Any(h => PressedKeys(h) is { } keys && DestructiveHotkeys.Contains(keys));
     }
+
+    /// <summary>The shortcut read by the same parser that sends it, so every spelling it accepts is recognised here too.</summary>
+    private static string? PressedKeys(string hotkey) =>
+        SystemControl.HotkeyParser.Parse(hotkey) is { } combo ? string.Join('+', combo.Modifiers.Order().Append(combo.MainKey)) : null;
 }

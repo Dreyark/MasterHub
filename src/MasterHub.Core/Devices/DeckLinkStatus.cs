@@ -9,7 +9,11 @@ public enum DeckLinkPhase
     Connecting,
     Connected,
     /// <summary>No deck, or it went away.</summary>
-    Disconnected
+    Disconnected,
+    /// <summary>A module is plugged in but does not answer: it has to be taken off the base and put back.</summary>
+    Unresponsive,
+    /// <summary>The user gave the deck away for now.</summary>
+    Paused
 }
 
 /// <summary>
@@ -36,6 +40,14 @@ public sealed class DeckLinkStatus
     public TimeSpan Grace { get; }
 
     /// <summary>The phase for the current state of the deck; call it whenever the deck list changes and when the grace time ends.</summary>
+    public DeckLinkPhase Evaluate(bool deckConnected, bool paused, bool unresponsive)
+    {
+        if (paused) return DeckLinkPhase.Paused;
+        var phase = Evaluate(deckConnected);
+        return unresponsive ? DeckLinkPhase.Unresponsive : phase;   // also when the rest of the deck works: this one needs a hand
+    }
+
+    /// <inheritdoc cref="Evaluate(bool, bool, bool)"/>
     public DeckLinkPhase Evaluate(bool deckConnected)
     {
         if (deckConnected)

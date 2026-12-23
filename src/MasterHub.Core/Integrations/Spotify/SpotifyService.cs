@@ -61,6 +61,8 @@ public class SpotifyService : ISpotifyService
     public event Action<bool>? ConnectionStateChanged;
     public event Action<SpotifyPlaybackState>? PlaybackStateChanged;
 
+    private const string DesktopProcess = "Spotify";
+
     public SpotifyService(IProfileService profileService, ISystemControlService systemControl)
     {
         _profileService = profileService ?? throw new ArgumentNullException(nameof(profileService));
@@ -497,9 +499,8 @@ public class SpotifyService : ISpotifyService
         }
 
         // Fallback do skrótu pulpitu Windows (Spotify Desktop: Ctrl+S)
-        if (_settings.FallbackToDesktopHotkeys)
+        if (_settings.FallbackToDesktopHotkeys && await _systemControl.SendHotkeyToAppAsync(DesktopProcess, "Ctrl+S", ct))
         {
-            _systemControl.SendHotkey("Ctrl+S");
             IsShuffle = targetState;
             PlaybackStateChanged?.Invoke(CurrentState);
             return true;
@@ -554,9 +555,8 @@ public class SpotifyService : ISpotifyService
         }
 
         // Fallback do skrótu pulpitu Windows (Spotify Desktop: Ctrl+R)
-        if (_settings.FallbackToDesktopHotkeys)
+        if (_settings.FallbackToDesktopHotkeys && await _systemControl.SendHotkeyToAppAsync(DesktopProcess, "Ctrl+R", ct))
         {
-            _systemControl.SendHotkey("Ctrl+R");
             RepeatMode = nextMode;
             PlaybackStateChanged?.Invoke(CurrentState);
             return nextMode;
@@ -838,7 +838,10 @@ public class SpotifyService : ISpotifyService
         {
             try
             {
-                _systemControl.OpenWebsite(spotifyUri);
+                // OpenWebsite is for http(s) addresses only; anything but a spotify: address is never handed to Windows to run
+                if (spotifyUri.StartsWith("spotify:", StringComparison.OrdinalIgnoreCase)) _systemControl.LaunchProcess(spotifyUri);
+                else if (spotifyUri.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) _systemControl.OpenWebsite(spotifyUri);
+                else return false;
                 return true;
             }
             catch (Exception ex)

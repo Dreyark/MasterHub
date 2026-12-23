@@ -155,10 +155,13 @@ public partial class CanvasViewModel
         string? title = TimerTitleFor(snapshot);
         string? background = TimerBackgroundFor(snapshot);
 
-        bool changed = key.LiveValueText != text || key.TimerTitle != title || key.TimerBackground != background;
+        double? ring = key.TimerSettings.ShowRing && snapshot.State != TimerState.Finished ? snapshot.Fraction : null;
+
+        bool changed = key.LiveValueText != text || key.TimerRing != ring || key.TimerTitle != title || key.TimerBackground != background;
         key.LiveValueText = text;
         key.TimerTitle = title;
         key.TimerBackground = background;
+        key.TimerRing = ring;
         return changed;
     }
 
@@ -215,7 +218,8 @@ public partial class CanvasViewModel
     {
         if (key.TimerKindOrNull is not { } kind)
         {
-            bool had = key.TimerTitle != null || key.TimerBackground != null;
+            bool had = key.TimerTitle != null || key.TimerBackground != null || key.TimerRing != null;
+            key.TimerRing = null;
             key.TimerTitle = null;
             key.TimerBackground = null;
             return had;

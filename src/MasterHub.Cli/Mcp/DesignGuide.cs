@@ -28,7 +28,7 @@ internal static class DesignGuide
         ## Faders, rollers, knobs and the dial
         `set_control` and `clear_control` change these too. They belong to the whole profile (no `page`, no title).
         - `faders.0` … `faders.4`: `action` is a target (`MasterPlayback`, `MasterRecording`, `ForegroundApp`, `EverythingElse`, `Process` with the process name as `parameter`, `HomeAssistantLight` with the entity id, `ObsSource` and `StreamlabsSource` with the name of an audio source in its mixer).
-        - `rollers.0`, `rollers.1`, `knobs.0` … `knobs.2`, `dial`: `action` is a turn job (`MasterVolume`, `ScrollVertical`, `ScrollHorizontal`, `MediaTrack`, `DeckBrightness`, `ForegroundAppVolume`, `MediaSeek`, `TimerMinutes`, …; `Modes` takes 2–4 of them as `parameter`).
+        - `rollers.0`, `rollers.1`, `knobs.0` … `knobs.2`, `dial`: `action` is a turn job (`MasterVolume`, `ScrollVertical`, `ScrollHorizontal`, `MediaTrack`, `DeckBrightness`, `ForegroundAppVolume`, `MediaSeek`, `TimerMinutes`, …; `Modes` takes 2–4 of them as `parameter`; `ObsSourceVolume` and `StreamlabsSourceVolume` take the name of an audio source).
         - `knobs.N:press`, `:hold`, `:double` and `dial:press`, `:hold`, `:double` are the click: `action` is an action as for a key.
         - `color` and `brightness` (0–100) light a fader or a knob and colour the dial. The rollers have no lights.
 

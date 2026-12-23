@@ -15,7 +15,7 @@ public interface IStreamDeckPluginHost : IDisposable
     IReadOnlyList<StreamDeckInstalledPlugin> InstalledPlugins { get; }
 
     event Action<int, byte[]>? KeyImageUpdated; // (keyIndex, jpegBytes72x72)
-    event Action<int, string>? KeyTitleUpdated; // (keyIndex, title)
+    event Action<int, string?>? KeyTitleUpdated; // (keyIndex, title; null = the plugin takes its title back)
     event Action<int, int>? KeyStateUpdated; // (keyIndex, state)
     event Action<int>? KeyAlertRequested; // (keyIndex)
     event Action<int>? KeyOkRequested; // (keyIndex)
@@ -46,7 +46,19 @@ public interface IStreamDeckPluginHost : IDisposable
     /// <summary>Whether the plugin's process has registered with the host (default: assume yes).</summary>
     bool IsPluginConnected(string pluginUuid) => true;
 
+    /// <summary>
+    /// Which page (or folder) of which profile the keys on the deck belong to. Together with the key index and the action it gives
+    /// every key its own plugin context, so a plugin never mixes up two keys that sit at the same place on different pages.
+    /// Set it after the keys that leave got <see cref="SendWillDisappearAsync"/> and before the new ones appear.
+    /// </summary>
+    string KeyScope { get => ""; set { } }
+
+    /// <summary>The action was just put on this key by the user: nothing remembered of an earlier key at the same place may come back.</summary>
+    void ForgetKey(int keyIndex, string pluginUuid, string actionUuid) { }
+
     void RefreshPlugins();
+    /// <summary>Installs or updates a plugin; <c>null</c> = the file is not a usable plugin.</summary>
+    /// <exception cref="PluginInUseException">The plugin's folder could not be replaced. An installed version was kept.</exception>
     Task<StreamDeckInstalledPlugin?> InstallPluginPackageAsync(string packageFilePath);
     Task<bool> UninstallPluginAsync(string pluginUuid);
     Task StartAsync();

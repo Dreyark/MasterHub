@@ -25,6 +25,8 @@ internal static class RollerNames
         RollerActionType.MediaSeek => loc.GetString("Roller_MediaSeek", "Seek (player on top)"),
         RollerActionType.Modes => loc.GetString("Roller_Modes", "Modes (press switches)"),
         RollerActionType.TimerMinutes => loc.GetString("Roller_TimerMinutes", "Timer minutes"),
+        RollerActionType.ObsSourceVolume => loc.GetString("Fader_ObsSource", "OBS source volume"),
+        RollerActionType.StreamlabsSourceVolume => loc.GetString("Fader_StreamlabsSource", "Streamlabs source volume"),
         RollerActionType.HomeAssistantLightBrightness => loc.GetString("Roller_HomeAssistantLightBrightness"),
         _ => action.ToString()
         };

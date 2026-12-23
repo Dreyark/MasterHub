@@ -4,6 +4,47 @@ All notable changes to MasterHub. Format: [Keep a Changelog](https://keepachange
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
+### Added
+- **Living deck**: a moving scene behind the keys (aurora, rain, snow, fireflies, embers, waves or stars), for the whole profile or one page. Colour, speed and density can be changed, a press sends a ripple over the deck, and the base, faders and knobs can take the scene's colour. Wallpaper tab → scene.
+- Tray → **Pause deck**: gives the screens back to the hardware and leaves the deck alone until you switch it off again.
+- A module that is plugged in but does not answer is named in the window, with what to do about it, instead of only "Disconnected".
+- Settings → a switch that hands the deck back on exit with its screens on, instead of turning everything dark. Off by default.
+- Knobs, rollers and the dial can turn the volume of one source in the mixer of OBS or Streamlabs Desktop, also through the local API and the MCP tools (`ObsSourceVolume`, `StreamlabsSourceVolume`).
+- Sound keys and timer end sounds play `.ogg` files (Vorbis).
+- Timer keys: a line around the key can show the time left. Off by default.
+
+### Security
+- The local plugin server answers only pages opened by MasterHub itself, and a plugin can open only web addresses.
+- Keys pressed while Windows is locked are forgotten, and the deck stays dark until the PC is unlocked, also after sleep.
+- Importing a `.json` or `.mhz` profile asks first when the profile can run, open or type something, as `.mhdeck` already did. The list now also covers knobs, the dial and live-value keys.
+- An imported live-value key no longer brings the name of a saved token: choose the token again on the key.
+- Shortcuts that close or delete something are recognised in every spelling when an assistant sets them.
+
+### Changed
+- Installed plugins of the Stream Deck app are only read; MasterHub no longer writes to that app's folder.
+- A plugin key keeps its own settings, title and picture per page and profile.
+- The label typed on a plugin key stays when the plugin sends a title of its own.
+
+### Fixed
+- Key edits are no longer lost after switching to another profile and back.
+- A restored backup is no longer overwritten by what the deck still shows.
+- Push-to-talk ends when the page or profile changes while the key is held.
+- Hold to reset and double press work on timer keys.
+- Rotating the deck no longer blanks the keys; on an upright deck the keys and the labels on a wallpaper are where they belong.
+- Shortcuts for Spotify, VLC and Teams go only to that program, never to another window in front.
+- Saving the Spotify card keeps the sign-in. Saving an integration keeps the intervals set in its file.
+- "Play playlist" works without a Web API sign-in, and a key says so when nothing was played.
+- Streaming, recording and voice keys show the state the program reports, not the state that was asked for.
+- When a service answers only after the page changed, the key that is in that place now is no longer marked or switched on.
+- Home Assistant connects later when it could not be reached at start, and stops asking with a token that was refused.
+- Multi-action keys from the official app's `.mhz` files run their steps.
+- "Close application" no longer freezes the app when a program asks about unsaved changes.
+- "Check profile" no longer freezes the window when a file is on a network drive that does not answer.
+- Updating a running plugin keeps the old version when it cannot be replaced; a plugin with several keys is started once and is told about each key once.
+- Calendar keys show the right day for events such as "second Tuesday of the month".
+
 ## [0.3.0] - 2026-12-20
 
 ### Added

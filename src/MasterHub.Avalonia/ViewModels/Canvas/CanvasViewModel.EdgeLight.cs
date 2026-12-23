@@ -54,6 +54,10 @@ public partial class CanvasViewModel
                 _deviceService.SetBaseLedColor(l.R, l.G, l.B);
                 if (l.Effect != LedEffect.Static) _deviceService.SetBaseLedMode(l.Effect);
             }
+            else if (_sceneLights)
+            {
+                ApplySceneLights();   // the edge goes back to the colour of the scene
+            }
             else
             {
                 ApplyBaseEdge();

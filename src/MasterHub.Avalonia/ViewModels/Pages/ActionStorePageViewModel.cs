@@ -39,6 +39,9 @@ public class StreamDeckPluginItemViewModel : ObservableObject, IDisposable
     public string ToggleButtonText => Plugin.ToggleButtonText;
     public string ActionsCountDisplay => Plugin.ActionsCountDisplay;
 
+    /// <summary>A plugin of the official Elgato app is only used from its folder: that app removes it, not MasterHub.</summary>
+    public bool CanUninstall => !Plugin.IsReadOnly;
+
     public StreamDeckPluginItemViewModel(StreamDeckInstalledPlugin plugin)
     {
         Plugin = plugin;
@@ -274,7 +277,18 @@ public partial class ActionStorePageViewModel : ObservableObject
         var loc = MasterHub.Core.Localization.LocalizationService.Instance;
 
         StatusMessage = loc.GetString("Store_Installing", "Installing the plugin…");
-        var installed = await _streamDeckHost.InstallPluginPackageAsync(path);
+        StreamDeckInstalledPlugin? installed;
+        try
+        {
+            installed = await _streamDeckHost.InstallPluginPackageAsync(path);
+        }
+        catch (PluginInUseException ex)
+        {
+            StatusMessage = PluginTexts.InUse(ex);
+            RefreshPlugins();
+            return;
+        }
+
         if (installed != null)
         {
             StatusMessage = (await PluginInstallFollowUp.RunAsync(_streamDeckHost, installed)).Message;
@@ -337,7 +351,7 @@ public partial class ActionStorePageViewModel : ObservableObject
     [RelayCommand]
     public async Task UninstallPluginAsync(StreamDeckPluginItemViewModel? item)
     {
-        if (item == null || _streamDeckHost == null) return;
+        if (item == null || _streamDeckHost == null || !item.CanUninstall) return;
         // T-31 c: the question lists the keys that will stop working
         var usages = _profiles == null ? Array.Empty<PluginUsage>() : PluginUsageScanner.Find(_profiles.GetAllProfiles(), item.PluginUuid);
         if (!await _confirmDialog.ConfirmAsync(MasterHub.Avalonia.Services.ConfirmRequests.UninstallPlugin(item.Name, usages))) return;

@@ -112,4 +112,7 @@ public interface IStreamlabsService : IDisposable, IAsyncDisposable
 
     /// <summary>Puts the mixer's fader of an audio source at 0–100 %.</summary>
     Task<bool> SetVolumeAsync(string name, int percent, CancellationToken cancellationToken = default);
+
+    /// <summary>Where the mixer's fader of an audio source is (0–100 %), or <c>null</c> when it cannot be read.</summary>
+    Task<int?> GetVolumeAsync(string name, CancellationToken cancellationToken = default);
 }

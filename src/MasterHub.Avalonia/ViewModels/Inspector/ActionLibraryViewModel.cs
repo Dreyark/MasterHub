@@ -311,7 +311,7 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         RollerActionType.HomeAssistantLightBrightness => "HomeAssistant",
         RollerActionType.MediaSeek => "Play",
         RollerActionType.TimerMinutes => "Clock",
-        RollerActionType.ForegroundAppVolume => "Volume",
+        RollerActionType.ForegroundAppVolume or RollerActionType.ObsSourceVolume or RollerActionType.StreamlabsSourceVolume => "Volume",
         _ => "Computer"
     };
 
@@ -675,6 +675,9 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         // T-17 a, d, e, i
         _allItems.Add(new(LocalizationService.Instance.GetString("Roller_DeckBrightness", "Deck brightness"), catSystem, "🔆", ManipulatorType.Roller, RollerAction: RollerActionType.DeckBrightness));
         _allItems.Add(new(LocalizationService.Instance.GetString("Roller_ForegroundApp", "Volume of the program on top"), catAudio, "🪟", ManipulatorType.Roller, RollerAction: RollerActionType.ForegroundAppVolume));
+        string catStreaming = LocalizationService.Instance.GetString("Cat_Streaming", "Streaming");
+        _allItems.Add(new(LocalizationService.Instance.GetString("Fader_ObsSource", "OBS source volume"), catStreaming, "🎬", ManipulatorType.Roller, RollerAction: RollerActionType.ObsSourceVolume));
+        _allItems.Add(new(LocalizationService.Instance.GetString("Fader_StreamlabsSource", "Streamlabs source volume"), catStreaming, "🎥", ManipulatorType.Roller, RollerAction: RollerActionType.StreamlabsSourceVolume));
         _allItems.Add(new(LocalizationService.Instance.GetString("Roller_MediaSeek", "Seek (player on top)"), catMedia, "⏩", ManipulatorType.Roller, RollerAction: RollerActionType.MediaSeek));
         _allItems.Add(new(LocalizationService.Instance.GetString("Roller_TimerMinutes", "Timer minutes"), catSystem, "⏲️", ManipulatorType.Roller, RollerAction: RollerActionType.TimerMinutes));
         _allItems.Add(new(LocalizationService.Instance.GetString("Roller_Modes", "Modes (press switches)"), catSystem, "🔁", ManipulatorType.Roller, RollerAction: RollerActionType.Modes));

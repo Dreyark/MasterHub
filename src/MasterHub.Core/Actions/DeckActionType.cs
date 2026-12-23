@@ -310,5 +310,15 @@ public enum RollerActionType
     MediaSeek = 13,            // ⏩ Przewijanie skrótami odtwarzacza na wierzchu (T-17 e)
     Modes = 14,                // 🔁 Tryby: 2–4 zadania obrotu, naciśnięcie przełącza (T-17 i)
     TimerMinutes = 15,         // ⏲️ Minuty odliczania na bieżącej stronie (T-13)
+    ObsSourceVolume = 16,      // 🎬 Głośność źródła w mikserze OBS; nazwa źródła w parametrze (T-34)
+    StreamlabsSourceVolume = 17, // 🎥 Głośność źródła w mikserze Streamlabs; nazwa źródła w parametrze (T-34)
     WindowsSensitivity = 99    // Zachowane dla kompatybilności wstecznej
+}
+
+/// <summary>What the parameter of a turn job is.</summary>
+public static class RollerActionTypes
+{
+    /// <summary>The job moves one source of a mixer, so it needs that source's name.</summary>
+    public static bool NeedsSource(this RollerActionType action) =>
+        action is RollerActionType.ObsSourceVolume or RollerActionType.StreamlabsSourceVolume;
 }

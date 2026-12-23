@@ -6,6 +6,8 @@ namespace MasterHub.Core.Rendering;
 /// <summary>
 /// Pomocnik matematycznego mapowania indeksow klawiszy oraz wymiarow siatki
 /// z uwzglednieniem fizycznego obrotu klawiatury LCD 15 (MHKD15).
+/// The picture of every key is turned clockwise by the same angle (<see cref="ButtonImageRenderer.RotateJpeg"/>), so the keys
+/// have to follow that turn too: only then do the labels stand upright <b>and</b> in the order the screen shows.
 /// </summary>
 public static class KeyOrientationHelper
 {
@@ -24,8 +26,8 @@ public static class KeyOrientationHelper
                 // Siatka 3 kolumny x 5 wierszy (Portrait)
                 int r = logicalIndex / 3;
                 int c = logicalIndex % 3;
-                int origR = 2 - c;
-                int origC = r;
+                int origR = c;
+                int origC = 4 - r;
                 return Math.Clamp(origR * 5 + origC, 0, 14);
             }
             case 180:
@@ -38,8 +40,8 @@ public static class KeyOrientationHelper
                 // Siatka 3 kolumny x 5 wierszy (Odwrocony Portrait)
                 int r = logicalIndex / 3;
                 int c = logicalIndex % 3;
-                int origR = c;
-                int origC = 4 - r;
+                int origR = 2 - c;
+                int origC = r;
                 return Math.Clamp(origR * 5 + origC, 0, 14);
             }
             default:
@@ -62,8 +64,8 @@ public static class KeyOrientationHelper
             {
                 int origR = physicalIndex / 5;
                 int origC = physicalIndex % 5;
-                int r = origC;
-                int c = 2 - origR;
+                int r = 4 - origC;
+                int c = origR;
                 return Math.Clamp(r * 3 + c, 0, 14);
             }
             case 180:
@@ -74,8 +76,8 @@ public static class KeyOrientationHelper
             {
                 int origR = physicalIndex / 5;
                 int origC = physicalIndex % 5;
-                int r = 4 - origC;
-                int c = origR;
+                int r = origC;
+                int c = 2 - origR;
                 return Math.Clamp(r * 3 + c, 0, 14);
             }
             default:
@@ -95,6 +97,9 @@ public static class KeyOrientationHelper
         }
         return (columns: 5, rows: 3);
     }
+
+    /// <summary>The deck stands upright: 3 columns of 5 keys.</summary>
+    public static bool IsPortrait(int angleDegrees) => NormalizeAngle(angleDegrees) is 90 or 270;
 
     public static int NormalizeAngle(int angleDegrees)
     {

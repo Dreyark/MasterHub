@@ -160,6 +160,9 @@ public sealed class GestureRecognizer
         }
     }
 
+    /// <summary>Forgets one key: its release or an open double-tap window fires nothing any more.</summary>
+    public void Forget(int key) => _keys.Remove(key);
+
     /// <summary>Forgets every key (e.g. when the profile changes).</summary>
     public void Reset() => _keys.Clear();
 

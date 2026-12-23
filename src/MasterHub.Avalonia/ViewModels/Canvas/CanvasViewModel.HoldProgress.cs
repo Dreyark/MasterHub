@@ -25,7 +25,7 @@ public partial class CanvasViewModel
         {
             int? ms = key.HoldToConfirmMs;
             // on a wallpaper deck the panel is composed as a whole; the bar is shown only on ordinary keys
-            if (ms is not > 0 || IsPanoramicWallpaperActive) return;
+            if (ms is not > 0 || IsPanelComposed) return;
             _holdProgress.Start(key.Index, ms.Value);
             DrawHoldProgress(key);
             EnsureHoldProgressTimer();

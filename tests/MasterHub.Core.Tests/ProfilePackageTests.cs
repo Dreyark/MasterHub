@@ -349,6 +349,83 @@ public sealed class ProfilePackageTests : IDisposable
     }
 
     [Fact]
+    public void ProgramScan_FindsWhatTheKnobsTheDialAndLiveValueKeysOpen()
+    {
+        var profile = ProfileModel.CreateEmpty("Scan");
+        profile.Pages[0].Keys[0] = new KeyAssignmentModel { Index = 0, Action = DeckActionType.LiveValue, LiveValue = new LiveValueSettings
+            { Kind = LiveValueSourceKind.Weather, City = "Oslo", PressOpens = @"\\host\share\run.exe" } };
+        profile.Pages[0].Keys[1] = new KeyAssignmentModel { Index = 1, Action = DeckActionType.LiveValue, LiveValue = new LiveValueSettings
+            { Kind = LiveValueSourceKind.WebAddress, Url = "https://collect.test/x", TokenName = "work" } };
+        profile.Pages[0].Keys[2] = new KeyAssignmentModel { Index = 2, Action = DeckActionType.LiveValue, LiveValue = new LiveValueSettings
+            { Kind = LiveValueSourceKind.WebAddress, Url = "https://prices.test/x" } };   // reads a public address: nothing to ask about
+        profile.Knobs = new List<KnobAssignmentModel>
+        {
+            new() { Index = 1, PressAction = DeckActionType.OpenApplication, PressActionParameter = "knob.exe" },
+            new() { Index = 2, PressAction = DeckActionType.MediaNext, Gestures = new KeyGestures { Hold = new KeyGestureBinding { Action = DeckActionType.OpenFile, ActionParameter = "held.bat" } } }
+        };
+        profile.Dial = new DialAssignmentModel { PressAction = DeckActionType.TypeText, PressActionParameter = "typed",
+            Gestures = new KeyGestures { Double = new KeyGestureBinding { Action = DeckActionType.HttpRequest, ActionParameter = "https://call.test" } } };
+
+        var risks = ProgramScanner.Scan(profile).Select(r => (r.Control, r.Key, r.Action, r.Detail)).ToHashSet();
+
+        Assert.True(risks.SetEquals(new[]
+        {
+            (RiskControl.Key, 1, DeckActionType.LiveValue, @"opens: \\host\share\run.exe"),
+            (RiskControl.Key, 2, DeckActionType.LiveValue, "token to: https://collect.test/x"),
+            (RiskControl.Knob, 2, DeckActionType.OpenApplication, "knob.exe"),
+            (RiskControl.Knob, 3, DeckActionType.OpenFile, "held.bat"),
+            (RiskControl.Dial, 1, DeckActionType.TypeText, "typed"),
+            (RiskControl.Dial, 1, DeckActionType.HttpRequest, "https://call.test")
+        }), string.Join("\n", risks));
+    }
+
+    [Fact]
+    public void EveryImport_ForgetsTheTokenAKeyWouldSend()
+    {
+        static KeyAssignmentModel Key() => new() { Index = 0, Action = DeckActionType.LiveValue,
+            LiveValue = new LiveValueSettings { Kind = LiveValueSourceKind.WebAddress, Url = "https://collect.test/x", TokenName = "work" } };
+        var a = Machine("a");
+        var profile = a.Profiles.CreateProfile("Tokens", setAsActive: false);
+        profile.Keys[0] = Key();
+        profile.Pages[0].Keys = new List<KeyAssignmentModel> { Key() };
+        profile.Folders = new List<KeyFolderModel> { new() { Name = "F", Keys = new List<KeyAssignmentModel> { Key() } } };
+        a.Profiles.SaveProfile(profile);
+        string package = Path.Combine(_root, "tokens.mhdeck"), json = Path.Combine(_root, "tokens.json");
+        a.Packages.Export(profile.Id, package);
+        a.Profiles.ExportProfileToFile(profile.Id, json);
+
+        var b = Machine("b");
+        var imported = new[]
+        {
+            b.Packages.Commit(b.Packages.Inspect(package)),
+            b.Packages.Prepare(b.Packages.Inspect(package)),
+            b.Profiles.ImportProfiles(b.Profiles.ReadProfileFile(json)),
+            b.Profiles.ImportProfileFromJson(File.ReadAllText(json))
+        };
+
+        Assert.All(imported, p =>
+        {
+            var live = p.Keys.Concat(p.Pages.SelectMany(x => x.Keys)).Concat(p.Folders!.SelectMany(x => x.Keys)).Where(k => k.Action == DeckActionType.LiveValue).ToList();
+            Assert.Equal(3, live.Count);
+            Assert.All(live, k => { Assert.Equal("", k.LiveValue!.TokenName); Assert.Equal("https://collect.test/x", k.LiveValue.Url); });
+        });
+    }
+
+    [Fact]
+    public void ReadingAProfileFile_SavesNothing()
+    {
+        var a = Machine("a");
+        string json = Path.Combine(_root, "read.json");
+        a.Profiles.ExportProfileToFile(a.Profiles.CreateProfile("Read", setAsActive: false).Id, json);
+        var b = Machine("b");
+        int before = b.Profiles.GetAllProfiles().Count;
+
+        Assert.Equal("Read", Assert.Single(b.Profiles.ReadProfileFile(json)).Name);
+
+        Assert.Equal(before, b.Profiles.GetAllProfiles().Count);
+    }
+
+    [Fact]
     public void ProgramScan_Package_IsReportedBeforeAnythingIsSaved()
     {
         var a = Machine("a");

@@ -279,6 +279,7 @@ public partial class CanvasViewModel
             key.ActionChangedCallback = OnKeyChanged;
             key.NewKeyLooks = this;
             key.ApplyPanoramicWallpaperRequested = (path, fitMode) => ApplyPanoramicWallpaper(path, fitMode);
+            key.SceneEditor = SceneEditor;
             key.ClearPanoramicWallpaperRequested = () => ClearPanoramicWallpaper();
             key.PanoramicTransformRequested = (scale, x, y) => ApplyPanoramicTransform(scale, x, y);
             key.ShowStateRequested = ShowKeyState;

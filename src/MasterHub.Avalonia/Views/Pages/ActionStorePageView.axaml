@@ -115,7 +115,7 @@
                                                                 CommandParameter="{Binding}"
                                                                 Content="{Binding ToggleButtonText}" />
                                                         <Button Classes="actionBtn" Command="{Binding $parent[pages:ActionStorePageView].((vm:ActionStorePageViewModel)DataContext).UninstallPluginCommand}"
-                                                                CommandParameter="{Binding}"
+                                                                CommandParameter="{Binding}" IsVisible="{Binding CanUninstall}"
                                                                
                                                                 ToolTip.Tip="{loc:Loc SD_UninstallTip}" >
     <PathIcon Data="{StaticResource IconTrash}" Width="12" Height="12" />

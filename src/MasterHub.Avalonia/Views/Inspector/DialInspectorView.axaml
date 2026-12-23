@@ -47,6 +47,11 @@
                 <TextBox Text="{Binding RotateModes, Mode=TwoWay}" PlaceholderText="MasterVolume, ScrollVertical, MediaTrack" />
                 <TextBlock Text="{loc:Loc Modes_Hint}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
             </StackPanel>
+            <!-- Źródło w mikserze OBS / Streamlabs -->
+            <StackPanel Spacing="3" IsVisible="{Binding IsSourceAction}">
+                <TextBlock Text="{loc:Loc Slider_SourceName}" Classes="caption" />
+                <TextBox Text="{Binding RotateModes, Mode=TwoWay}" PlaceholderText="{loc:Loc Slider_SourceNameHint}" />
+            </StackPanel>
             <TextBlock Text="{loc:Loc Dial_PressAction}" Classes="caption" Margin="0,4,0,0" />
             <Border Classes="statusBadgeCard" Padding="12,8">
                 <TextBlock Text="{Binding PressActionDisplayName}" FontWeight="SemiBold" FontSize="11.5"

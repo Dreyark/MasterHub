@@ -208,26 +208,24 @@ public static class IcsSchedule
         int interval = rule.TryGetValue("INTERVAL", out var intervalText) && int.TryParse(intervalText, out int iv) ? Math.Max(1, iv) : 1;
         int count = rule.TryGetValue("COUNT", out var c) && int.TryParse(c, out int cn) ? cn : int.MaxValue;
         DateTime? until = rule.TryGetValue("UNTIL", out var u) ? ParseUntil(u, e.Zone) : null;
-        var days = rule.TryGetValue("BYDAY", out var by) ? ParseDays(by) : new List<DayOfWeek>();
+        var pattern = IcsRepeat.Read(rule, e.Start);
+        if (pattern == null)
+        {
+            // A rule this reader does not know: the first date is certain, any other would be a guess and could show the wrong day.
+            if (e.StartAt >= from && e.StartAt <= to) yield return e.Start;
+            yield break;
+        }
 
         int produced = 0;
-        DateTime anchor = e.Start;
         for (int step = 0; step < MaxSteps; step++)
         {
-            IEnumerable<DateTime> candidates = rule.GetValueOrDefault("FREQ", "") switch
-            {
-                "DAILY" => new[] { anchor.AddDays(step * interval) },
-                "WEEKLY" => WeekCandidates(anchor, step * interval, days),
-                "MONTHLY" => new[] { anchor.AddMonths(step * interval) },
-                "YEARLY" => new[] { anchor.AddYears(step * interval) },
-                _ => Array.Empty<DateTime>()
-            };
+            var days = pattern.Period((long)step * interval, out var periodStart);
+            if (days == null || e.ToOffset(periodStart) > to) yield break;
 
-            bool any = false;
-            foreach (var wall in candidates)
+            foreach (var day in days)
             {
+                var wall = day + e.Start.TimeOfDay;
                 if (wall < e.Start) continue;
-                any = true;
                 if (until != null && wall > until) yield break;
                 if (++produced > count) yield break;
 
@@ -235,25 +233,6 @@ public static class IcsSchedule
                 if (at > to) yield break;
                 if (at >= from) yield return wall;
             }
-
-            if (!any && rule.GetValueOrDefault("FREQ", "") is not ("WEEKLY")) yield break;
-        }
-    }
-
-    private static IEnumerable<DateTime> WeekCandidates(DateTime anchor, int weekOffset, List<DayOfWeek> days)
-    {
-        if (days.Count == 0)
-        {
-            yield return anchor.AddDays(weekOffset * 7);
-            yield break;
-        }
-
-        // the Monday of the anchor's week, shifted by whole weeks, then each wanted weekday
-        int back = ((int)anchor.DayOfWeek + 6) % 7;
-        var monday = anchor.Date.AddDays(-back).AddDays(weekOffset * 7);
-        foreach (var day in days.OrderBy(d => ((int)d + 6) % 7))
-        {
-            yield return monday.AddDays(((int)day + 6) % 7).Add(anchor.TimeOfDay);
         }
     }
 
@@ -268,21 +247,6 @@ public static class IcsSchedule
         return map;
     }
 
-    private static List<DayOfWeek> ParseDays(string by)
-    {
-        var result = new List<DayOfWeek>();
-        foreach (string token in by.Split(',', StringSplitOptions.RemoveEmptyEntries))
-        {
-            string d = new string(token.Where(char.IsLetter).ToArray()).ToUpperInvariant();
-            DayOfWeek? day = d switch
-            {
-                "MO" => DayOfWeek.Monday, "TU" => DayOfWeek.Tuesday, "WE" => DayOfWeek.Wednesday, "TH" => DayOfWeek.Thursday,
-                "FR" => DayOfWeek.Friday, "SA" => DayOfWeek.Saturday, "SU" => DayOfWeek.Sunday, _ => null
-            };
-            if (day != null) result.Add(day.Value);
-        }
-        return result;
-    }
 
     private static DateTime? ParseUntil(string value, TimeZoneInfo zone)
     {

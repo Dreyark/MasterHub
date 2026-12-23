@@ -570,7 +570,7 @@ public partial class KeyItemViewModel
             if (SelectedEditState == 1)
                 ActiveCustomTitle = value;
             else
-                CustomTitle = value;
+                TypeTitle(value);
             OnPropertyChanged(nameof(CurrentEditTitle));
         }
     }

@@ -141,23 +141,6 @@ public partial class CanvasViewModel
         });
     }
 
-    private async Task ExecuteObsActionAsync(Func<Task> obsAction)
-    {
-        try
-        {
-            if (!_obsService.IsConnected)
-            {
-                var obsCfg = _profileService.GetObsSettings();
-                await _obsService.ConnectAsync(obsCfg.Host, obsCfg.Port, obsCfg.Password);
-            }
-
-            if (_obsService.IsConnected)
-            {
-                await obsAction();
-            }
-        }
-        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
-    }
 
     private void OnDiscordVoiceStateChanged(bool isMuted, bool isDeafened)
     {
@@ -384,50 +367,6 @@ public partial class CanvasViewModel
         Dispatcher.UIThread.Post(() => SelectedKey?.RefreshVoicemodProperties());
     }
 
-    private void OnKeyStateChanged(int keyIndex, bool isPressed)
-    {
-        if (keyIndex >= 0 && keyIndex < Keys.Count)
-        {
-            var key = Keys[keyIndex];
-            key.IsPressed = isPressed;
-
-            if (key.AssignedAction == DeckActionType.DiscordPushToTalk)
-            {
-                _ = _discordService.SetPushToTalkActiveAsync(isPressed);
-            }
-
-            if (key.AssignedAction == DeckActionType.StreamDeckPluginAction && !string.IsNullOrEmpty(key.StreamDeckPluginUuid))
-            {
-                if (isPressed)
-                {
-                    _ = _streamDeckPluginHost?.SendKeyDownAsync(key.Index, key.StreamDeckPluginUuid, key.StreamDeckActionUuid, key.StreamDeckSettingsJson);
-                }
-                else
-                {
-                    _ = _streamDeckPluginHost?.SendKeyUpAsync(key.Index, key.StreamDeckPluginUuid, key.StreamDeckActionUuid, key.StreamDeckSettingsJson);
-                }
-            }
-
-            if (key.HasActiveImage || !string.IsNullOrWhiteSpace(key.ActiveCustomTitle) || !string.IsNullOrWhiteSpace(key.ActiveBackgroundColorHex) || key.IsActiveToggleState)
-            {
-                RenderKeyVisual(key, sendToHardware: true);
-            }
-
-            OnHoldConfirmKey(key, isPressed);   // T-03: bar on a power key while it is held
-            if (HandleMutePress(key, isPressed)) return;   // T-17 f: push-to-talk / push-to-mute
-
-            if (key.HasGestures)
-            {
-                // Press + Hold and/or Double on one key: the engine tells them apart (the tap waits for the release).
-                _keyInteractionEngine.HandleGestureEvent(keyIndex, isPressed, key.GestureBindings);
-                return;
-            }
-
-            var (engineMode, holdMs) = PowerActionGuard.Resolve(key.AssignedAction, key.PressMode, key.SkipPowerConfirmation);
-            _keyInteractionEngine.HandleKeyEvent(keyIndex, isPressed, engineMode, holdMs);
-        }
-    }
-
     private void OnKeyTriggered(int keyIndex, KeyPressMode mode)
     {
         if (global::Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
@@ -436,7 +375,8 @@ public partial class CanvasViewModel
         }
         else
         {
-            global::Avalonia.Threading.Dispatcher.UIThread.Post(() => RunTriggeredKey(keyIndex, mode));
+            int view = _pageRenderVersion;   // a page that came up meanwhile has another key there
+            global::Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (view == _pageRenderVersion) RunTriggeredKey(keyIndex, mode); });
         }
     }
 

@@ -50,6 +50,9 @@ public sealed partial class TimerEditor : ObservableObject
 
     public bool BlinkOnExpiry { get => Model.BlinkOnExpiry; set { Model.BlinkOnExpiry = value; Touch(nameof(BlinkOnExpiry)); } }
 
+    /// <summary>The line around the key that shows the time left.</summary>
+    public bool ShowRing { get => Model.ShowRing; set { Model.ShowRing = value; Touch(nameof(ShowRing)); } }
+
     private void Touch(params string[] names)
     {
         foreach (string n in names) OnPropertyChanged(n);
@@ -85,6 +88,9 @@ public partial class KeyItemViewModel
 
     /// <summary>Background of the current Pomodoro phase / of a finished timer while it blinks (not saved).</summary>
     public string? TimerBackground { get; set; }
+
+    /// <summary>The lit part (0 … 1) of the ring around the key, or <c>null</c> for no ring (not saved).</summary>
+    public double? TimerRing { get; set; }
 
     /// <summary>The title a timer wants drawn, or <c>null</c> to keep the key's own.</summary>
     public string? TimerTitleOverride =>
@@ -123,5 +129,6 @@ public partial class KeyItemViewModel
         _timerEditor = null;
         TimerTitle = null;
         TimerBackground = null;
+        TimerRing = null;
     }
 }

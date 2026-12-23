@@ -44,7 +44,15 @@ public interface IProfileService
     /// and a page), without saving it: for a profile that is tried on the deck first. A backup snapshot is taken.
     /// </summary>
     ProfileModel PrepareImport(ProfileModel profile);
-    ProfileModel ImportProfileFromFile(string filePath);
+
+    /// <summary>
+    /// Reads the profiles of a file (<c>.json</c>, or <c>.mhz</c> of the official app, which may hold several) without saving anything,
+    /// so what they can run can be shown first (<see cref="Packages.ProgramScanner"/>).
+    /// </summary>
+    IReadOnlyList<ProfileModel> ReadProfileFile(string filePath);
+
+    /// <summary>Saves profiles that were read from a file as new ones; returns the first.</summary>
+    ProfileModel ImportProfiles(IReadOnlyList<ProfileModel> profiles);
 
     // --- INTEGRACJA DISCORD ---
     DiscordSettingsModel GetDiscordSettings();

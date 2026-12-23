@@ -132,7 +132,7 @@ public sealed class SoundKeyTests : IDisposable
 
         Assert.Equal(loc.GetString("Sound_NoFile", ""), editor.ProblemText);
 
-        editor.FilePath = @"C:\sounds\clip.ogg";
+        editor.FilePath = @"C:\sounds\clip.mid";
         Assert.Equal(loc.GetString("Sound_Unsupported", ""), editor.ProblemText);
 
         editor.FilePath = @"C:\definitely\not\here\clip.mp3";

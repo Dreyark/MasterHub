@@ -21,7 +21,7 @@ public partial class CanvasViewModel
     private KeyMotionKind MotionFor(KeyItemViewModel key)
     {
         var wanted = WantedMotion(key);
-        if (wanted == KeyMotionKind.None || IsPanoramicWallpaperActive || key.AssignedAction == DeckActionType.StreamDeckPluginAction)
+        if (wanted == KeyMotionKind.None || IsPanelComposed || key.AssignedAction == DeckActionType.StreamDeckPluginAction)
             return KeyMotionKind.None;
         return Keys.Take(key.Index).Count(k => WantedMotion(k) != KeyMotionKind.None) < KeyMotion.MaxMovingKeys ? wanted : KeyMotionKind.None;
     }

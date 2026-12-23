@@ -92,6 +92,88 @@ public class HomeAssistantIntegrationTests
         Assert.Contains(changes, e => e.EntityId == "light.desk" && !e.IsOn);
     }
 
+    /// <summary>A server that is down, then up; the WebSocket has nowhere to connect, the answers over HTTP are enough here.</summary>
+    private sealed class SlowStarter : HttpMessageHandler
+    {
+        public volatile bool Up;
+        public System.Net.HttpStatusCode Answer = System.Net.HttpStatusCode.OK;
+        public int Asked;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Interlocked.Increment(ref Asked);
+            if (!Up) throw new HttpRequestException("no route to host");
+            return Task.FromResult(new HttpResponseMessage(Answer) { Content = new StringContent("[]") });
+        }
+    }
+
+    private static async Task WithSavedServer(bool autoConnect, Func<HomeAssistantService, SlowStarter, Task> test)
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "mh_ha_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var profiles = new MasterHub.Core.Profiles.ProfileService(dir, new MasterHub.Core.Security.SecretProtectionService());
+            profiles.SaveHomeAssistantSettings(new MasterHub.Core.Profiles.HomeAssistantSettingsModel
+                { ServerUrl = "http://127.0.0.1:1", AccessToken = "token", AutoConnect = autoConnect, StatusPollIntervalSeconds = 3600 });
+            var server = new SlowStarter();
+            using var ha = new HomeAssistantService(profiles, new HttpClient(server)) { ReconnectPause = TimeSpan.Zero };
+            await test(ha, server);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public Task AServerThatIsNotUpYetAtTheStart_IsConnectedLater() => WithSavedServer(autoConnect: true, async (ha, server) =>
+    {
+        Assert.False(await ha.ConnectAsync());
+        Assert.True(ha.IsRetrying);
+
+        await ha.PollOnceAsync();
+        Assert.False(ha.IsConnected);
+
+        server.Up = true;
+        await ha.PollOnceAsync();
+        Assert.True(ha.IsConnected);
+        Assert.True(ha.IsRetrying);   // the same timer goes on reading the states
+    });
+
+    [Fact]
+    public Task AServerThatDoesNotAnswer_IsNotAskedAllTheTime() => WithSavedServer(autoConnect: true, async (ha, server) =>
+    {
+        ha.ReconnectPause = TimeSpan.FromMinutes(1);
+        Assert.False(await ha.ConnectAsync());
+
+        for (int i = 0; i < 5; i++) await ha.PollOnceAsync();
+
+        Assert.Equal(1, server.Asked);
+    });
+
+    [Fact]
+    public Task WithoutAutoConnect_NothingIsTriedAgain() => WithSavedServer(autoConnect: false, async (ha, _) =>
+    {
+        Assert.False(await ha.ConnectAsync());
+        Assert.False(ha.IsRetrying);
+    });
+
+    [Fact]
+    public Task ARejectedToken_IsNotTriedAgain() => WithSavedServer(autoConnect: true, async (ha, server) =>
+    {
+        server.Up = true;
+        server.Answer = System.Net.HttpStatusCode.Unauthorized;
+        Assert.False(await ha.ConnectAsync());
+        Assert.False(ha.IsRetrying);
+
+        server.Up = false;
+        Assert.False(await ha.ConnectAsync());
+        Assert.True(ha.IsRetrying);   // unreachable: worth another try …
+        server.Up = true;
+        await ha.PollOnceAsync();
+        Assert.False(ha.IsRetrying);  // … until the server says that the token is wrong
+    });
+
     [Fact]
     public async Task Connect_InvalidToken_ReturnsFalse()
     {

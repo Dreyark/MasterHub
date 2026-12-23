@@ -147,11 +147,17 @@ All core components are registered as singletons in [App.axaml.cs](../src/Master
 - **Analog Deadband & Smoothing**: Fader values are filtered with jitter-free deadbands (0..2% -> 0%, 98..100% -> 100%, and < 2% noise delta suppressed).
 - **Dynamic Encoder Acceleration**: Rotary inputs from rollers, knobs, and dial calculate velocity-based multipliers (1×, 2× for <110ms, 3× for <50ms) for responsive scrolling and fine tuning.
 
+### 4.1a. Scenes and pausing
+- **Scenes (`Core/Rendering/Scenes`)**: `DeckScene` draws one 480×272 picture per tick; `PanoramaDeck` lays the keys' own text and icons over it and sends the panel as one picture. A frame is skipped while the previous one is still being sent.
+- **Pause (`MasterHubManager.Pause.cs`)**: `PauseDeck` puts the modules back in hardware mode and closes them; discovery, hot-plug, resume and unlock leave them alone until `ResumeDeck`.
+- **Silent modules (`SilentModules`)**: a module that fails the software-mode handshake is reported by name and asked again only every 30 s.
+
 ### 4.2. Stream Deck Plugin Runtime Subsystem
 - **Loopback WebSocket Server (`StreamDeckWebSocketServer`)**: Runs on port 28123 (with automatic fallback), implementing the official Elgato Stream Deck WebSocket protocol (`registerPlugin`, `willAppear`, `willDisappear`, `keyDown`, `keyUp`, `setImage`, `setTitle`, `setState`, `showAlert`, `showOk`, `openUrl`, `getSettings`, `setSettings`).
+- **Access and contexts**: Page addresses hold a secret made for each run, requests with a foreign `Origin` are refused and `openUrl` takes only `http`/`https`. A context names one key instance (profile, page, place, action), so late settings, titles and pictures never land on another key.
 - **Tri-Modal Process Host (`StreamDeckPluginHost`)**:
   1. *Node.js Plugins*: Executed via `node.exe` with CLI registration arguments.
-  2. *HTML/DOM/Canvas Plugins*: Launched via headless Microsoft Edge or Google Chrome (`--headless=new --remote-debugging-port=0 --disable-gpu`) using an internal runner `_masterhub_runner.html` executing `connectElgatoStreamDeckSocket`.
+  2. *HTML/DOM/Canvas Plugins*: Launched via headless Microsoft Edge or Google Chrome (`--headless=new --remote-debugging-port=0 --disable-gpu`) using an internal runner page (`_masterhub_runner.html`, served from memory, never written to the plugin's folder) executing `connectElgatoStreamDeckSocket`.
   3. *Native Binaries*: Executed directly (`*.exe`).
 - **Elgato DRM Auto-Reconstruction**: Detects encrypted manifests and synthesizes valid `manifest.json` configurations dynamically from JS/HTML entry points.
 - **Catalog & Marketplace Service (`PluginCatalogService`)**: Connects to the open-source plugin catalog for one-click downloading, unzipping, and installation in the **Plugin Catalog** tab.

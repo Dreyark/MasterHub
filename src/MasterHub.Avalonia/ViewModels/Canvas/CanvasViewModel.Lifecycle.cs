@@ -70,6 +70,8 @@ public partial class CanvasViewModel
         _youtubeService.StatusUpdated -= OnYouTubeStatusUpdated;
         _twitchService.EmoteOnlyStateChanged -= OnTwitchEmoteOnlyChanged;
         _twitchService.SubOnlyStateChanged -= OnTwitchSubOnlyChanged;
+        _twitchService.SlowModeStateChanged -= OnTwitchSlowModeChanged;
+        _kickService.SlowModeStateChanged -= OnKickSlowModeChanged;
         _kickService.EmoteOnlyStateChanged -= OnKickEmoteOnlyChanged;
         _kickService.SubOnlyStateChanged -= OnKickSubOnlyChanged;
         _jetKvmService.PowerStateChanged -= OnJetKvmPowerStateChanged;

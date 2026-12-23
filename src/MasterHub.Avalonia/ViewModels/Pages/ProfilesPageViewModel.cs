@@ -261,7 +261,10 @@ public partial class ProfilesPageViewModel : ObservableObject
 
         try
         {
-            var imported = _profileService.ImportProfileFromFile(sourceFilePath);
+            var read = _profileService.ReadProfileFile(sourceFilePath);
+            if (!await AllowProgramsAsync(read.SelectMany(MasterHub.Core.Profiles.Packages.ProgramScanner.Scan).Distinct().ToList())) return;
+
+            var imported = _profileService.ImportProfiles(read);
             RefreshProfiles();
             var importedItem = Profiles.FirstOrDefault(p => p.Id == imported.Id);
             if (importedItem != null)

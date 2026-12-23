@@ -22,6 +22,7 @@ public class TeamsService : ITeamsService
     private readonly Func<TeamsShortcutType, Task<bool>>? _customShortcutHandler;
     private readonly Func<bool>? _customProcessDetector;
     private readonly SemaphoreSlim _shortcutLock = new(1, 1);
+    private readonly SystemControl.WindowInput _windowInput = new();
     private readonly Timer? _processCheckTimer;
 
     private bool _isTeamsRunning;
@@ -225,28 +226,13 @@ public class TeamsService : ITeamsService
                 _ => "Ctrl+Shift+Key"
             };
 
-            IntPtr teamsWindow = FindTeamsWindowHandle();
-            IntPtr previousForeground = GetForegroundWindow();
+            // Ctrl + Shift + MainKey, but only into the Teams window: another program would do something else with it
+            bool sent = await _windowInput.SendAsync(FindTeamsWindowHandle(), () => PressShortcut(virtualKey), cancellationToken).ConfigureAwait(false);
 
-            bool switchedFocus = false;
-            if (teamsWindow != IntPtr.Zero && teamsWindow != previousForeground)
-            {
-                SetForegroundWindow(teamsWindow);
-                switchedFocus = true;
-                await Task.Delay(40, cancellationToken).ConfigureAwait(false);
-            }
-
-            // Symulacja naciśnięcia Ctrl + Shift + MainKey
-            PressShortcut(virtualKey);
-
-            if (switchedFocus && previousForeground != IntPtr.Zero)
-            {
-                await Task.Delay(40, cancellationToken).ConfigureAwait(false);
-                SetForegroundWindow(previousForeground);
-            }
-
-            LogMessage?.Invoke($"[Teams] Wysłano skrót {shortcutStr} do okna Teams.");
-            return true;
+            LogMessage?.Invoke(sent
+                ? $"[Teams] Wysłano skrót {shortcutStr} do okna Teams."
+                : $"[Teams] Nie wysłano skrótu {shortcutStr}: okno Teams nie jest otwarte albo nie dało się go pokazać.");
+            return sent;
         }
         catch (OperationCanceledException)
         {
@@ -373,12 +359,6 @@ public class TeamsService : ITeamsService
     [DllImport("user32.dll", SetLastError = true)]
     private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
 
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetForegroundWindow(IntPtr hWnd);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

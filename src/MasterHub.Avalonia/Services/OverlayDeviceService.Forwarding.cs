@@ -41,6 +41,8 @@ public sealed partial class OverlayDeviceService
     public bool IsDialConnected => _inner.IsDialConnected;
     public bool IsStandby => _inner.IsStandby;
     public byte CurrentBrightness => _inner.CurrentBrightness;
+    public bool IsPaused => _inner.IsPaused;
+    public IReadOnlyList<string> UnresponsiveModules => _inner.UnresponsiveModules;
     public DeckOrientation HardwareBaseOrientation => _inner.HardwareBaseOrientation;
     public DeckRotationAngle EffectiveRotationAngle => _inner.EffectiveRotationAngle;
     public DeckRotationMode RotationMode { get => _inner.RotationMode; set => _inner.RotationMode = value; }
@@ -51,6 +53,7 @@ public sealed partial class OverlayDeviceService
     public void SetBrightness(byte brightness) => _inner.SetBrightness(brightness);
     public void SetKeypadBacklight(byte brightness) => _inner.SetKeypadBacklight(brightness);
     public void ToggleStandby() => _inner.ToggleStandby();
+    public System.Threading.Tasks.Task SetPausedAsync(bool paused) => _inner.SetPausedAsync(paused);
     public void SetSliderLedColor(int sliderIndex, byte r, byte g, byte b) => _inner.SetSliderLedColor(sliderIndex, r, g, b);
     public void SetBaseLedColor(byte r, byte g, byte b) => _inner.SetBaseLedColor(r, g, b);
     public void SetBaseLedMode(LedEffect effect) => _inner.SetBaseLedMode(effect);

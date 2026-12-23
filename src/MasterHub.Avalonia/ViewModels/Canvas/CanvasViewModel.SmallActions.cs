@@ -193,9 +193,15 @@ public partial class CanvasViewModel
     internal bool HandleMutePress(KeyItemViewModel key, bool pressed)
     {
         if (!key.IsMuteAction || key.MutePressMode == MutePressMode.Toggle) return false;
-        if (MutePress.Wanted(key.MutePressMode, pressed) is not bool wanted) return false;
+        return SetMuteWhileHeld(key.Index, key.AssignedAction, key.ActionParameter, key.MutePressMode, pressed);
+    }
 
-        switch (key.AssignedAction)
+    /// <summary>One edge of a push-to-talk / push-to-mute key. It takes what the key was when it went down, not the key that is there now.</summary>
+    private bool SetMuteWhileHeld(int keyIndex, DeckActionType action, string parameter, MutePressMode mode, bool pressed)
+    {
+        if (MutePress.Wanted(mode, pressed) is not bool wanted) return false;
+
+        switch (action)
         {
             case DeckActionType.MicMute:
                 // the system microphone tells its state, so it is set exactly
@@ -205,13 +211,16 @@ public partial class CanvasViewModel
             case DeckActionType.TeamsMuteToggle:
             {
                 // toggle-only services: the normal action (RPC or shortcut) once on each edge
-                using var temp = new KeyItemViewModel { Index = key.Index, AssignedAction = key.AssignedAction, ActionParameter = key.ActionParameter };
+                using var temp = new KeyItemViewModel { Index = keyIndex, AssignedAction = action, ActionParameter = parameter };
                 ExecuteKeyAction(temp);
                 break;
             }
         }
-        key.IsActiveToggleState = wanted;
-        RenderKeyVisual(key, sendToHardware: true);
+        if (keyIndex >= 0 && keyIndex < Keys.Count && Keys[keyIndex] is var key && key.AssignedAction == action)
+        {
+            key.IsActiveToggleState = wanted;
+            RenderKeyVisual(key, sendToHardware: true);
+        }
         return true;
     }
 }

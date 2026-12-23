@@ -14,7 +14,7 @@ public static partial class ButtonImageRenderer
     /// <summary>
     /// Renderuje pełnopanelowy obraz 480x272 JPEG ze wskazanego pliku graficznego z dopasowaniem (Cover/Contain/Stretch).
     /// </summary>
-    public static byte[] RenderPanoramicImage(string imagePath, string fitMode = "Cover", int scale = 100, int offsetX = 0, int offsetY = 0)
+    public static byte[] RenderPanoramicImage(string imagePath, string fitMode = "Cover", int scale = 100, int offsetX = 0, int offsetY = 0, bool portrait = false)
     {
         if (string.IsNullOrWhiteSpace(imagePath) || !File.Exists(imagePath))
         {
@@ -25,7 +25,7 @@ public static partial class ButtonImageRenderer
         {
             using var source = SKBitmap.Decode(imagePath);
             if (source == null) return GetBlankPanoramicJpeg();
-            return RenderPanoramicBitmap(source, fitMode, scale, offsetX, offsetY);
+            return RenderPanoramicBitmap(source, fitMode, scale, offsetX, offsetY, portrait);
         }
         catch
         {
@@ -57,18 +57,19 @@ public static partial class ButtonImageRenderer
 
     /// <summary>
     /// The whole-deck picture: the source is fitted (Cover / Contain / Stretch), zoomed (20–400 %) and moved (−100…+100 % of the travel,
-    /// the same rules as the picture of a single key) inside the 480 x 272 panel.
+    /// the same rules as the picture of a single key) inside the 480 x 272 panel (272 x 480 on an upright deck).
     /// </summary>
-    public static byte[] RenderPanoramicFrame(SKBitmap source, string fitMode, int scale = 100, int offsetX = 0, int offsetY = 0) =>
-        RenderPanoramicBitmap(source, fitMode, scale, offsetX, offsetY);
+    public static byte[] RenderPanoramicFrame(SKBitmap source, string fitMode, int scale = 100, int offsetX = 0, int offsetY = 0, bool portrait = false) =>
+        RenderPanoramicBitmap(source, fitMode, scale, offsetX, offsetY, portrait);
 
-    private static byte[] RenderPanoramicBitmap(SKBitmap source, string fitMode, int scale = 100, int offsetX = 0, int offsetY = 0)
+    private static byte[] RenderPanoramicBitmap(SKBitmap source, string fitMode, int scale = 100, int offsetX = 0, int offsetY = 0, bool portrait = false)
     {
-        using var surface = SKSurface.Create(new SKImageInfo(PanelWidth, PanelHeight, SKColorType.Rgba8888, SKAlphaType.Premul));
+        var (width, height) = PanelViewSize(portrait);
+        using var surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
         var canvas = surface.Canvas;
         canvas.Clear(SKColors.Black);
 
-        DrawTransformedBitmap(canvas, source, new SKRect(0, 0, PanelWidth, PanelHeight), fitMode, scale, offsetX, offsetY);
+        DrawTransformedBitmap(canvas, source, new SKRect(0, 0, width, height), fitMode, scale, offsetX, offsetY);
 
         using var snapshot = surface.Snapshot();
         using var data = MasterHub.Core.Rendering.JpegEncoding.Encode(snapshot, 92);

@@ -194,6 +194,10 @@ public class StreamDeckInstalledPlugin
     public string? HtmlEntryPath { get; set; }
     public bool IsRunning { get; set; }
     public bool IsEnabled { get; set; } = true;
+
+    /// <summary>The plugin sits in the folder of the official Elgato app: MasterHub runs it, but never changes or deletes it.</summary>
+    public bool IsReadOnly { get; set; }
+
     public StreamDeckManifest Manifest { get; set; } = new();
 
     public string? Url => Manifest.URL;

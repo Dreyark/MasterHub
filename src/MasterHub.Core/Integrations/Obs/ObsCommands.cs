@@ -23,6 +23,16 @@ public static class ObsCommands
         => source.Length > 0 && await obs.SendRequestAsync("SetInputVolume",
             new { inputName = source, inputVolumeMul = Math.Pow(Math.Clamp(percent, 0, 100) / 100.0, 3) }, ct) != null;
 
+    /// <summary>Where the fader of a source is, on the same 0–100 % way; more than 100 for a source above 0 dB, <c>null</c> when it cannot be read.</summary>
+    public static async Task<int?> GetSourceVolumeAsync(this IObsService obs, string source, CancellationToken ct = default)
+    {
+        if (source.Length == 0) return null;
+        var reply = await obs.SendRequestAsync("GetInputVolume", new { inputName = source }, ct);
+        return reply is { ValueKind: JsonValueKind.Object } r && r.TryGetProperty("inputVolumeMul", out var mul) && mul.ValueKind == JsonValueKind.Number
+            ? (int)Math.Round(Math.Cbrt(Math.Max(0, mul.GetDouble())) * 100)
+            : null;
+    }
+
     public static async Task<bool> SetSceneCollectionAsync(this IObsService obs, string name, CancellationToken ct = default)
         => name.Length > 0 && await obs.SendRequestAsync("SetCurrentSceneCollection", new { sceneCollectionName = name }, ct) != null;
 

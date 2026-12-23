@@ -26,9 +26,9 @@ public sealed class ProfileCheckUiTests : IDisposable
         var service = new ProfileService(_dir, new SecretProtectionService());
         profile = service.GetActiveProfile();
         profile.Keys[0].Action = DeckActionType.OpenApplication;
-        profile.Keys[0].ActionParameter = @"Z:\nowhere\tool.exe";
+        profile.Keys[0].ActionParameter = Path.Combine(_dir, "nowhere", "tool.exe");
         profile.Keys[1].Action = DeckActionType.OpenFile;
-        profile.Keys[1].ActionParameter = @"Z:\nowhere\notes.txt";
+        profile.Keys[1].ActionParameter = Path.Combine(_dir, "nowhere", "notes.txt");
         service.SaveProfile(profile);
         return new ProfilesPageViewModel(service) { CheckEnvironmentFactory = EmptyPc };
     }
@@ -48,6 +48,35 @@ public sealed class ProfileCheckUiTests : IDisposable
 
         page.CloseCheckCommand.Execute(null);
         Assert.False(page.IsCheckVisible);
+    }
+
+    private sealed class SlowPc(ManualResetEventSlim answer) : IProfileCheckEnvironment
+    {
+        public bool FileExists(string path) { answer.Wait(TimeSpan.FromSeconds(5)); return false; }
+        public bool DirectoryExists(string path) => false;
+        public bool BareNameResolves(string name) => false;
+        public IReadOnlyList<MasterHub.Core.Audio.AudioDeviceInfo>? AudioDevices => null;
+        public IReadOnlyCollection<string>? ObsScenes => null;
+        public IReadOnlyCollection<string>? HomeAssistantEntities => null;
+        public IReadOnlyCollection<string>? InstalledPlugins => null;
+    }
+
+    /// <summary>A file on a network drive that does not answer: the lookup takes long, the window goes on working.</summary>
+    [AvaloniaFact]
+    public void ASlowLookup_DoesNotBlockTheWindow()
+    {
+        var page = Create(out var profile);
+        using var answer = new ManualResetEventSlim();
+        page.CheckEnvironmentFactory = () => Task.FromResult<IProfileCheckEnvironment>(new SlowPc(answer));
+
+        var check = page.RunCheckAsync(profile);     // came back although nothing has answered yet
+        Assert.False(check.IsCompleted);
+        Assert.False(page.IsCheckVisible);
+        answer.Set();
+
+        Assert.True(DeckRig.PumpUntil(() => check.IsCompleted));
+        Assert.True(page.IsCheckVisible);
+        Assert.Equal(2, page.CheckFindings.Count);
     }
 
     [AvaloniaFact]

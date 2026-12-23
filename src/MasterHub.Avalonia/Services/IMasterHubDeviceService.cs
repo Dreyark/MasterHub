@@ -20,6 +20,12 @@ public interface IMasterHubDeviceService : IDisposable
     bool IsStandby { get; }
     byte CurrentBrightness { get; }
 
+    /// <summary>The deck was given back to its own firmware; the app neither reads nor draws until it is resumed.</summary>
+    bool IsPaused { get; }
+
+    /// <summary>Modules that are plugged in but do not answer.</summary>
+    IReadOnlyList<string> UnresponsiveModules { get; }
+
     DeckOrientation HardwareBaseOrientation { get; }
     DeckRotationAngle EffectiveRotationAngle { get; }
     DeckRotationMode RotationMode { get; set; }
@@ -43,6 +49,9 @@ public interface IMasterHubDeviceService : IDisposable
     void SetBrightness(byte brightness);
     void SetKeypadBacklight(byte brightness);
     void ToggleStandby();
+
+    /// <summary>Pauses or takes back the deck, off the calling thread (connecting takes a second or two).</summary>
+    System.Threading.Tasks.Task SetPausedAsync(bool paused);
     void SetKeyImage(int keyIndex, byte[] jpegData);
     void SetPanoramicWallpaper(byte[] jpegData);
     System.Threading.Tasks.Task<bool> SetPanoramicWallpaperAsync(byte[] imageBytes);

@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.IO;
 using System.Net;
 using System.Net.WebSockets;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -27,6 +28,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
     private readonly ConcurrentDictionary<string, JsonElement> _keySettings = new();
     private readonly ConcurrentDictionary<string, JsonElement> _globalSettings = new();
     private readonly ConcurrentDictionary<WebSocket, SemaphoreSlim> _socketSendLocks = new();
+    private readonly ConcurrentDictionary<string, string> _runnerPages = new(StringComparer.OrdinalIgnoreCase);
     private readonly string _globalSettingsFilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "MasterHub", "streamdeck_global_settings.json");
@@ -38,6 +40,22 @@ public sealed class StreamDeckWebSocketServer : IDisposable
     public int Port { get; private set; }
     public bool IsRunning => _listener.IsListening;
     public Func<string, string?>? PluginFolderResolver { get; set; }
+
+    /// <summary>
+    /// Secret of this run, part of every page address the app opens. A web page in the user's browser can reach the port but
+    /// cannot guess the address, so it gets neither the plugin's files nor the saved settings of a key. It is in the path, not
+    /// in the query, so the relative links of a plugin page keep it.
+    /// </summary>
+    internal string AccessToken { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+
+    /// <summary>Name of the page that starts an HTML plugin. It is served from memory: the plugin's folder is not ours to write to.</summary>
+    internal const string RunnerPageName = "_masterhub_runner.html";
+
+    /// <summary>The address of a file of a plugin, with this run's secret.</summary>
+    internal string PluginUrl(string pluginUuid, string relativePath) =>
+        $"http://127.0.0.1:{Port}/plugin/{AccessToken}/{Uri.EscapeDataString(pluginUuid)}/{relativePath}";
+
+    internal void SetRunnerPage(string pluginUuid, string html) => _runnerPages[pluginUuid] = html;
 
     // Zdarzenia przychodzące od wtyczek Stream Deck
     public event Action<string, string>? PluginRegistered; // (pluginUuid, registerEvent)
@@ -137,7 +155,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
             try
             {
                 var context = await _listener.GetContextAsync();
-                if (_cts == null || _cts.IsCancellationRequested || context.Request.Url?.AbsolutePath == "/__shutdown")
+                if (_cts == null || _cts.IsCancellationRequested)
                 {
                     try { context.Response.Close(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                     break;
@@ -187,26 +205,29 @@ public sealed class StreamDeckWebSocketServer : IDisposable
             var request = httpContext.Request;
             var response = httpContext.Response;
 
-            response.Headers.Add("Access-Control-Allow-Origin", "*");
-            response.Headers.Add("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-            response.Headers.Add("Access-Control-Allow-Headers", "*");
-
-            if (request.HttpMethod == "OPTIONS")
+            // No CORS headers: only pages of this very server may read the answers. The pages hold the saved settings of keys.
+            if (!IsTrustedOrigin(request.Headers["Origin"]))
             {
-                response.StatusCode = 200;
+                response.StatusCode = 403;
                 response.Close();
                 return;
             }
+            response.Headers.Add("Referrer-Policy", "same-origin");   // the address holds the secret of this run
 
             string rawUrl = request.Url?.AbsolutePath ?? "";
-            if (rawUrl.StartsWith("/plugin/", StringComparison.OrdinalIgnoreCase))
+            if (TryReadPluginPath(rawUrl, out string remainder))
             {
-                string remainder = rawUrl.Substring("/plugin/".Length);
                 int slashIdx = remainder.IndexOf('/');
                 if (slashIdx > 0)
                 {
-                    string pluginUuid = remainder[..slashIdx];
-                    string relPath = remainder[(slashIdx + 1)..].Replace('/', Path.DirectorySeparatorChar);
+                    string pluginUuid = Uri.UnescapeDataString(remainder[..slashIdx]);
+                    string relPath = Uri.UnescapeDataString(remainder[(slashIdx + 1)..]).Replace('/', Path.DirectorySeparatorChar);
+
+                    if (relPath == RunnerPageName && _runnerPages.TryGetValue(pluginUuid, out var runnerHtml))
+                    {
+                        await WriteHtmlAsync(response, runnerHtml);
+                        return;
+                    }
 
                     string? pluginFolder = PluginFolderResolver?.Invoke(pluginUuid);
                     if (!string.IsNullOrEmpty(pluginFolder) && Directory.Exists(pluginFolder))
@@ -225,7 +246,8 @@ public sealed class StreamDeckWebSocketServer : IDisposable
                                 string context = request.QueryString["context"] ?? "";
                                 string actionUuid = request.QueryString["action"] ?? "";
 
-                                if (!string.IsNullOrEmpty(context))
+                                // only a context the app itself gave to this plugin: the page gets the settings of that key
+                                if (_contextToPluginMap.TryGetValue(context, out var owner) && string.Equals(owner, pluginUuid, StringComparison.OrdinalIgnoreCase))
                                 {
                                     string settingsRaw = _keySettings.TryGetValue(context, out var s) ? s.GetRawText() : "{}";
                                     JsonElement settingsElem;
@@ -267,12 +289,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
                                         }
                                     };
 
-                                    int col = 0, row = 0;
-                                    if (context.StartsWith("key_") && int.TryParse(context.AsSpan(4), out int kIdx))
-                                    {
-                                        col = kIdx % 5;
-                                        row = kIdx / 5;
-                                    }
+                                    var (col, row) = KeyCoordinates(context);
 
                                     var actionInfo = new
                                     {
@@ -293,7 +310,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
                                     string injectScript = $@"<script>
 (function() {{
     var port = {Port};
-    var context = ""{context}"";
+    var context = {JsonSerializer.Serialize(context)};
     var regEvent = ""registerPropertyInspector"";
     var info = {JsonSerializer.Serialize(appInfoJson)};
     var actionInfo = {JsonSerializer.Serialize(actionInfoJson)};
@@ -323,11 +340,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
                                     }
                                 }
 
-                                byte[] htmlBytes = Encoding.UTF8.GetBytes(html);
-                                response.ContentType = "text/html; charset=utf-8";
-                                response.ContentLength64 = htmlBytes.Length;
-                                await response.OutputStream.WriteAsync(htmlBytes);
-                                response.Close();
+                                await WriteHtmlAsync(response, html);
                                 return;
                             }
 
@@ -369,6 +382,41 @@ public sealed class StreamDeckWebSocketServer : IDisposable
             }
             catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
+    }
+
+    /// <summary><c>/plugin/&lt;secret&gt;/&lt;uuid&gt;/&lt;file&gt;</c>: gives the part after the secret, or <c>false</c> when the secret is not this run's.</summary>
+    private bool TryReadPluginPath(string path, out string remainder)
+    {
+        const string prefix = "/plugin/";
+        remainder = "";
+        if (!path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return false;
+
+        string rest = path[prefix.Length..];
+        int slash = rest.IndexOf('/');
+        if (slash <= 0) return false;
+        if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(rest[..slash]), Encoding.UTF8.GetBytes(AccessToken))) return false;
+
+        remainder = rest[(slash + 1)..];
+        return true;
+    }
+
+    private static async Task WriteHtmlAsync(HttpListenerResponse response, string html)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(html);
+        response.ContentType = "text/html; charset=utf-8";
+        response.ContentLength64 = bytes.Length;
+        await response.OutputStream.WriteAsync(bytes);
+        response.Close();
+    }
+
+    /// <summary>Column and row of a key context: <c>key_&lt;index&gt;</c>, with or without the part that tells key instances apart.</summary>
+    internal static (int Column, int Row) KeyCoordinates(string context)
+    {
+        if (!context.StartsWith("key_", StringComparison.Ordinal)) return (0, 0);
+        var number = context.AsSpan(4);
+        int end = number.IndexOf('_');
+        if (end >= 0) number = number[..end];
+        return int.TryParse(number, out int index) ? (index % 5, index / 5) : (0, 0);
     }
 
     private async Task ProcessWebSocketRequestAsync(HttpListenerContext httpContext)
@@ -547,10 +595,10 @@ public sealed class StreamDeckWebSocketServer : IDisposable
                         break;
 
                     case "setTitle":
-                        if (root.TryGetProperty("payload", out var titlePayload) &&
-                            titlePayload.TryGetProperty("title", out var titleData))
+                        // no title in the payload = the plugin takes its title back, as with an empty one
+                        if (root.TryGetProperty("payload", out var titlePayload))
                         {
-                            SetTitleRequested?.Invoke(context, titleData.GetString());
+                            SetTitleRequested?.Invoke(context, titlePayload.TryGetProperty("title", out var titleData) ? titleData.GetString() : null);
                         }
                         break;
 
@@ -596,12 +644,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
                             if (_contextToPluginMap.TryGetValue(context, out var plUuid))
                             {
                                 _contextToActionMap.TryGetValue(context, out var actUuid);
-                                int col = 0, row = 0;
-                                if (context.StartsWith("key_") && int.TryParse(context.AsSpan(4), out int kIdx))
-                                {
-                                    col = kIdx % 5;
-                                    row = kIdx / 5;
-                                }
+                                var (col, row) = KeyCoordinates(context);
 
                                 var didRecv = new
                                 {
@@ -781,14 +824,15 @@ public sealed class StreamDeckWebSocketServer : IDisposable
         return _pluginSockets.TryGetValue(pluginUuid, out var socket) && socket.State == WebSocketState.Open;
     }
 
-    public async Task SendEventAsync(string pluginUuid, object payload)
+    /// <param name="keepForLater">Whether a plugin that is still starting gets the event once it is there.</param>
+    public async Task SendEventAsync(string pluginUuid, object payload, bool keepForLater = true)
     {
         if (_pluginSockets.TryGetValue(pluginUuid, out var socket) && socket.State == WebSocketState.Open)
         {
             string json = JsonSerializer.Serialize(payload);
             await SendRawJsonAsync(socket, json);
         }
-        else
+        else if (keepForLater)
         {
             _pendingMessagesByPlugin.GetOrAdd(pluginUuid, _ => new ConcurrentQueue<object>()).Enqueue(payload);
         }
@@ -835,12 +879,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
         _keySettings.TryGetValue(context, out var settings);
         _contextToActionMap.TryGetValue(context, out var actionUuid);
 
-        int col = 0, row = 0;
-        if (context.StartsWith("key_") && int.TryParse(context.AsSpan(4), out int kIdx))
-        {
-            col = kIdx % 5;
-            row = kIdx / 5;
-        }
+        var (col, row) = KeyCoordinates(context);
 
         var msg = new
         {
@@ -1045,12 +1084,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
 
     public async Task SendTitleParametersDidChangeAsync(string pluginUuid, string context, string actionUuid, string title, string? font = null, int? fontSize = null, string? fontColor = null)
     {
-        int col = 0, row = 0;
-        if (context.StartsWith("key_") && int.TryParse(context.AsSpan(4), out int kIdx))
-        {
-            col = kIdx % 5;
-            row = kIdx / 5;
-        }
+        var (col, row) = KeyCoordinates(context);
 
         var msg = new
         {
@@ -1107,12 +1141,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
             _contextToPluginMap[context] = pluginUuid;
             _contextToActionMap[context] = actionUuid;
 
-            int col = 0, row = 0;
-            if (context.StartsWith("key_") && int.TryParse(context.AsSpan(4), out int kIdx))
-            {
-                col = kIdx % 5;
-                row = kIdx / 5;
-            }
+            var (col, row) = KeyCoordinates(context);
 
             var didRecv = new
             {
@@ -1190,6 +1219,9 @@ public sealed class StreamDeckWebSocketServer : IDisposable
         {
             _contextToActionMap[context] = actionUuid;
         }
+
+        // a key without settings must not inherit those of the key that had this context before
+        _keySettings.TryRemove(context, out _);
         if (!string.IsNullOrEmpty(initialSettingsJson))
         {
             try

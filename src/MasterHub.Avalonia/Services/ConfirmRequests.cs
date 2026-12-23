@@ -62,7 +62,14 @@ public static class ConfirmRequests
     public static ConfirmRequest ImportPrograms(System.Collections.Generic.IReadOnlyList<MasterHub.Core.Profiles.Packages.ProgramRisk> risks)
     {
         const int Shown = 12;
-        var lines = risks.Take(Shown).Select(r => $"• page {r.Page}, key {r.Key}: {r.Action} {r.Detail}".TrimEnd());
+        var loc = LocalizationService.Instance;
+        string Where(MasterHub.Core.Profiles.Packages.ProgramRisk r) => r.Control switch
+        {
+            MasterHub.Core.Profiles.Packages.RiskControl.Knob => string.Format(loc.GetString("Confirm_ImportPrograms_Knob", "knob {0}"), r.Key),
+            MasterHub.Core.Profiles.Packages.RiskControl.Dial => loc.GetString("Confirm_ImportPrograms_Dial", "dial"),
+            _ => string.Format(loc.GetString("Confirm_ImportPrograms_Key", "page {0}, key {1}"), r.Page, r.Key)
+        };
+        var lines = risks.Take(Shown).Select(r => $"• {Where(r)}: {r.Action} {r.Detail}".TrimEnd());
         string list = string.Join("\n", lines) + (risks.Count > Shown ? $"\n… +{risks.Count - Shown}" : "");
         return Create("ImportPrograms", "This profile can run programs", "Importing it will not run anything, but these keys can start programs, open files or web pages, or type text when pressed:\n\n{0}\n\nImport only profiles from people you trust.", "Import profile", list);
     }

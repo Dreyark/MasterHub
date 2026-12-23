@@ -41,6 +41,11 @@
                 <TextBlock Text="{Binding ActionDisplayName}" FontWeight="SemiBold" FontSize="11.5"
                            Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" />
             </Border>
+            <!-- Źródło w mikserze OBS / Streamlabs -->
+            <StackPanel Spacing="3" IsVisible="{Binding IsSourceAction}">
+                <TextBlock Text="{loc:Loc Slider_SourceName}" Classes="caption" />
+                <TextBox Text="{Binding Parameter, Mode=TwoWay}" PlaceholderText="{loc:Loc Slider_SourceNameHint}" />
+            </StackPanel>
         </StackPanel>
 
         <!-- Informacja o sprzęcie -->

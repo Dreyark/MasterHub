@@ -64,6 +64,9 @@ public class TimerSettings
     /// <summary>The key blinks red when a countdown / phase runs out.</summary>
     public bool BlinkOnExpiry { get; set; } = true;
 
+    /// <summary>A line around the key shows how much time is left (a stopwatch: the seconds of the current minute).</summary>
+    public bool ShowRing { get; set; }
+
     /// <summary>Brings every value into its allowed range (a profile edited by hand must not break a timer).</summary>
     public TimerSettings Normalize()
     {
@@ -105,6 +108,9 @@ public sealed record TimerSnapshot(
     int LapCount,
     bool AlertOn)
 {
+    /// <summary>The part of the ring that is lit, 0 … 1: the time left, or the seconds of the current minute of a stopwatch.</summary>
+    public double Fraction { get; init; }
+
     /// <summary>What the key redraws on: it is only drawn again when this changes (the key engine redraws only when its text changes).</summary>
     public string Signature => $"{State}|{Text}|{Phase}|{Round}|{LapCount}|{AlertOn}";
 }
@@ -398,7 +404,13 @@ public sealed class DeckTimer
             : (_workDone - 1) % rounds + 1;
 
         return new TimerSnapshot(Kind, state, value, TimerText.Format(shown), _phase, Kind == TimerKind.Pomodoro ? round : 0, rounds,
-            _laps.Count > 0 ? _laps[^1] : null, _laps.Count, blink);
+            _laps.Count > 0 ? _laps[^1] : null, _laps.Count, blink)
+        {
+            // whole seconds, as in the text: the ring moves when the text does
+            Fraction = Kind == TimerKind.Stopwatch
+                ? Math.Floor(shown.TotalSeconds) % 60 / 60
+                : _total > TimeSpan.Zero ? Math.Clamp(shown / _total, 0, 1) : 0
+        };
     }
 
     public IReadOnlyList<TimerLap> Laps => _laps;

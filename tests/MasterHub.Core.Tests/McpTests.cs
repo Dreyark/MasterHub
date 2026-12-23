@@ -34,11 +34,28 @@ public class AssistantGuardTests
     [InlineData("Control+Shift+Delete", true)]
     [InlineData("Shift+Ctrl+Delete", true)]
     [InlineData("Delete", true)]
+    [InlineData("Del", true)]
+    [InlineData("Alt F4", true)]
+    [InlineData("Alt+F4+Alt", true)]
+    [InlineData("Shift + Del", true)]
+    [InlineData("Ctrl+M|Alt+F4", true)]
+    [InlineData("Ctrl+W|Ctrl+M", true)]
+    [InlineData("Alt+F4 |x |y", true)]       // three parts: the deck sends the whole text as one shortcut
+    [InlineData("Ctrl+M|Ctrl+Shift+M", false)]
     [InlineData("Ctrl+Shift+M", false)]
     [InlineData("Win+D", false)]
     [InlineData("Ctrl+S", false)]
     [InlineData("", false)]
     public void ClosingShortcuts_AreRecognised(string hotkey, bool destructive) => Assert.Equal(destructive, AssistantGuard.IsDestructiveHotkey(hotkey));
+
+    [Fact]
+    public void ASwitchBetweenTwoShortcuts_IsHeldToTheSameRule()
+    {
+        Assert.False(Check("keys.3", "HotkeySwitch", "Ctrl+M|Alt+F4").IsValid);
+        Assert.True(Check("keys.3", "HotkeySwitch", "Ctrl+M|Ctrl+Shift+M").IsValid);
+        Assert.False(Check("keys.3", "Hotkey", "Ctrl+Del+Shift").IsValid);
+        Assert.True(Check("keys.3:hold", "Hotkey", "Alt F4").IsValid);
+    }
 
     private static ValidationResult Check(string control, string action, string? parameter = null, bool power = false) =>
         ProfileValidator.Validate(new[] { new ControlChange { Control = control, Action = action, Parameter = parameter } }, 1, new AssistantLimits(power));

@@ -33,13 +33,15 @@ public sealed partial class TrayService : ITrayService
     private readonly MasterHub.Avalonia.ViewModels.Pages.ProfilesPageViewModel? _profilesPage;
     private readonly MasterHub.Core.SystemControl.IStartupService? _startup;
     private readonly MasterHub.Core.Updates.IUpdateService? _updates;
+    private readonly IMasterHubDeviceService? _deck;
 
     public TrayService(CanvasViewModel canvas, MasterHub.Core.Profiles.ISmartProfileService? smartProfiles = null,
         MasterHub.Core.Profiles.IProfileService? profileStore = null,
         MasterHub.Avalonia.ViewModels.Pages.ProfilesPageViewModel? profilesPage = null,
         MasterHub.Core.SystemControl.IStartupService? startup = null,
-        MasterHub.Core.Updates.IUpdateService? updates = null)
+        MasterHub.Core.Updates.IUpdateService? updates = null, IMasterHubDeviceService? deck = null)
     {
+        _deck = deck;
         _canvas = canvas ?? throw new ArgumentNullException(nameof(canvas));
         _smart = smartProfiles;
         _profileStore = profileStore;
@@ -80,7 +82,7 @@ public sealed partial class TrayService : ITrayService
 
         menu.Add(openItem);
         menu.Add(new NativeMenuItemSeparator());
-        new TrayMenuBuilder(_profileStore, _profilesPage != null ? ActivateFromTray : null, _startup, updates: _updates).AddTo(menu);
+        new TrayMenuBuilder(_profileStore, _profilesPage != null ? ActivateFromTray : null, _startup, updates: _updates, deck: _deck).AddTo(menu);
         AddAutoSwitchItem(menu);
         menu.Add(new NativeMenuItemSeparator());
         menu.Add(exitItem);

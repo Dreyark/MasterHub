@@ -34,7 +34,7 @@ public sealed class StreamlabsControlTests
                 },
                 // the audio list without the fields: the object has to be asked
                 ("AudioService", "getSources") => new[] { new { _type = "HELPER", resourceId = "Audio[mic]" } },
-                ("Audio[mic]", "getModel") => new { name = "Mic/Aux", muted = MicMuted },
+                ("Audio[mic]", "getModel") => new { name = "Mic/Aux", muted = MicMuted, fader = new { db = -9.5, deflection = 0.7, mul = 0.33 } },
                 ("StreamingService", "getModel") => new { replayBufferStatus = Replay },
                 ("TransitionsService", "getModel") => new { studioMode = StudioMode },
                 _ => null
@@ -72,6 +72,17 @@ public sealed class StreamlabsControlTests
 
         Assert.Equal(new[] { $"Audio[mic].setDeflection({0.5})", "Audio[mic].setDeflection(1)" }, studio.Calls.Where(c => c.Contains("setDeflection")).ToArray());
         Assert.Equal(2, studio.Calls.Count(c => c == "AudioService.getSources"));   // the known name once, the unknown one once
+    }
+
+    [Fact]
+    public async Task TheLevelOfASource_IsRead()
+    {
+        var (service, _) = await Connected();
+        using var __ = service;
+
+        Assert.Equal(70, await service.GetVolumeAsync(" mic/aux "));
+        Assert.Null(await service.GetVolumeAsync("no such"));
+        Assert.Null(await service.GetVolumeAsync(""));
     }
 
     [Fact]

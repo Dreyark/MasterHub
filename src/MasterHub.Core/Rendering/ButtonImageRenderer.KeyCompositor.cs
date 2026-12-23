@@ -63,7 +63,8 @@ public static partial class ButtonImageRenderer
         string subtitleVerticalPosition = "Bottom",
         int subtitleOffsetX = 0,
         int subtitleOffsetY = 0,
-        KeyStyleModel? style = null)
+        KeyStyleModel? style = null,
+        bool leavesRoomForRing = false)
     {
         const int Scale = 2;
         int renderW = ButtonWidth * Scale;
@@ -179,7 +180,7 @@ public static partial class ButtonImageRenderer
         }
 
         float maxAllowedWidth = ButtonWidth - 10;
-        float ringInset = StyleRingColor(style, bg) == null ? 0f : 3f;   // text at the top or bottom stays clear of the style's ring
+        float ringInset = leavesRoomForRing || StyleRingColor(style, bg) != null ? 3f : 0f;   // text at the top or bottom stays clear of the ring
         var titleLines = new List<string>();
         var subLines = new List<string>();
 

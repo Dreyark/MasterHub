@@ -49,12 +49,15 @@ public sealed class StreamlabsUiTests : IDisposable
         {
             ("StreamingService", "getModel") => new { streamingStatus = _streaming, recordingStatus = "offline", replayBufferStatus = "offline" },
             ("TransitionsService", "getModel") => new { studioMode = false },
+            ("Audio[mic]", "getModel") => new { name = "Mic/Aux", fader = new { deflection = Level() } },
             ("AudioService", "getSources") => new[] { new { resourceId = "Audio[mic]", name = "Mic/Aux" } },
             _ => null
         };
         if (method == "setDeflection") lock (_volumes) _volumes.Add((double)args[0]!);
         return Task.FromResult<JsonElement?>(JsonSerializer.SerializeToElement(reply));
     }
+
+    private double Level() { lock (_volumes) return _volumes.Count > 0 ? _volumes[^1] : 0.5; }
 
     private static CanvasViewModel Create(StreamlabsService streamlabs, ProfileService profiles)
     {
@@ -97,6 +100,38 @@ public sealed class StreamlabsUiTests : IDisposable
         Assert.Contains("Nobody", Assert.Single(canvas.Notices.Current).Text);
 
         bool Sent(double volume) { lock (_volumes) return _volumes.Contains(volume); }
+    }
+
+    [AvaloniaFact]
+    public async Task AKnob_StepsASourceOfTheMixer_AndNoStepIsLost()
+    {
+        var profiles = new ProfileService(_dir, new SecretProtectionService());
+        using var streamlabs = new StreamlabsService(Answer);
+        var canvas = Create(streamlabs, profiles);
+        var knob = canvas.Knobs[0];
+        knob.RotateAction = RollerActionType.StreamlabsSourceVolume;
+        Assert.True(knob.IsSourceAction);
+        canvas.OnKnobRotated(0, 1);   // no name yet: nothing to do
+        knob.RotateModes = "Mic/Aux";
+        canvas.Rollers[1].AssignedAction = RollerActionType.StreamlabsSourceVolume;
+        canvas.Rollers[1].Parameter = "Mic/Aux";
+
+        for (int i = 0; i < 15; i++) canvas.OnKnobRotated(0, 1);   // 50 % and 15 steps of 2 %
+        for (int i = 0; i < 300 && Math.Abs(Level() - 0.8) > 0.001; i++) await Task.Delay(10);
+        Assert.Equal(0.8, Level(), 3);
+        Shot.Render(new MasterHub.Avalonia.Views.Inspector.KnobInspectorView { DataContext = knob }, "inspector_mixerknob", 340, 760);
+
+        canvas.AddNewPage();   // saves the profile
+        var again = Create(streamlabs, new ProfileService(_dir, new SecretProtectionService()));
+        Assert.Equal("Mic/Aux", again.Knobs[0].RotateModes);
+        Assert.Equal("Mic/Aux", again.Rollers[1].Parameter);
+
+        knob.RotateAction = RollerActionType.Modes;
+        Assert.Equal("", knob.RotateModes);   // the name of a source is no list of modes
+        canvas.Rollers[1].Parameter = "Nobody";
+        for (int i = 0; i < 20; i++) canvas.OnRollerRotated(1, 1);
+        for (int i = 0; i < 300 && canvas.Notices.Current.Count == 0; i++) await Task.Delay(10);
+        Assert.Contains("Nobody", Assert.Single(canvas.Notices.Current).Text);
     }
 
     [AvaloniaFact]

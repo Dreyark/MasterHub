@@ -28,23 +28,23 @@ public partial class ProfilesPageViewModel
         _previewStatus = "";
     }
 
+    /// <summary>Shows what the profile can run, open or type and asks first; <c>false</c> = nothing is imported.</summary>
+    private async Task<bool> AllowProgramsAsync(System.Collections.Generic.IReadOnlyList<ProgramRisk> risks)
+    {
+        if (risks.Count == 0 || await _confirmDialog.ConfirmAsync(ConfirmRequests.ImportPrograms(risks), TimeSpan.FromMinutes(2))) return true;
+
+        StatusIsError = false;
+        StatusMessage = LocalizationService.Instance.GetString("Profiles_ImportCancelled", "Import cancelled – nothing was saved.");
+        return false;
+    }
+
     private async Task ImportPackageAsync(string path)
     {
         var loc = LocalizationService.Instance;
         try
         {
             var preview = _packages!.Inspect(path);
-
-            if (preview.Risks.Count > 0)
-            {
-                bool allowed = await _confirmDialog.ConfirmAsync(ConfirmRequests.ImportPrograms(preview.Risks), TimeSpan.FromMinutes(2));
-                if (!allowed)
-                {
-                    StatusIsError = false;
-                    StatusMessage = loc.GetString("Profiles_ImportCancelled", "Import cancelled – nothing was saved.");
-                    return;
-                }
-            }
+            if (!await AllowProgramsAsync(preview.Risks)) return;
 
             if (PreviewOnDeck?.Invoke() is { } show)
             {

@@ -76,11 +76,11 @@ public partial class CanvasViewModel
     {
         Dispatcher.UIThread.Post(() =>
         {
-            UpdateRotationDisplayState(angle);
+            UpdateRotationDisplayState(angle, turned: true);
         });
     }
 
-    private void UpdateRotationDisplayState(DeckRotationAngle angle)
+    private void UpdateRotationDisplayState(DeckRotationAngle angle, bool turned = false)
     {
         IsPortraitLayout = (angle == DeckRotationAngle.Deg90 || angle == DeckRotationAngle.Deg270);
         KeypadColumns = IsPortraitLayout ? 3 : 5;
@@ -99,7 +99,7 @@ public partial class CanvasViewModel
             ? $"{angleText} {loc.GetString("Orientation_Auto", "[Auto]")}"
             : angleText;
 
-        RefreshAllKeyVisuals();
+        RefreshAllKeyVisuals(sendToHardware: turned);
     }
 
     /// <summary>
@@ -193,6 +193,8 @@ public partial class CanvasViewModel
             {
                 PushKnobLed(knob);   // the ring's own colour, or the colour of a "When" rule that holds (T-12)
             }
+
+            ApplySceneLights();   // ... unless the scene behind the keys colours them (T-23)
 
             if (Dial != null)
             {

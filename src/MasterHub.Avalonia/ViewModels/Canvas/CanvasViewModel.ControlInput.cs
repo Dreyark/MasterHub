@@ -102,7 +102,7 @@ public partial class CanvasViewModel
         }
     }
 
-    private void ExecuteRollerAction(RollerActionType action, int direction)
+    private void ExecuteRollerAction(RollerActionType action, int direction, string parameter = "")
     {
         if (action != RollerActionType.None && BlockedByDryRun(action.ToString())) return;
         ScheduleDialValue(action);   // T-19: read after a short pause
@@ -141,6 +141,10 @@ public partial class CanvasViewModel
                 if (direction > 0) _wootingService.CycleProfileNext();
                 else _wootingService.CycleProfile(-1);
                 break;
+            case RollerActionType.ObsSourceVolume:
+            case RollerActionType.StreamlabsSourceVolume:
+                TurnMixerSource(action, parameter, direction);
+                break;
             case RollerActionType.HomeAssistantLightBrightness:
                 if (_homeAssistantService != null)
                 {
@@ -153,14 +157,14 @@ public partial class CanvasViewModel
         }
     }
 
-    private void OnRollerRotated(int rollerIndex, int direction)
+    internal void OnRollerRotated(int rollerIndex, int direction)
     {
         if (rollerIndex >= 0 && rollerIndex < Rollers.Count)
         {
             var roller = Rollers[rollerIndex];
             roller.Steps += direction;
             roller.LastDirection = direction > 0 ? MasterHub.Core.Localization.LocalizationService.Instance.GetString("Dir_Up", "Up ▲") : MasterHub.Core.Localization.LocalizationService.Instance.GetString("Dir_Down", "Down ▼");
-            ExecuteRollerAction(roller.AssignedAction, direction);
+            ExecuteRollerAction(roller.AssignedAction, direction, roller.Parameter);
         }
     }
 
@@ -172,7 +176,7 @@ public partial class CanvasViewModel
             knob.Steps += delta;
             knob.LastDirection = delta > 0 ? "CW ▶" : "CCW ◀";
             knob.IsActivityActive = true;
-            ExecuteRollerAction(EffectiveRotateAction(knob.RotateAction, knob.RotateModes, knob.ModeIndex), delta);
+            ExecuteRollerAction(EffectiveRotateAction(knob.RotateAction, knob.RotateModes, knob.ModeIndex), delta, knob.RotateModes);
             if (knob.LedFollowsValue) ScheduleKnobLevelRefresh();   // T-18: the volume the turn set
         }
     }
@@ -210,7 +214,7 @@ public partial class CanvasViewModel
             Dial.Steps += delta;
             Dial.LastDirection = delta > 0 ? "CW ▶" : "CCW ◀";
             Dial.IsActivityActive = true;
-            ExecuteRollerAction(EffectiveRotateAction(Dial.RotateAction, Dial.RotateModes, Dial.ModeIndex), delta);
+            ExecuteRollerAction(EffectiveRotateAction(Dial.RotateAction, Dial.RotateModes, Dial.ModeIndex), delta, Dial.RotateModes);
         }
     }
 

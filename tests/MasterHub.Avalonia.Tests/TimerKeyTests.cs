@@ -389,6 +389,32 @@ public sealed class TimerKeyTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void TheRing_FollowsTheTimer_AndIsOffUnlessAskedFor()
+    {
+        var (canvas, _, profiles) = Create();
+        var key = Timer(canvas, 0, DeckActionType.TimerCountdown, 60);
+        canvas.RunGesture(0, KeyGesture.Press);
+        Advance(15);
+        canvas.OnTimerTick();
+        Assert.Null(key.TimerRing);
+
+        key.TimerEditor.ShowRing = true;
+        Assert.Equal(0.75, key.TimerRing!.Value, 3);
+        Advance(30);
+        canvas.OnTimerTick();
+        Assert.Equal(0.25, key.TimerRing!.Value, 3);
+        canvas.AddNewPage();   // saves the profile
+        Assert.True(profiles.GetActiveProfile().Keys.Single(k => k.Index == 0).Timer!.ShowRing);
+
+        Advance(20);
+        canvas.OnTimerTick();
+        Assert.Null(key.TimerRing);   // it ran out: the red blinking says it
+
+        key.AssignedAction = DeckActionType.MediaNext;
+        Assert.Null(key.TimerRing);
+    }
+
+    [AvaloniaFact]
     public void TheTickStops_WhenTheCanvasIsDisposed()
     {
         var (canvas, _, _) = Create();

@@ -36,6 +36,13 @@ public sealed class PackageImportUiTests : IDisposable
 
     private static void Pump() => global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
+    /// <summary>Lets the window work until the import is done.</summary>
+    private static void Finish(Task import)
+    {
+        Assert.True(DeckRig.PumpUntil(() => import.IsCompleted), "the import did not finish");
+        import.GetAwaiter().GetResult();
+    }
+
     private string ExportRiskyPackage()
     {
         var a = Machine("a");
@@ -63,7 +70,7 @@ public sealed class PackageImportUiTests : IDisposable
 
         b.Confirm.Cancel();
         Pump();
-        import.GetAwaiter().GetResult();
+        Finish(import);
 
         Assert.Equal(before, b.Profiles.GetAllProfiles().Count);
         Assert.False(b.Page.StatusIsError);
@@ -78,7 +85,7 @@ public sealed class PackageImportUiTests : IDisposable
         var import = b.Page.ImportProfileAsync(package);
         b.Confirm.Accept();
         Pump();
-        import.GetAwaiter().GetResult();
+        Finish(import);
 
         Assert.Contains(b.Profiles.GetAllProfiles(), p => p.Name.StartsWith("Tools"));
         Assert.Equal(2, b.Profiles.GetAllProfiles().Count);
@@ -96,7 +103,7 @@ public sealed class PackageImportUiTests : IDisposable
         var import = b.Page.ImportProfileAsync(package);
         b.Confirm.Accept();
         Pump();
-        import.GetAwaiter().GetResult();
+        Finish(import);
 
         Assert.NotNull(shown);
         Assert.Equal(DeckActionType.OpenApplication, shown!.Keys[0].Action);
@@ -123,7 +130,7 @@ public sealed class PackageImportUiTests : IDisposable
         var import = b.Page.ImportProfileAsync(package);
         b.Confirm.Accept();
         Pump();
-        import.GetAwaiter().GetResult();
+        Finish(import);
         b.Profiles.DiscardDraft();
 
         Assert.Equal(before, b.Profiles.GetAllProfiles().Count);
@@ -140,9 +147,54 @@ public sealed class PackageImportUiTests : IDisposable
         var import = b.Page.ImportProfileAsync(package);
         b.Confirm.Accept();
         Pump();
-        import.GetAwaiter().GetResult();
+        Finish(import);
 
         Assert.Equal(2, b.Profiles.GetAllProfiles().Count);
+    }
+
+    /// <summary>The official app's file with one key that starts a program.</summary>
+    private string OfficialFile()
+    {
+        string path = Path.Combine(_root, "x_profile_Tools.mhz");
+        Directory.CreateDirectory(_root);
+        using var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
+        using var writer = new StreamWriter(zip.CreateEntry("profile.json").Open());
+        writer.Write("{\"keypad\":{\"a\":[[{\"id\":0,\"btnFunc\":\"app-files\",\"appFilePath\":\"C:\\\\Tools\\\\x.exe\"}]]}}");
+        return path;
+    }
+
+    [AvaloniaTheory]
+    [InlineData(".json", false)]
+    [InlineData(".json", true)]
+    [InlineData(".mhz", false)]
+    [InlineData(".mhz", true)]
+    public void EveryKindOfFile_AsksBeforeAProfileThatCanRunPrograms_IsSaved(string kind, bool allow)
+    {
+        string file;
+        if (kind == ".mhz") file = OfficialFile();
+        else
+        {
+            var a = Machine("a");
+            var profile = a.Profiles.CreateProfile("Tools", setAsActive: false);
+            profile.Knobs = new List<KnobAssignmentModel> { new() { Index = 0, PressAction = DeckActionType.OpenApplication, PressActionParameter = @"C:\Tools\x.exe" } };
+            a.Profiles.SaveProfile(profile);
+            file = Path.Combine(_root, "tools.json");
+            a.Profiles.ExportProfileToFile(profile.Id, file);
+        }
+        var b = Machine("b");
+        int before = b.Profiles.GetAllProfiles().Count;
+
+        var import = b.Page.ImportProfileAsync(file);
+        Assert.NotNull(b.Confirm.Current);
+        Assert.Contains("x.exe", b.Confirm.Current!.Message);
+        Assert.Equal(before, b.Profiles.GetAllProfiles().Count);
+
+        if (allow) b.Confirm.Accept(); else b.Confirm.Cancel();
+        Pump();
+        Finish(import);
+
+        Assert.False(b.Page.StatusIsError, b.Page.StatusMessage);
+        Assert.Equal(before + (allow ? 1 : 0), b.Profiles.GetAllProfiles().Count);
     }
 
     [AvaloniaFact]
@@ -153,7 +205,7 @@ public sealed class PackageImportUiTests : IDisposable
         File.WriteAllText(bad, "not a zip");
         var b = Machine("b");
 
-        b.Page.ImportProfileAsync(bad).GetAwaiter().GetResult();
+        Finish(b.Page.ImportProfileAsync(bad));
 
         Assert.True(b.Page.StatusIsError);
         Assert.False(string.IsNullOrWhiteSpace(b.Page.StatusMessage));

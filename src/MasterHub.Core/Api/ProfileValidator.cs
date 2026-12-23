@@ -311,6 +311,7 @@ public static partial class ProfileValidator
                     key.Action = DeckActionType.None;
                     key.ActionParameter = "";
                     key.CustomTitle = "";
+                    key.TitleTypedByUser = false;
                     key.CustomSubtitle = "";
                     key.ImagePath = "";
                     key.Style = null;
@@ -322,7 +323,11 @@ public static partial class ProfileValidator
                     key.Action = Enum.Parse<DeckActionType>(change.Action, ignoreCase: true);
                     key.ActionParameter = change.Parameter ?? "";
                 }
-                if (change.Title != null) key.CustomTitle = change.Title;
+                if (change.Title != null)
+                {
+                    key.CustomTitle = change.Title;
+                    key.TitleTypedByUser = key.Action == DeckActionType.StreamDeckPluginAction && change.Title.Length > 0;
+                }
                 if (change.Subtitle != null) key.CustomSubtitle = change.Subtitle;
                 if (!string.IsNullOrEmpty(change.BackgroundColorHex)) key.BackgroundColorHex = change.BackgroundColorHex;
                 if (!string.IsNullOrEmpty(change.TextColorHex)) key.TextColorHex = change.TextColorHex;

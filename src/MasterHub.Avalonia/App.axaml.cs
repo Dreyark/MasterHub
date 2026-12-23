@@ -119,9 +119,20 @@ public partial class App : Application
         try { sp?.GetService<MasterHub.Core.Profiles.Auto.IAppUsageService>()?.Stop(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }   // T-37: writes what was counted
         try { sp?.GetService<MasterHub.Core.Profiles.Auto.IPressCounter>()?.Flush(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         try { sp?.GetService<MasterHub.Core.Apps.IRecentAppsService>()?.Flush(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        bool handBack = false;   // T-35 #5: the deck's own animation, or dark
+        try
+        {
+            handBack = sp?.GetService<IProfileService>()?.GetAppSettings().HandDeckBackOnExit == true;
+            if (sp?.GetService<IMasterHubManager>() is { } deck)
+            {
+                handBack |= deck.IsPaused;   // a paused deck was given away already: leave it as it is
+                deck.HandBackOnExit = handBack;
+            }
+        }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         try { sp?.GetService<IMasterHubDeviceService>()?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         try { sp?.GetService<IMasterHubManager>()?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
-        try { MasterHubManager.ExtinguishAllHardware(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        try { if (!handBack) MasterHubManager.ExtinguishAllHardware(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         try { (sp as IDisposable)?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 }

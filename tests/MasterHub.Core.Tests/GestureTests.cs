@@ -52,6 +52,60 @@ public class GestureTests
         Assert.Equal("Press", Run(None, (0, "down"), (600, "tick"), (3000, "up")));
     }
 
+    // ── a key that became another key ──────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(false, 100)]    // held, not yet a hold
+    [InlineData(true, 100)]     // tapped once, a second tap could still come
+    public void AForgottenKey_FiresNothingMore_AndTheNextPressIsNew(bool released, long forgottenAt)
+    {
+        var r = new GestureRecognizer(holdMs: 500, doubleMs: 300);
+        r.OnKey(1, true, Both, 0);
+        if (released) r.OnKey(1, false, Both, 50);
+
+        r.Forget(1);
+
+        Assert.Empty(r.OnKey(1, false, Both, forgottenAt));
+        Assert.Empty(r.Tick(5000));
+        r.OnKey(1, true, HoldOnly, 6000);
+        Assert.Equal(new[] { KeyGesture.Press }, r.OnKey(1, false, HoldOnly, 6050));
+    }
+
+    [Fact]
+    public async Task TheEngine_ForgetsAHeldKey()
+    {
+        using var engine = new KeyInteractionEngine { HoldDurationMs = 40 };
+        var fired = new List<string>();
+        engine.KeyTriggered += (key, mode) => { lock (fired) fired.Add($"{key} {mode}"); };
+
+        engine.HandleKeyEvent(1, true, KeyPressMode.OnHold);
+        engine.HandleKeyEvent(2, true, KeyPressMode.OnRelease);
+        engine.Forget(1);
+        engine.Forget(2);
+        engine.HandleKeyEvent(2, false, KeyPressMode.OnRelease);
+        await Task.Delay(200);
+        lock (fired) Assert.Empty(fired);
+
+        engine.HandleKeyEvent(1, true, KeyPressMode.OnPress);
+        lock (fired) Assert.Equal(new[] { "1 OnPress" }, fired);
+    }
+
+    [Fact]
+    public void ATitleSetFromOutside_IsTheUsersOnAPluginKey_AndGoesWithTheKey()
+    {
+        var profile = ProfileModel.CreateEmpty("T");
+        ProfileValidator.Apply(profile, new[] { new ControlChange { Control = "keys.0", Action = "MediaNext", Title = "Next" } });
+        Assert.False(profile.Pages[0].Keys[0].TitleTypedByUser);
+        Assert.DoesNotContain("TitleTypedByUser", JsonSerializer.Serialize(profile.Pages[0].Keys[0]));
+
+        profile.Pages[0].Keys[1].Action = DeckActionType.StreamDeckPluginAction;
+        ProfileValidator.Apply(profile, new[] { new ControlChange { Control = "keys.1", Title = "Mine" } });
+        Assert.True(profile.Pages[0].Keys[1].TitleTypedByUser);
+
+        ProfileValidator.Apply(profile, new[] { new ControlChange { Control = "keys.1", Clear = true } });
+        Assert.False(profile.Pages[0].Keys[1].TitleTypedByUser);
+    }
+
     // ── press + hold ───────────────────────────────────────────────────────────────────────
 
     [Fact]

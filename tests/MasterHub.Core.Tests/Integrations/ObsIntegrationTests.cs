@@ -84,6 +84,7 @@ public class ObsIntegrationTests
                     "GetStudioModeEnabled" => new { studioModeEnabled = false },
                     "GetSceneItemId" => new { sceneItemId = 7 },
                     "GetSceneItemEnabled" => new { sceneItemEnabled = true },
+                    "GetInputVolume" => new { inputVolumeMul = requestData.Contains("Loud") ? 2.0 : 0.125, inputVolumeDb = -18.06 },
                     "GetSourceFilter" => new { filterEnabled = false },
                     _ => new { }
                 };
@@ -148,6 +149,10 @@ public class ObsIntegrationTests
         Assert.True(await obs.SetSceneCollectionAsync("Streaming"));
         Assert.True(await obs.SetSourceVolumeAsync("Mic/Aux", 50));
         Assert.False(await obs.SetSourceVolumeAsync("", 50));
+        Assert.Equal(50, await obs.GetSourceVolumeAsync("Mic/Aux"));      // the same way as when it is set
+        Assert.True(await obs.GetSourceVolumeAsync("Loud") > 100);        // above 0 dB
+        Assert.Null(await obs.GetSourceVolumeAsync("nope"));
+        Assert.Null(await obs.GetSourceVolumeAsync(""));
         Assert.False(await obs.ToggleSourceMuteAsync("nope"));
         Assert.False(await obs.ToggleSourceMuteAsync(""));
         Assert.False(await obs.ToggleFilterAsync("no separator"));

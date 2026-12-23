@@ -236,6 +236,18 @@ public sealed class KeyInteractionEngine : IKeyInteractionEngine
         }
     }
 
+    public void Forget(int keyIndex)
+    {
+        lock (_syncRoot)
+        {
+            CancelHoldTimer(keyIndex);
+            _physicalPressStates.TryRemove(keyIndex, out _);
+            _lastPressTimes.TryRemove(keyIndex, out _);
+            _gestures.Forget(keyIndex);
+            ScheduleGestureTimer();
+        }
+    }
+
     public void Reset()
     {
         lock (_syncRoot)

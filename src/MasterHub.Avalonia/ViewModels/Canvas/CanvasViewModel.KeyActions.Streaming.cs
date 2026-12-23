@@ -40,58 +40,38 @@ public partial class CanvasViewModel
         {
             // OBS Studio
             case DeckActionType.ObsToggleStream:
-                if (!_obsService.IsConnected)
-                {
-                    key.IsActiveToggleState = !key.IsActiveToggleState;
-                    RenderKeyVisual(key, sendToHardware: true);
-                }
-                _ = ExecuteObsActionAsync(() => _obsService.ToggleStreamAsync());
+                RunObs(key, () => _obsService.ToggleStreamAsync());
                 break;
             case DeckActionType.ObsStartStream:
-                _ = ExecuteObsActionAsync(() => _obsService.StartStreamAsync());
+                RunObs(key, () => _obsService.StartStreamAsync());
                 break;
             case DeckActionType.ObsStopStream:
-                _ = ExecuteObsActionAsync(() => _obsService.StopStreamAsync());
+                RunObs(key, () => _obsService.StopStreamAsync());
                 break;
             case DeckActionType.ObsToggleRecord:
-                if (!_obsService.IsConnected)
-                {
-                    key.IsActiveToggleState = !key.IsActiveToggleState;
-                    RenderKeyVisual(key, sendToHardware: true);
-                }
-                _ = ExecuteObsActionAsync(() => _obsService.ToggleRecordAsync());
+                RunObs(key, () => _obsService.ToggleRecordAsync());
                 break;
             case DeckActionType.ObsStartRecord:
-                _ = ExecuteObsActionAsync(() => _obsService.StartRecordAsync());
+                RunObs(key, () => _obsService.StartRecordAsync());
                 break;
             case DeckActionType.ObsStopRecord:
-                _ = ExecuteObsActionAsync(() => _obsService.StopRecordAsync());
+                RunObs(key, () => _obsService.StopRecordAsync());
                 break;
             case DeckActionType.ObsToggleVirtualCam:
-                if (!_obsService.IsConnected)
-                {
-                    key.IsActiveToggleState = !key.IsActiveToggleState;
-                    RenderKeyVisual(key, sendToHardware: true);
-                }
-                _ = ExecuteObsActionAsync(() => _obsService.ToggleVirtualCamAsync());
+                RunObs(key, () => _obsService.ToggleVirtualCamAsync());
                 break;
             case DeckActionType.ObsSaveReplayBuffer:
-                _ = ExecuteObsActionAsync(() => _obsService.SaveReplayBufferAsync());
+                RunObs(key, () => _obsService.SaveReplayBufferAsync());
                 break;
             case DeckActionType.ObsSceneSwitch:
                 if (!string.IsNullOrWhiteSpace(key.ActionParameter))
-                    _ = ExecuteObsActionAsync(() => _obsService.SetCurrentProgramSceneAsync(key.ActionParameter));
+                    RunObs(key, () => _obsService.SetCurrentProgramSceneAsync(key.ActionParameter));
                 break;
             case DeckActionType.ObsStudioModeToggle:
-                if (!_obsService.IsConnected)
-                {
-                    key.IsActiveToggleState = !key.IsActiveToggleState;
-                    RenderKeyVisual(key, sendToHardware: true);
-                }
-                _ = ExecuteObsActionAsync(() => _obsService.ToggleStudioModeAsync());
+                RunObs(key, () => _obsService.ToggleStudioModeAsync());
                 break;
             case DeckActionType.ObsTriggerTransition:
-                _ = ExecuteObsActionAsync(() => _obsService.TriggerStudioModeTransitionAsync());
+                RunObs(key, () => _obsService.TriggerStudioModeTransitionAsync());
                 break;
             case DeckActionType.ObsPauseRecord:
             case DeckActionType.ObsScreenshot:
@@ -114,24 +94,18 @@ public partial class CanvasViewModel
     {
         switch (key.AssignedAction)
         {
-            // Twitch Chat & Helix
+            // Twitch Chat & Helix (the look of a chat-mode key follows the state the service reports)
             case DeckActionType.TwitchChatEmoteOnly:
                 Track(key, _twitchService.ToggleEmoteOnlyAsync());
-                key.IsActiveToggleState = !key.IsActiveToggleState;
-                RenderKeyVisual(key, sendToHardware: true);
                 break;
             case DeckActionType.TwitchChatSlowMode:
                 {
                     int secs = int.TryParse(key.ActionParameter, out int s) && s > 0 ? s : 30;
                     Track(key, _twitchService.ToggleSlowModeAsync(secs));
-                    key.IsActiveToggleState = !key.IsActiveToggleState;
-                    RenderKeyVisual(key, sendToHardware: true);
                 }
                 break;
             case DeckActionType.TwitchChatSubOnly:
                 Track(key, _twitchService.ToggleSubOnlyAsync());
-                key.IsActiveToggleState = !key.IsActiveToggleState;
-                RenderKeyVisual(key, sendToHardware: true);
                 break;
             case DeckActionType.TwitchClearChat:
                 Track(key, _twitchService.ClearChatAsync());
@@ -180,24 +154,18 @@ public partial class CanvasViewModel
     {
         switch (key.AssignedAction)
         {
-            // Kick Chat & Actions
+            // Kick Chat & Actions (the look follows the service here too)
             case DeckActionType.KickChatEmoteOnly:
                 Track(key, _kickService.ToggleEmoteOnlyAsync());
-                key.IsActiveToggleState = !key.IsActiveToggleState;
-                RenderKeyVisual(key, sendToHardware: true);
                 break;
             case DeckActionType.KickChatSlowMode:
                 {
                     int secs = int.TryParse(key.ActionParameter, out int s) && s > 0 ? s : 30;
                     Track(key, _kickService.ToggleSlowModeAsync(secs));
-                    key.IsActiveToggleState = !key.IsActiveToggleState;
-                    RenderKeyVisual(key, sendToHardware: true);
                 }
                 break;
             case DeckActionType.KickChatSubOnly:
                 Track(key, _kickService.ToggleSubOnlyAsync());
-                key.IsActiveToggleState = !key.IsActiveToggleState;
-                RenderKeyVisual(key, sendToHardware: true);
                 break;
             case DeckActionType.KickClearChat:
                 Track(key, _kickService.ClearChatAsync());

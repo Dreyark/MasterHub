@@ -1396,7 +1396,8 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
             Port = JetKvmPort > 0 ? JetKvmPort : 80,
             UseHttps = JetKvmUseHttps,
             AuthToken = JetKvmAuthToken?.Trim() ?? "",
-            AutoConnect = JetKvmAutoConnect
+            AutoConnect = JetKvmAutoConnect,
+            StatusPollIntervalSeconds = _profileService.GetJetKvmSettings().StatusPollIntervalSeconds   // set in the settings file only
         };
         _profileService.SaveJetKvmSettings(settings);
         _jetKvmService.Configure(settings);
@@ -1474,13 +1475,19 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public void SaveSpotifySettings()
     {
-        var settings = new SpotifySettingsModel
+        // the sign-in (tokens) lives in the same settings and stays, unless it was made for another client ID
+        var settings = _profileService.GetSpotifySettings();
+        string clientId = SpotifyClientId?.Trim() ?? "";
+        if (clientId != (settings.ClientId ?? "").Trim())
         {
-            ClientId = SpotifyClientId?.Trim() ?? "",
-            ClientSecret = SpotifyClientSecret?.Trim() ?? "",
-            AutoConnect = SpotifyAutoConnect,
-            FallbackToDesktopHotkeys = SpotifyFallbackToDesktopHotkeys
-        };
+            settings.AccessToken = "";
+            settings.RefreshToken = "";
+            settings.TokenExpiresAtUtc = null;
+        }
+        settings.ClientId = clientId;
+        settings.ClientSecret = SpotifyClientSecret?.Trim() ?? "";
+        settings.AutoConnect = SpotifyAutoConnect;
+        settings.FallbackToDesktopHotkeys = SpotifyFallbackToDesktopHotkeys;
         _profileService.SaveSpotifySettings(settings);
         _spotifyService.Configure(settings);
         SpotifyStatusMessage = LocalizationService.Instance.GetString("Spotify_SavedMsg", "Ustawienia Spotify zostały zapisane.");
@@ -1533,9 +1540,12 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public async Task TestSpotifyRepeatAsync()
     {
-        var mode = await _spotifyService.ToggleRepeatAsync();
+        var before = _spotifyService.RepeatMode;
+        bool ok = await _spotifyService.ToggleRepeatAsync() != before;
         RefreshSpotifyProperties();
-        SpotifyStatusMessage = LocalizationService.Instance.GetString("Spotify_RepeatToggled", "Przełączono tryb powtarzania (Repeat).");
+        SpotifyStatusMessage = ok
+            ? LocalizationService.Instance.GetString("Spotify_RepeatToggled", "Przełączono tryb powtarzania (Repeat).")
+            : LocalizationService.Instance.GetString("Spotify_ActionFailed", "Nie udało się wykonać akcji Spotify.");
     }
 
     [RelayCommand]
@@ -1612,6 +1622,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
             Port = VlcPort <= 0 ? 8080 : VlcPort,
             Password = VlcPassword ?? "",
             AutoConnect = VlcAutoConnect,
+            StatusPollIntervalSeconds = _profileService.GetVlcSettings().StatusPollIntervalSeconds,
             FallbackToDesktopHotkeys = VlcFallbackToDesktopHotkeys
         };
         _profileService.SaveVlcSettings(settings);
@@ -1706,6 +1717,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
             Port = VoicemodPort <= 0 ? 59129 : VoicemodPort,
             ApiKey = VoicemodApiKey ?? "",
             AutoConnect = VoicemodAutoConnect,
+            ReconnectIntervalSeconds = _profileService.GetVoicemodSettings().ReconnectIntervalSeconds,
             FallbackToDesktopHotkeys = VoicemodFallbackToDesktopHotkeys
         };
         _profileService.SaveVoicemodSettings(settings);
@@ -1833,7 +1845,8 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
         {
             ServerUrl = HomeAssistantServerUrl,
             AccessToken = HomeAssistantAccessToken,
-            AutoConnect = HomeAssistantAutoConnect
+            AutoConnect = HomeAssistantAutoConnect,
+            StatusPollIntervalSeconds = _profileService.GetHomeAssistantSettings().StatusPollIntervalSeconds
         };
         _profileService.SaveHomeAssistantSettings(model);
         HomeAssistantStatusMessage = LocalizationService.Instance.GetString("HA_SettingsSaved", "Ustawienia Home Assistant zostały zapisane.");

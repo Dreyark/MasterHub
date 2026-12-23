@@ -38,7 +38,7 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
     public IReadOnlyList<StreamDeckInstalledPlugin> InstalledPlugins => _plugins.Values.ToList();
 
     public event Action<int, byte[]>? KeyImageUpdated;
-    public event Action<int, string>? KeyTitleUpdated;
+    public event Action<int, string?>? KeyTitleUpdated;
     public event Action<int, int>? KeyStateUpdated;
     public event Action<int>? KeyAlertRequested;
     public event Action<int>? KeyOkRequested;
@@ -94,15 +94,23 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
             }
             KeySettingsUpdated?.Invoke(keyIndex, settingsJson);
         }
+        else if (context.StartsWith("key_", StringComparison.Ordinal))
+        {
+            _lateSettings[context] = settingsJson;   // that key is on another page or profile now: it gets them when it is back
+        }
     }
 
+    /// <summary>
+    /// A plugin that has just started is told about its keys that are on the deck now. Only told: this runs while the app may be
+    /// changing the page, so it must not decide which key is where.
+    /// </summary>
     private void OnPluginRegistered(string pluginUuid, string registerEvent)
     {
-        foreach (var kvp in _activeKeyAssignments)
+        foreach (var (key, shown) in _activeKeyAssignments)
         {
-            if (string.Equals(kvp.Value.PluginUuid, pluginUuid, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(shown.PluginUuid, pluginUuid, StringComparison.OrdinalIgnoreCase) && _keyToContextMap.TryGetValue(key, out var context))
             {
-                _ = SendWillAppearAsync(kvp.Key, kvp.Value.PluginUuid, kvp.Value.ActionUuid, kvp.Value.SettingsJson);
+                _ = _server.SendEventAsync(shown.PluginUuid, WillAppearMessage(key, shown.PluginUuid, shown.ActionUuid, context, shown.SettingsJson), keepForLater: false);
             }
         }
     }
@@ -123,14 +131,15 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
         // 1. Wtyczki MasterHub (%APPDATA%\MasterHub\plugins)
         ScanPluginsInDirectory(_pluginsDirectory);
 
-        // 2. Oficjalne wtyczki Elgato Stream Deck (%APPDATA%\Elgato\StreamDeck\Plugins)
+        // 2. Oficjalne wtyczki Elgato Stream Deck (%APPDATA%\Elgato\StreamDeck\Plugins): only read, that folder belongs to another app
         if (Directory.Exists(_elgatoPluginsDirectory))
         {
-            ScanPluginsInDirectory(_elgatoPluginsDirectory);
+            ScanPluginsInDirectory(_elgatoPluginsDirectory, readOnly: true);
         }
     }
 
-    private void ScanPluginsInDirectory(string baseDir)
+    /// <param name="readOnly">The folder belongs to another program: nothing is written there, and a plugin MasterHub has itself wins.</param>
+    private void ScanPluginsInDirectory(string baseDir, bool readOnly = false)
     {
         try
         {
@@ -138,6 +147,7 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
             foreach (var dir in directories)
             {
                 string folderName = Path.GetFileName(dir);
+                if (folderName.StartsWith(StagingPrefix, StringComparison.Ordinal)) continue;   // a package being unpacked
                 if (folderName.Contains("sample", StringComparison.OrdinalIgnoreCase) ||
                     folderName.Contains("com.test.sample", StringComparison.OrdinalIgnoreCase))
                 {
@@ -153,28 +163,30 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
                     continue;
                 }
 
-                string manifestPath = Path.Combine(dir, "manifest.json");
-                if (!File.Exists(manifestPath) || IsEncryptedElgatoManifest(manifestPath))
-                {
-                    TryReconstructManifest(dir, pluginUuid);
-                }
-
-                if (!File.Exists(manifestPath)) continue;
+                if (readOnly && _plugins.ContainsKey(pluginUuid)) continue;
 
                 try
                 {
-                    string json = File.ReadAllText(manifestPath);
+                    string manifestPath = Path.Combine(dir, "manifest.json");
                     StreamDeckManifest? manifest = null;
-                    try
+                    if (!File.Exists(manifestPath) || IsEncryptedElgatoManifest(manifestPath))
                     {
-                        manifest = JsonSerializer.Deserialize<StreamDeckManifest>(json, new JsonSerializerOptions
-                        {
-                            PropertyNameCaseInsensitive = true
-                        });
+                        manifest = ReconstructManifest(dir, pluginUuid, readOnly);
                     }
-                    catch
+                    else
                     {
-                        manifest = TryReconstructManifest(dir, pluginUuid);
+                        string json = File.ReadAllText(manifestPath);
+                        try
+                        {
+                            manifest = JsonSerializer.Deserialize<StreamDeckManifest>(json, new JsonSerializerOptions
+                            {
+                                PropertyNameCaseInsensitive = true
+                            });
+                        }
+                        catch
+                        {
+                            manifest = ReconstructManifest(dir, pluginUuid, readOnly);
+                        }
                     }
 
                     if (manifest == null) continue;
@@ -241,6 +253,7 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
                         HtmlEntryPath = htmlPath,
                         IsRunning = _runningProcesses.ContainsKey(pluginUuid),
                         IsEnabled = true,
+                        IsReadOnly = readOnly,
                         Manifest = manifest
                     };
 
@@ -302,52 +315,40 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
                 return null;
             }
 
-            // off the caller's thread: a big plugin takes seconds to unpack, and the caller is often the window
-            await Task.Run(() =>
-            {
-                if (Directory.Exists(targetDir))
-                {
-                    try { Directory.Delete(targetDir, true); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
-                }
-                Directory.CreateDirectory(targetDir);
-                string targetRoot = targetDir.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-
-                foreach (var entry in archive.Entries)
-                {
-                    string entryRelPath = entry.FullName.Replace('\\', '/');
-                    if (entryFullName.Contains('/'))
-                    {
-                        int slashIdx = entryRelPath.IndexOf('/');
-                        if (slashIdx >= 0) entryRelPath = entryRelPath[(slashIdx + 1)..];
-                    }
-
-                    if (string.IsNullOrEmpty(entryRelPath) || entryRelPath.EndsWith('/')) continue;
-
-                    string fullDestPath = Path.GetFullPath(Path.Combine(targetDir, entryRelPath.Replace('/', Path.DirectorySeparatorChar)));
-                    if (!fullDestPath.StartsWith(targetRoot, StringComparison.OrdinalIgnoreCase))
-                    {
-                        // Wpis próbujący wyjść poza katalog pluginu (np. "..\..\evil.dll") - pomijamy.
-                        continue;
-                    }
-                    string? destDir = Path.GetDirectoryName(fullDestPath);
-                    if (destDir != null && !Directory.Exists(destDir))
-                    {
-                        Directory.CreateDirectory(destDir);
-                    }
-
-                    entry.ExtractToFile(fullDestPath, overwrite: true);
-                }
-            });
-
             string folderName = Path.GetFileName(targetDir);
             string pluginUuid = folderName.EndsWith(".sdPlugin", StringComparison.OrdinalIgnoreCase)
                 ? folderName[..^9]
                 : folderName;
 
-            string manifestPath = Path.Combine(targetDir, "manifest.json");
-            if (!File.Exists(manifestPath) || IsEncryptedElgatoManifest(manifestPath))
+            // The package is unpacked into a folder of its own first (inside the plugin folder, so it is on the same drive). The installed version is touched only when everything was
+            // written, so a broken package or a full disk leaves it as it was.
+            string stagingRoot = Path.Combine(_pluginsDirectory, StagingPrefix + Guid.NewGuid().ToString("N"));
+            try
             {
-                TryReconstructManifest(targetDir, pluginUuid);
+                string unpackedDir = Path.Combine(stagingRoot, "new");
+
+                // off the caller's thread: a big plugin takes seconds to unpack, and the caller is often the window
+                await Task.Run(() => UnpackPlugin(archive, unpackedDir, skipTopFolder: entryFullName.Contains('/')));
+
+                string manifestPath = Path.Combine(unpackedDir, "manifest.json");
+                if (!File.Exists(manifestPath) || IsEncryptedElgatoManifest(manifestPath))
+                {
+                    ReconstructManifest(unpackedDir, pluginUuid, readOnly: false);
+                }
+
+                bool wasRunning = _runningProcesses.ContainsKey(pluginUuid);
+                await StopPluginAsync(pluginUuid);   // its files are locked while it runs
+                bool swapped = await SwapFoldersAsync(unpackedDir, targetDir, Path.Combine(stagingRoot, ReplacedFolder, folderName));
+                if (!swapped)
+                {
+                    Diagnostics.AppLog.Write($"[Plugins] {pluginUuid} not updated: its folder is in use. The installed version was kept.");
+                    if (wasRunning && Directory.Exists(targetDir)) _ = StartPluginAsync(pluginUuid);
+                    throw new PluginInUseException(_plugins.TryGetValue(pluginUuid, out var kept) ? kept.Name : pluginUuid);
+                }
+            }
+            finally
+            {
+                CleanStaging(stagingRoot);
             }
 
             RefreshPlugins();
@@ -363,15 +364,125 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
 
             return installed;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not PluginInUseException)
         {
             AppLog.Ignored(ex);
             return null;
         }
     }
 
+    private const string StagingPrefix = ".staging-";
+
+    /// <summary>Folder inside a staging folder that holds the version an update replaces, until the new one is in its place.</summary>
+    private const string ReplacedFolder = "old";
+
+    /// <summary>
+    /// Ends an update: a version that was set aside and has nothing in its place goes back, and then the staging folder is deleted. While
+    /// it cannot go back the staging folder stays, because it holds the only copy; the next start of the app tries again.
+    /// </summary>
+    private void CleanStaging(string stagingRoot)
+    {
+        try
+        {
+            string replaced = Path.Combine(stagingRoot, ReplacedFolder);
+            foreach (string old in Directory.Exists(replaced) ? Directory.GetDirectories(replaced) : Array.Empty<string>())
+            {
+                string home = Path.Combine(_pluginsDirectory, Path.GetFileName(old));
+                if (!Directory.Exists(home)) MoveFolder(old, home);
+            }
+            if (Directory.Exists(stagingRoot)) Directory.Delete(stagingRoot, true);
+        }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+    }
+
+    /// <summary>Finishes updates that were cut off (a crash, a power cut, files in use). Only at the start, when none is running.</summary>
+    private void FinishInterruptedUpdates()
+    {
+        try
+        {
+            foreach (string staging in Directory.GetDirectories(_pluginsDirectory, StagingPrefix + "*")) CleanStaging(staging);
+        }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+    }
+
+    /// <summary>Moves a folder as a whole; replaced by tests to play a folder that is in use.</summary>
+    internal Action<string, string> MoveFolder { get; set; } = Directory.Move;
+
+    private static void UnpackPlugin(ZipArchive archive, string targetDir, bool skipTopFolder)
+    {
+        Directory.CreateDirectory(targetDir);
+        string targetRoot = Path.GetFullPath(targetDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+
+        foreach (var entry in archive.Entries)
+        {
+            string entryRelPath = entry.FullName.Replace('\\', '/');
+            if (skipTopFolder)
+            {
+                int slashIdx = entryRelPath.IndexOf('/');
+                if (slashIdx >= 0) entryRelPath = entryRelPath[(slashIdx + 1)..];
+            }
+
+            if (string.IsNullOrEmpty(entryRelPath) || entryRelPath.EndsWith('/')) continue;
+
+            string fullDestPath = Path.GetFullPath(Path.Combine(targetRoot, entryRelPath.Replace('/', Path.DirectorySeparatorChar)));
+            if (!fullDestPath.StartsWith(targetRoot, StringComparison.OrdinalIgnoreCase))
+            {
+                // Wpis próbujący wyjść poza katalog pluginu (np. "..\..\evil.dll") - pomijamy.
+                continue;
+            }
+            string? destDir = Path.GetDirectoryName(fullDestPath);
+            if (destDir != null && !Directory.Exists(destDir))
+            {
+                Directory.CreateDirectory(destDir);
+            }
+
+            entry.ExtractToFile(fullDestPath, overwrite: true);
+        }
+    }
+
+    /// <summary>
+    /// Puts <paramref name="newDir"/> in the place of <paramref name="targetDir"/>. A folder is moved as a whole or not at all, so
+    /// the installed plugin is never left half replaced. A process that was just stopped may hold its files for a moment: a few tries.
+    /// </summary>
+    private async Task<bool> SwapFoldersAsync(string newDir, string targetDir, string oldDir)
+    {
+        bool hadOld = Directory.Exists(targetDir);
+        if (hadOld)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(oldDir)!);
+            if (!await TryMoveFolderAsync(targetDir, oldDir)) return false;
+        }
+        if (await TryMoveFolderAsync(newDir, targetDir)) return true;
+        if (hadOld && !await TryMoveFolderAsync(oldDir, targetDir))
+            AppLog.Write($"[Plugins] The previous version waits in {oldDir} and is put back at the next start.");
+        return false;
+    }
+
+    private async Task<bool> TryMoveFolderAsync(string from, string to)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                MoveFolder(from, to);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt >= 9)
+                {
+                    AppLog.Ignored(ex);
+                    return false;
+                }
+                await Task.Delay(150);
+            }
+        }
+    }
+
     public async Task<bool> UninstallPluginAsync(string pluginUuid)
     {
+        if (_plugins.TryGetValue(pluginUuid, out var candidate) && candidate.IsReadOnly) return false;   // the Elgato app's plugin
+
         if (_plugins.TryRemove(pluginUuid, out var plugin))
         {
             await StopPluginAsync(pluginUuid);
@@ -413,7 +524,35 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
         return false;
     }
 
-    private StreamDeckManifest? TryReconstructManifest(string pluginDir, string pluginUuid)
+    private readonly ConcurrentDictionary<string, (DateTime FolderTimeUtc, StreamDeckManifest Manifest)> _reconstructed = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The manifest made up for a plugin whose own one is encrypted, missing or unreadable. In MasterHub's own folder it is
+    /// written next to the plugin; in a folder of another program (<paramref name="readOnly"/>) it is only kept in memory.
+    /// </summary>
+    private StreamDeckManifest? ReconstructManifest(string pluginDir, string pluginUuid, bool readOnly)
+    {
+        if (!readOnly)
+        {
+            var made = BuildManifestFromFiles(pluginDir, pluginUuid);
+            if (made == null) return null;
+            try
+            {
+                File.WriteAllText(Path.Combine(pluginDir, "manifest.json"), JsonSerializer.Serialize(made, new JsonSerializerOptions { WriteIndented = true }));
+            }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+            return made;
+        }
+
+        // reading every script of the plugin takes a while: once per run, unless its folder changed
+        var changed = Directory.GetLastWriteTimeUtc(pluginDir);
+        if (_reconstructed.TryGetValue(pluginDir, out var known) && known.FolderTimeUtc == changed) return known.Manifest;
+        var manifest = BuildManifestFromFiles(pluginDir, pluginUuid);
+        if (manifest != null) _reconstructed[pluginDir] = (changed, manifest);
+        return manifest;
+    }
+
+    private static StreamDeckManifest? BuildManifestFromFiles(string pluginDir, string pluginUuid)
     {
         try
         {
@@ -628,14 +767,6 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
                 Icon = kv.Value.Icon ?? manifest.Icon
             }).ToList();
 
-            // Zapisz zrekonstruowany manifest.json na dysk
-            string outManifestPath = Path.Combine(pluginDir, "manifest.json");
-            string reconstructedJson = JsonSerializer.Serialize(manifest, new JsonSerializerOptions
-            {
-                WriteIndented = true
-            });
-            File.WriteAllText(outManifestPath, reconstructedJson);
-
             return manifest;
         }
         catch
@@ -740,6 +871,7 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
         }
 
         KillOrphanedPluginProcesses();
+        FinishInterruptedUpdates();
 
         RefreshPlugins();
 
@@ -795,7 +927,23 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
         _server.Dispose();
     }
 
+    private readonly ConcurrentDictionary<string, Lazy<Task>> _starts = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Starts a plugin once, however many of its keys ask at the same time: they all wait for the same start.</summary>
     public async Task StartPluginAsync(string pluginUuid)
+    {
+        var start = _starts.GetOrAdd(pluginUuid, uuid => new Lazy<Task>(() => StartPluginCoreAsync(uuid)));
+        try
+        {
+            await start.Value;
+        }
+        finally
+        {
+            _starts.TryRemove(new KeyValuePair<string, Lazy<Task>>(pluginUuid, start));
+        }
+    }
+
+    private async Task StartPluginCoreAsync(string pluginUuid)
     {
         if (!_server.IsRunning)
         {
@@ -885,8 +1033,9 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
                     return;
                 }
 
-                string entryFile = !string.IsNullOrEmpty(plugin.HtmlEntryPath) ? Path.GetFileName(plugin.HtmlEntryPath) : "code.html";
-                string runnerPath = Path.Combine(plugin.FolderPath, "_masterhub_runner.html");
+                string entryFile = !string.IsNullOrEmpty(plugin.HtmlEntryPath)
+                    ? string.Join('/', Path.GetRelativePath(plugin.FolderPath, plugin.HtmlEntryPath).Split('\\', '/').Select(Uri.EscapeDataString))
+                    : "code.html";
 
                 string runnerHtml = $@"<!DOCTYPE html>
 <html>
@@ -902,7 +1051,7 @@ function initPlugin() {{
         var win = frame.contentWindow;
         if (win && typeof win.connectElgatoStreamDeckSocket === 'function') {{
             connected = true;
-            win.connectElgatoStreamDeckSocket({Port}, '{pluginUuid}', 'registerPlugin', {JsonSerializer.Serialize(appInfoJson)});
+            win.connectElgatoStreamDeckSocket({Port}, {JsonSerializer.Serialize(pluginUuid)}, 'registerPlugin', {JsonSerializer.Serialize(appInfoJson)});
             return;
         }}
     }} catch (e) {{}}
@@ -913,16 +1062,12 @@ setTimeout(initPlugin, 250);
 </script>
 </body>
 </html>";
-                try
-                {
-                    await File.WriteAllTextAsync(runnerPath, runnerHtml);
-                }
-                catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+                _server.SetRunnerPage(pluginUuid, runnerHtml);
 
                 string tempUserData = Path.Combine(Path.GetTempPath(), "MasterHub", "edge_sd_plugins", pluginUuid);
                 try { Directory.CreateDirectory(tempUserData); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
-                string runnerUrl = $"http://127.0.0.1:{Port}/plugin/{pluginUuid}/_masterhub_runner.html";
+                string runnerUrl = _server.PluginUrl(pluginUuid, StreamDeckWebSocketServer.RunnerPageName);
                 string args = $"--headless --disable-gpu --remote-debugging-port=0 --user-data-dir=\"{tempUserData}\" --no-first-run --no-default-browser-check \"{runnerUrl}\"";
 
                 psi = new ProcessStartInfo
@@ -967,11 +1112,7 @@ setTimeout(initPlugin, 250);
                 {
                     if (!string.IsNullOrEmpty(e.Data)) PluginLogReceived?.Invoke(pluginUuid, $"[ERR] {e.Data}");
                 };
-                process.Exited += (_, _) =>
-                {
-                    _runningProcesses.TryRemove(pluginUuid, out _);
-                    plugin.IsRunning = false;
-                };
+                process.Exited += (_, _) => ForgetProcess(pluginUuid, process);
 
                 if (process.Start())
                 {
@@ -980,6 +1121,7 @@ setTimeout(initPlugin, 250);
                     process.BeginErrorReadLine();
                     _runningProcesses[pluginUuid] = process;
                     plugin.IsRunning = true;
+                    if (process.HasExited) ForgetProcess(pluginUuid, process);   // it ended before it was noted down
                 }
             }
             catch (Exception ex)
@@ -996,8 +1138,16 @@ setTimeout(initPlugin, 250);
         }
     }
 
+    /// <summary>Removes the entry of a process that ended, but only while the entry is about that very process.</summary>
+    private void ForgetProcess(string pluginUuid, Process process)
+    {
+        if (!_runningProcesses.TryRemove(new KeyValuePair<string, Process>(pluginUuid, process))) return;
+        if (_plugins.TryGetValue(pluginUuid, out var plugin)) plugin.IsRunning = false;
+    }
+
     public async Task StopPluginAsync(string pluginUuid)
     {
+        _starts.TryRemove(pluginUuid, out _);   // a start that still waits for this plugin must not stand in for the next one
         try
         {
             await _server.ClosePluginSocketAsync(pluginUuid);
@@ -1012,7 +1162,13 @@ setTimeout(initPlugin, 250);
                 {
                     using var grace = new CancellationTokenSource(TimeSpan.FromMilliseconds(150));
                     try { await proc.WaitForExitAsync(grace.Token); }
-                    catch (OperationCanceledException) { proc.Kill(true); }
+                    catch (OperationCanceledException)
+                    {
+                        proc.Kill(true);
+                        // its files are free only once it is really gone
+                        using var killed = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                        try { await proc.WaitForExitAsync(killed.Token); } catch (OperationCanceledException swallowed) { AppLog.Ignored(swallowed); }
+                    }
                 }
                 proc.Dispose();
             }
@@ -1024,6 +1180,7 @@ setTimeout(initPlugin, 250);
             plugin.IsRunning = false;
             try
             {
+                // a page that older versions wrote here; now it is served from memory
                 string runnerPath = Path.Combine(plugin.FolderPath, "_masterhub_runner.html");
                 if (File.Exists(runnerPath)) File.Delete(runnerPath);
             }
@@ -1049,12 +1206,21 @@ setTimeout(initPlugin, 250);
 
     public async Task SendWillAppearAsync(int keyIndex, string pluginUuid, string actionUuid, string? settingsJson = null)
     {
-        string context = $"key_{keyIndex}";
-        _contextToKeyMap[context] = keyIndex;
-        _keyToContextMap[keyIndex] = context;
+        string context = Bind(keyIndex, pluginUuid, actionUuid);
+        // settings saved by an inspector window or by the plugin itself while this key was not on the deck
+        bool hasLate = _lateSettings.TryRemove(context, out string? late);
+        if (hasLate) settingsJson = late;
         _activeKeyAssignments[keyIndex] = (pluginUuid, actionUuid, settingsJson);
         _server.AssociateContext(context, pluginUuid, actionUuid, settingsJson);
+        if (hasLate) KeySettingsUpdated?.Invoke(keyIndex, late!);
+        if (_keyStates.Get(keyIndex) is > 0 and var state) KeyStateUpdated?.Invoke(keyIndex, state);
 
+        // not kept for a plugin that is still starting: OnPluginRegistered tells it what is on the deck by then
+        await _server.SendEventAsync(pluginUuid, WillAppearMessage(keyIndex, pluginUuid, actionUuid, context, settingsJson), keepForLater: false);
+    }
+
+    private object WillAppearMessage(int keyIndex, string pluginUuid, string actionUuid, string context, string? settingsJson)
+    {
         bool showTitle = true;
         if (_plugins.TryGetValue(pluginUuid, out var plugin))
         {
@@ -1065,7 +1231,7 @@ setTimeout(initPlugin, 250);
             }
         }
 
-        var msg = new
+        return new
         {
             @event = "willAppear",
             action = actionUuid,
@@ -1091,14 +1257,15 @@ setTimeout(initPlugin, 250);
                 }
             }
         };
-
-        await _server.SendEventAsync(pluginUuid, msg);
     }
 
     public async Task SendWillDisappearAsync(int keyIndex, string pluginUuid, string actionUuid)
     {
         _activeKeyAssignments.TryRemove(keyIndex, out _);
-        string context = $"key_{keyIndex}";
+        string context = ContextOf(keyIndex, pluginUuid, actionUuid);
+        int state = _keyStates.Get(keyIndex);
+        // from here on a late message of this key no longer reaches the key that takes its place
+        if (_keyToContextMap.TryGetValue(keyIndex, out var bound) && bound == context) Unbind(keyIndex);
         var msg = new
         {
             @event = "willDisappear",
@@ -1109,17 +1276,18 @@ setTimeout(initPlugin, 250);
             {
                 controller = "Keypad",
                 coordinates = new { column = keyIndex % 5, row = keyIndex / 5 },
-                state = _keyStates.Get(keyIndex),
+                state,
                 isInMultiAction = false
             }
         };
 
-        await _server.SendEventAsync(pluginUuid, msg);
+        await _server.SendEventAsync(pluginUuid, msg, keepForLater: false);
     }
 
     public async Task SendKeyDownAsync(int keyIndex, string pluginUuid, string actionUuid, string? settingsJson = null)
     {
-        string context = $"key_{keyIndex}";
+        string context = ContextOf(keyIndex, pluginUuid, actionUuid);
+        _pressedContexts[keyIndex] = context;
         var msg = new
         {
             @event = "keyDown",
@@ -1142,10 +1310,13 @@ setTimeout(initPlugin, 250);
 
     public async Task SendKeyUpAsync(int keyIndex, string pluginUuid, string actionUuid, string? settingsJson = null)
     {
-        string context = $"key_{keyIndex}";
+        string context = _pressedContexts.TryRemove(keyIndex, out var pressed) ? pressed : ContextOf(keyIndex, pluginUuid, actionUuid);
         // T-31 d: a multi-state action moves to its next state after the key-up (unless it disables automatic states)
         var (stateCount, disableAutomatic) = StatesOf(pluginUuid, actionUuid);
-        var (reported, current) = _keyStates.AfterKeyUp(keyIndex, stateCount, disableAutomatic, out bool stateChanged);
+        bool stateChanged = false;
+        int reported = 0, current = 0;
+        if (_contextToKeyMap.ContainsKey(context))   // the key is still on the deck
+            (reported, current) = _keyStates.AfterKeyUp(keyIndex, stateCount, disableAutomatic, out stateChanged);
         var msg = new
         {
             @event = "keyUp",
@@ -1187,7 +1358,7 @@ setTimeout(initPlugin, 250);
 
     public async Task SendTitleParametersDidChangeAsync(int keyIndex, string pluginUuid, string actionUuid, string title, string? font = null, int? fontSize = null, string? fontColor = null)
     {
-        string context = $"key_{keyIndex}";
+        string context = ContextOf(keyIndex, pluginUuid, actionUuid);
         await _server.SendTitleParametersDidChangeAsync(pluginUuid, context, actionUuid, title, font, fontSize, fontColor);
     }
 
@@ -1245,18 +1416,8 @@ setTimeout(initPlugin, 250);
         }
     }
 
-    private int ResolveContextToKey(string context)
-    {
-        if (_contextToKeyMap.TryGetValue(context, out int mappedIdx))
-        {
-            return mappedIdx;
-        }
-        if (context.StartsWith("key_") && int.TryParse(context.AsSpan(4), out int parsedIdx))
-        {
-            return parsedIdx;
-        }
-        return -1;
-    }
+    /// <summary>The key on the deck a context belongs to, or -1: a context of a key that is not shown now belongs to no key.</summary>
+    private int ResolveContextToKey(string context) => _contextToKeyMap.TryGetValue(context, out int index) ? index : -1;
 
     private void OnSetImageRequested(string context, string? imageString, string? pluginUuid)
     {
@@ -1443,7 +1604,7 @@ setTimeout(initPlugin, 250);
         int keyIndex = ResolveContextToKey(context);
         if (keyIndex >= 0 && keyIndex < 15)
         {
-            KeyTitleUpdated?.Invoke(keyIndex, title ?? "");
+            KeyTitleUpdated?.Invoke(keyIndex, title);
         }
     }
 
@@ -1476,16 +1637,24 @@ setTimeout(initPlugin, 250);
         }
     }
 
+    /// <summary>Only web addresses: Windows would run anything else (a program, a file on a share, a protocol of another app).</summary>
+    internal static bool IsWebAddress(string? url, out string address)
+    {
+        address = "";
+        if (!Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var uri)) return false;
+        if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) return false;
+        address = uri.AbsoluteUri;
+        return true;
+    }
+
     private void OnOpenUrlRequested(string url)
     {
-        if (!string.IsNullOrEmpty(url))
+        if (!IsWebAddress(url, out string address)) return;
+        try
         {
-            try
-            {
-                Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
-            }
-            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+            Process.Start(new ProcessStartInfo { FileName = address, UseShellExecute = true });
         }
+        catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
     }
 
     public StreamDeckActionManifest? GetActionManifest(string pluginUuid, string actionUuid)
@@ -1544,13 +1713,11 @@ setTimeout(initPlugin, 250);
 
         _ = StartPluginAsync(pluginUuid);
 
-        string context = keyIndex >= 0 ? $"key_{keyIndex}" : $"preview_{Guid.NewGuid():N}";
+        string context = keyIndex >= 0 ? Bind(keyIndex, pluginUuid, actionUuid) : $"preview_{Guid.NewGuid():N}";
         _server.AssociateContext(context, pluginUuid, actionUuid, currentSettingsJson);
 
         if (keyIndex >= 0)
         {
-            _contextToKeyMap[context] = keyIndex;
-            _keyToContextMap[keyIndex] = context;
             if (_activeKeyAssignments.TryGetValue(keyIndex, out var cur))
             {
                 _activeKeyAssignments[keyIndex] = (cur.PluginUuid, cur.ActionUuid, currentSettingsJson ?? cur.SettingsJson);
@@ -1561,7 +1728,7 @@ setTimeout(initPlugin, 250);
             }
         }
 
-        string url = $"http://127.0.0.1:{Port}/plugin/{pluginUuid}/{piRel}?context={context}&action={Uri.EscapeDataString(actionUuid)}";
+        string url = _server.PluginUrl(pluginUuid, piRel) + $"?context={context}&action={Uri.EscapeDataString(actionUuid)}";
 
         return LaunchPropertyInspectorWindow(url);
     }
@@ -1621,9 +1788,7 @@ setTimeout(initPlugin, 250);
 
     public async Task UpdateKeySettingsAsync(int keyIndex, string pluginUuid, string actionUuid, string settingsJson)
     {
-        string context = _keyToContextMap.TryGetValue(keyIndex, out var ctx) ? ctx : $"key_{keyIndex}";
-        _contextToKeyMap[context] = keyIndex;
-        _keyToContextMap[keyIndex] = context;
+        string context = Bind(keyIndex, pluginUuid, actionUuid);
 
         if (_activeKeyAssignments.TryGetValue(keyIndex, out var cur))
         {
@@ -1644,11 +1809,8 @@ setTimeout(initPlugin, 250);
 
     public string? GetGlobalSettings(string pluginUuid) => _server.GetGlobalSettings(pluginUuid);
 
-    public string? GetKeySettings(int keyIndex)
-    {
-        string context = _keyToContextMap.TryGetValue(keyIndex, out var ctx) ? ctx : $"key_{keyIndex}";
-        return _server.GetKeySettings(context);
-    }
+    public string? GetKeySettings(int keyIndex) =>
+        _keyToContextMap.TryGetValue(keyIndex, out var context) ? _server.GetKeySettings(context) : null;
 
     public void Dispose()
     {

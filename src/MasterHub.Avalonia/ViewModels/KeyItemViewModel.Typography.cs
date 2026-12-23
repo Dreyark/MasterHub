@@ -494,6 +494,7 @@ public partial class KeyItemViewModel
         }
         else
         {
+            TitleTypedByUser = false;
             CustomTitle = orig;
         }
         OnPropertyChanged(nameof(CurrentEditTitle));

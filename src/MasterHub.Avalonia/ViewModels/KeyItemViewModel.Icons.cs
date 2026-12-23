@@ -175,7 +175,7 @@ public partial class KeyItemViewModel
         }
         else
         {
-            CustomTitle = glyph;
+            TypeTitle(glyph);
         }
         OnPropertyChanged(nameof(CurrentEditTitle));
         ActionChangedCallback?.Invoke(this);
@@ -190,7 +190,7 @@ public partial class KeyItemViewModel
         }
         else
         {
-            CustomTitle = "";
+            TypeTitle("");
         }
         OnPropertyChanged(nameof(CurrentEditTitle));
         ActionChangedCallback?.Invoke(this);

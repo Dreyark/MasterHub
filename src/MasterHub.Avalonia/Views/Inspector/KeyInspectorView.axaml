@@ -124,7 +124,10 @@
                 </TabItem.Header>
                 <Border Padding="0,8">
                     <!-- Tapeta dotyczy całego decka, nie tego jednego klawisza - dlatego ma własną zakładkę -->
-                    <ins:KeyPanoramicSettingsSectionView />
+                    <StackPanel Spacing="10">
+                        <ins:KeyPanoramicSettingsSectionView />
+                        <ins:DeckSceneSettingsView DataContext="{Binding SceneEditor}" />
+                    </StackPanel>
                 </Border>
             </TabItem>
         </TabControl>

@@ -35,6 +35,11 @@ public class DiagnosticsPageTests
         public bool IsDialConnected => false;
         public bool IsStandby => false;
         public byte CurrentBrightness => 100;
+        public bool IsPaused => false;
+        public IReadOnlyList<string> UnresponsiveModules => [];
+        public bool HandBackOnExit { get; set; }
+        public void PauseDeck() { }
+        public void ResumeDeck() { }
         public List<DeviceInfo> ConnectedDevices { get; } =
             [new() { ModuleType = MasterHubModuleType.KeyDeck15, SerialNumber = "SERIAL123456", IsConnected = true, Name = "Keys" }];
         public IReadOnlyList<bool> CurrentKeyStates => new bool[15];

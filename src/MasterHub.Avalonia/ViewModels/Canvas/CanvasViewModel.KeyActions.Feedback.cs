@@ -13,6 +13,7 @@ public partial class CanvasViewModel
     /// </summary>
     private void Track<T>(KeyItemViewModel key, Task<T> task)
     {
+        int view = _pageRenderVersion;
         _ = task.ContinueWith(t =>
         {
             ActionResult result;
@@ -21,25 +22,41 @@ public partial class CanvasViewModel
             else if (t.Result is bool ok) result = ActionResult.FromBool(ok, "the service did not accept the command (offline or rejected)");
             else result = ActionResult.Ok;
 
-            ReportActionResult(key, result);
+            ReportActionResult(key, result, view);
         }, TaskScheduler.Default);
     }
 
     private void Track(KeyItemViewModel key, Task task)
     {
+        int view = _pageRenderVersion;
         _ = task.ContinueWith(t =>
         {
             if (t.IsCanceled) return;
             ReportActionResult(key, t.IsFaulted
                 ? ActionResult.Failed(t.Exception?.GetBaseException().Message ?? "failed")
-                : ActionResult.Ok);
+                : ActionResult.Ok, view);
         }, TaskScheduler.Default);
     }
 
-    internal void ReportActionResult(KeyItemViewModel key, ActionResult result)
+    /// <summary>Shows a key on or off once a service has answered, unless another page came up meanwhile: another key is in that place then.</summary>
+    /// <param name="view"><see cref="_pageRenderVersion"/> at the time of the press.</param>
+    private void ShowAnswer(KeyItemViewModel key, int view, bool on) => global::Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        if (view != _pageRenderVersion) return;
+        key.IsActiveToggleState = on;
+        RenderKeyVisual(key, sendToHardware: true);
+    });
+
+    /// <param name="view"><see cref="_pageRenderVersion"/> at the time of the press, for a result that comes later.</param>
+    internal void ReportActionResult(KeyItemViewModel key, ActionResult result, int? view = null)
     {
         global::Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
+            if (view != null && view != _pageRenderVersion)
+            {
+                PostFailureNotice(key, result);   // the press failed all the same, but the key that is there now did nothing wrong
+                return;
+            }
             if (!key.ApplyActionResult(result)) return;
 
             if (result.IsFailure)

@@ -143,7 +143,7 @@ public partial class CanvasViewModel
             string? stateTitle = state == null ? null
                 : KeyItemViewModel.NotEmpty(FillTokens(state.Title)) ?? KeyItemViewModel.NotEmpty(FillTokens(key.CustomTitle))
                   ?? (state.Action == DeckActionType.None && statePicture == null ? (key.StateIndex % key.MultiState.States.Count + 1).ToString() : null);
-            string? baseTitle = key.AppliedLook.Title ?? key.AppStatusTitle ?? key.TimerTitleOverride ?? (state == null ? FillTokens(key.CustomTitle) : stateTitle);
+            string? baseTitle = key.AppliedLook.Title ?? key.AppStatusTitle ?? key.TimerTitleOverride ?? (state == null ? FillTokens(key.LabelTitle) : stateTitle);
             string? baseSubtitle = key.AppliedLook.Subtitle ?? key.AppStatusSubtitle ?? KeyItemViewModel.NotEmpty(FillTokens(state?.Subtitle)) ?? FillTokens(key.GetEffectiveSubtitle());
             // a state without its own label looks like its action (icon and name)
             var drawnAction = state is { Action: not DeckActionType.None } ? state.Action : key.AssignedAction;
@@ -209,7 +209,8 @@ public partial class CanvasViewModel
                     subtitleVerticalPosition: key.SubtitleVerticalPosition,
                     subtitleOffsetX: key.SubtitleOffsetX,
                     subtitleOffsetY: key.SubtitleOffsetY,
-                    style: key.ToStyle());
+                    style: key.ToStyle(),
+                    leavesRoomForRing: key.TimerRing != null);
 
             byte[] jpeg;
             if (key.AssignedAction == DeckActionType.StreamDeckPluginAction)
@@ -234,8 +235,9 @@ public partial class CanvasViewModel
             {
                 jpeg = RenderCustom();
             }
+            if (key.TimerRing is { } ring) jpeg = ButtonImageRenderer.WithTimerRing(jpeg, ring, key.RenderTextColorHex);   // T-13
 
-            if (IsPanoramicWallpaperActive && _panorama != null)
+            if (IsPanelComposed && _panorama != null)
             {
                 // on a wallpaper deck the key adds only its own text and icon; the compositor sends the whole panel
                 _panorama.SetOverlay(key.Index, PanoramaOverlayFor(key, jpeg, RenderCustom));

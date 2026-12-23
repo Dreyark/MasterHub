@@ -18,6 +18,7 @@ public sealed class PanoramaPreview : IDisposable
     private SKImage? _source;
     private bool _video;
     private SKBitmap? _panel;
+    private bool _portrait;
     private bool _disposed;
 
     /// <summary>Reads the file, unless it is already in memory. Safe to call from any thread.</summary>
@@ -50,16 +51,23 @@ public sealed class PanoramaPreview : IDisposable
     }
 
     /// <summary>
-    /// The 480 × 272 picture with the given fit, zoom and move and the overlays of <paramref name="deck"/>, or <c>null</c> when the file cannot be read.
+    /// The 480 × 272 picture (272 × 480 on an upright deck) with the given fit, zoom and move and the overlays of <paramref name="deck"/>, or
+    /// <c>null</c> when the file cannot be read.
     /// The bitmap belongs to this object and is drawn over by the next call.
     /// </summary>
-    public SKBitmap? Render(string? path, string fitMode, int scale, int offsetX, int offsetY, PanoramaDeck? deck)
+    public SKBitmap? Render(string? path, string fitMode, int scale, int offsetX, int offsetY, PanoramaDeck? deck, bool portrait = false)
     {
         lock (_lock)
         {
             if (!Load(path) || _source == null) return null;
 
-            _panel ??= new SKBitmap(ButtonImageRenderer.PanelWidth, ButtonImageRenderer.PanelHeight, SKColorType.Rgba8888, SKAlphaType.Premul);
+            if (_panel == null || _portrait != portrait)
+            {
+                _panel?.Dispose();
+                _portrait = portrait;
+                var (width, height) = ButtonImageRenderer.PanelViewSize(portrait);
+                _panel = new SKBitmap(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
+            }
             using var canvas = new SKCanvas(_panel);
             canvas.Clear(SKColors.Black);
 
@@ -68,7 +76,7 @@ public sealed class PanoramaPreview : IDisposable
             using (var paint = new SKPaint { IsAntialias = true })
                 canvas.DrawImage(_source, rect, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), paint);
 
-            deck?.DrawOverlays(canvas);
+            deck?.DrawOverlays(canvas, portrait);
             canvas.Flush();
             return _panel;
         }

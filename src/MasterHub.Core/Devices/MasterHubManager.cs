@@ -41,7 +41,7 @@ public partial class MasterHubManager : IMasterHubManager
     public bool IsKnobConnected => _hKnob != null && _hKnob.IsValid;
     public bool IsDialConnected => _hDial != null && _hDial.IsValid;
 
-    private bool _isStandby = false;
+    private volatile bool _isStandby = false;
     public bool IsStandby => _isStandby;
 
     private readonly bool[] _keyStates = new bool[15];
@@ -173,16 +173,11 @@ public partial class MasterHubManager : IMasterHubManager
 
         if (_effectiveRotationAngle != newAngle)
         {
+            ReleaseHeldKeys(forgetPhysical: false);   // a held key is another key of the turned deck: its release would go to the wrong one
             _effectiveRotationAngle = newAngle;
-            _dialImage.Clear();
             _keyImages.Clear();
             Log($"[Rotacja Decka] Zastosowano efektywny kąt obrotu: {(int)newAngle}°");
-            EffectiveRotationChanged?.Invoke(newAngle);
-
-            if (_hKeypad != null && _hKeypad.IsValid)
-            {
-                InitializeKeypadDisplay();
-            }
+            EffectiveRotationChanged?.Invoke(newAngle);   // the app sends the pictures of the turned keys
         }
     }
 
@@ -201,6 +196,14 @@ public partial class MasterHubManager : IMasterHubManager
         CheckOfficialSoftwareRunning();
         DiscoverAndConnect();
 
+        StartPolling();
+
+        _hotPlugCts = new CancellationTokenSource();
+        Task.Run(() => HotPlugBackgroundLoop(_hotPlugCts.Token));
+    }
+
+    internal void StartPolling()
+    {
         _pollThread = new Thread(PollLoop)
         {
             IsBackground = true,
@@ -208,9 +211,6 @@ public partial class MasterHubManager : IMasterHubManager
             Priority = ThreadPriority.AboveNormal
         };
         _pollThread.Start();
-
-        _hotPlugCts = new CancellationTokenSource();
-        Task.Run(() => HotPlugBackgroundLoop(_hotPlugCts.Token));
     }
 
     private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
@@ -233,14 +233,20 @@ public partial class MasterHubManager : IMasterHubManager
         }
     }
 
-    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    /// <summary>Windows is locked: whatever reconnects the deck meanwhile (a resume, a hot-plug) must leave it asleep.</summary>
+    private volatile bool _sessionLocked;
+
+    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e) => OnSessionSwitch(e.Reason);
+
+    internal void OnSessionSwitch(SessionSwitchReason reason)
     {
-        if (e.Reason == SessionSwitchReason.SessionLock)
+        if (reason == SessionSwitchReason.SessionLock)
         {
             Log("Wykryto zablokowanie sesji Windows -> przełączanie ekranów MasterHub w tryb Standby");
+            _sessionLocked = true;
             EnterStandby();
         }
-        else if (e.Reason == SessionSwitchReason.SessionUnlock)
+        else if (reason == SessionSwitchReason.SessionUnlock)
         {
             Log("Wykryto odblokowanie sesji Windows -> wybudzanie ekranów MasterHub ze stanu Standby");
             WakeUp();
@@ -271,14 +277,19 @@ public partial class MasterHubManager : IMasterHubManager
 
     public void DiscoverAndConnect()
     {
+        if (_paused) return;   // the deck was given away: a resume from sleep must not take it back
+
         // Bezpieczne rozłączenie poprzednich sesji
         DisconnectAll();
 
-        _isStandby = false;
+        bool asleep = _sessionLocked;   // after a resume Windows is usually still locked: connect, but stay dark and deaf
+        ReleaseHeldControls();
+        _isStandby = asleep;
         _leds.Invalidate(); // the modules have just been (re)initialised: resend LED state in full
         _dialImage.Clear();
         _keyImages.Clear(); // ... and the key pictures
-        StandbyStateChanged?.Invoke(false);
+        _silent.Clear();    // a fresh start: every module is asked again
+        if (!asleep) StandbyStateChanged?.Invoke(false);
         ConnectedDevices.Clear();
         var discovered = ScanUsbDevices();
 
@@ -320,10 +331,11 @@ public partial class MasterHubManager : IMasterHubManager
         }
 
         DevicesDiscovered?.Invoke(new List<DeviceInfo>(ConnectedDevices));
-        WakeUp();
+        if (_sessionLocked) EnterStandby();
+        else WakeModules();
     }
 
-    private List<DeviceInfo> ScanUsbDevices()
+    internal virtual List<DeviceInfo> ScanUsbDevices()
     {
         var list = MasterHubUsbTransport.ScanDevices();
 
@@ -428,12 +440,13 @@ public partial class MasterHubManager : IMasterHubManager
                 return;
             }
 
-            // 2. Wybudzenie podświetlenia ekraników LCD na 100%
-            int rBl = _hKeypad!.AdjustBacklight(100);
-            Log($"Podświetlenie LCD ustawione na 100% (wynik: {rBl}).");
+            // 2. Czarny ekran, zanim zaświeci podświetlenie; obrazy klawiszy wysyła aplikacja, gdy dowie się o module
+            BlackKeypad();
 
-            // 3. Wyświetlenie grafik na 15 przyciskach
-            InitializeKeypadDisplay();
+            // 3. Wybudzenie podświetlenia ekraników LCD (w uśpieniu tylko bezpieczne minimum)
+            byte backlight = _isStandby ? MinBacklight : (byte)100;
+            int rBl = _hKeypad!.AdjustBacklight(backlight);
+            Log($"Podświetlenie LCD ustawione na {backlight}% (wynik: {rBl}).");
         }
         else
         {
@@ -459,7 +472,7 @@ public partial class MasterHubManager : IMasterHubManager
 
             // Włącz podświetlenie suwaka w trybie Static (1)
             _hSlider.AdjustLedMode(1, 0xFF, 1, false);
-            _hSlider.AdjustLedBrightness(1, 0xFF, _currentBrightness);
+            _hSlider.AdjustLedBrightness(1, 0xFF, ConnectBrightness);
 
             // Pobierz początkowe wartości
             int rGet = _hSlider.GetSliderValues(_sliderValues);
@@ -491,7 +504,7 @@ public partial class MasterHubManager : IMasterHubManager
             Log($"Połączono pomyślnie z modułem 2 Rolek! (HID: {_hRoller.DevicePath})");
 
             // Włącz podświetlenie rolek (jeśli obecne)
-            _hRoller.AdjustLedBrightness(2, 0xFF, _currentBrightness);
+            _hRoller.AdjustLedBrightness(2, 0xFF, ConnectBrightness);
         }
         else
         {
@@ -512,7 +525,7 @@ public partial class MasterHubManager : IMasterHubManager
             Log($"Połączono pomyślnie z modułem 3 Pokręteł! (HID: {_hKnob.DevicePath})");
 
             _hKnob.SetKnobLedMode(0xFF, 1, false);
-            _hKnob.SetKnobLedBrightness(0xFF, _currentBrightness);
+            _hKnob.SetKnobLedBrightness(0xFF, ConnectBrightness);
         }
         else
         {
@@ -539,8 +552,9 @@ public partial class MasterHubManager : IMasterHubManager
                 return;
             }
 
-            int rBl = _hDial!.AdjustDialBacklight(_currentBrightness);
-            Log($"Podświetlenie ekranu Dial IPS ustawione na: {_currentBrightness}% (wynik: {rBl}).");
+            byte backlight = _isStandby ? MinBacklight : AtLeastMinimum(_dialBrightness ?? _currentBrightness);
+            int rBl = _hDial!.AdjustDialBacklight(backlight);
+            Log($"Podświetlenie ekranu Dial IPS ustawione na: {backlight}% (wynik: {rBl}).");
         }
         else
         {
@@ -562,6 +576,7 @@ public partial class MasterHubManager : IMasterHubManager
         if (result.Ready)
         {
             Log($"Tryb Software Mode włączony ({displayName}, próba {result.Attempts}, {sw.ElapsedMilliseconds} ms).");
+            _silent.Remove(dev.SerialNumber);
             return true;
         }
 
@@ -571,16 +586,88 @@ public partial class MasterHubManager : IMasterHubManager
         handle = null;
         dev.IsConnected = false;
         AddOrUpdateConnectedDevice(dev);
+        _silent.Add(dev.SerialNumber, displayName);
         ModuleUnresponsive?.Invoke(displayName);
         return false;
     }
 
+    /// <summary>The lowest backlight the screens may get: 0 locks the controller of the keys and of the dial.</summary>
+    private const byte MinBacklight = 1;
+
+    private static byte AtLeastMinimum(byte brightness) => Math.Max(MinBacklight, brightness);
+
     private byte _currentBrightness = 100;
+    private byte? _keypadBrightness;   // set apart from the rest of the deck, also while it sleeps: used by the next wake-up
+    private byte? _dialBrightness;
     public byte CurrentBrightness => _currentBrightness;
+
+    /// <summary>The lights of a module that is plugged in while the deck sleeps stay off.</summary>
+    private byte ConnectBrightness => _isStandby ? (byte)0 : _currentBrightness;
+
+    /// <summary>
+    /// Lets go of every key, knob and dial that is held: its release will not be read (the deck falls asleep, or the module is gone), and
+    /// without one a push-to-talk key would keep the microphone open and the next press of the key would be ignored.
+    /// </summary>
+    private void ReleaseHeldControls()
+    {
+        ReleaseHeldKeys(forgetPhysical: true);
+        ReleaseHeldKnobs();
+        ReleaseHeldDial();
+    }
+
+    private void ReleaseHeldKeys(bool forgetPhysical)
+    {
+        for (int i = 0; i < _keyStates.Length; i++)
+        {
+            if (forgetPhysical) _rawPhysicalKeyStates[i] = false;
+            if (!_keyStates[i]) continue;
+            _keyStates[i] = false;
+            KeyStateChanged?.Invoke(i, false);
+        }
+    }
+
+    private void ReleaseHeldKnobs()
+    {
+        for (int k = 0; k < _knobPressedStates.Length; k++)
+        {
+            if (!_knobPressedStates[k]) continue;
+            _knobPressedStates[k] = false;
+            KnobPressed?.Invoke(k, false);
+        }
+    }
+
+    private void ReleaseHeldDial()
+    {
+        if (!_dialPressed) return;
+        _dialPressed = false;
+        DialPressed?.Invoke(false);
+    }
+
+    /// <summary>What was pressed or turned while the deck slept is forgotten.</summary>
+    private void DiscardPendingInput()
+    {
+        _hKeypad?.DiscardPendingInput();
+        _hSlider?.DiscardPendingInput();
+        _hRoller?.DiscardPendingInput();
+        _hBase?.DiscardPendingInput();
+        _hKnob?.DiscardPendingInput();
+        _hDial?.DiscardPendingInput();
+    }
+
+    /// <summary>One black fill for the whole keypad. The pictures of the keys are the app's business.</summary>
+    private void BlackKeypad()
+    {
+        lock (_keypadLock)
+        {
+            _keyImages.Clear();
+            try { _hKeypad?.FillScreen(0, 0, 0); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        }
+    }
 
     public void EnterStandby()
     {
         _isStandby = true;
+        ReleaseHeldControls();
         _holds.Clear();   // standby wins over a module test
         Log($"[WYDAJNOŚĆ] Obrazy klawiszy: wysłano {_keyImages.Sent}, pominięto jako niezmienione {_keyImages.Skipped}");
         _dialImage.Clear();
@@ -689,17 +776,26 @@ public partial class MasterHubManager : IMasterHubManager
 
     public void WakeUp()
     {
-        _isStandby = false;
-        _leds.Invalidate(); // the modules have just been (re)initialised: resend LED state in full
-        _dialImage.Clear();
-        _keyImages.Clear(); // the screen was blanked for the standby
-        Log("Wybudzanie modułów MasterHub ze stanu Standby...");
-
+        _sessionLocked = false;
+        if (_paused) return;   // unlocking Windows does not end a pause
         if (_hKeypad == null && _hSlider == null && _hBase == null && _hRoller == null && _hKnob == null && _hDial == null)
         {
             DiscoverAndConnect();
             return;
         }
+
+        WakeModules();
+    }
+
+    private void WakeModules()
+    {
+        DiscardPendingInput();   // before the poll loop reads again: keys pressed on a locked PC must not run now
+        ReleaseHeldControls();
+        _isStandby = false;
+        _leds.Invalidate(); // the modules have just been (re)initialised: resend LED state in full
+        _dialImage.Clear();
+        _keyImages.Clear(); // the screen was blanked for the standby
+        Log("Wybudzanie modułów MasterHub ze stanu Standby...");
 
         // 1. Moduł 15 klawiszy LCD
         if (_hKeypad != null && _hKeypad.IsValid)
@@ -707,8 +803,7 @@ public partial class MasterHubManager : IMasterHubManager
             try
             {
                 _hKeypad.SetSwMode(true);
-                _hKeypad.AdjustBacklight(_currentBrightness);
-                InitializeKeypadDisplay();
+                _hKeypad.AdjustBacklight(AtLeastMinimum(_keypadBrightness ?? _currentBrightness));
             }
             catch (Exception ex)
             {
@@ -762,7 +857,7 @@ public partial class MasterHubManager : IMasterHubManager
             try
             {
                 _hDial.SetDialSwMode(true);
-                _hDial.AdjustDialBacklight(_currentBrightness);
+                _hDial.AdjustDialBacklight(AtLeastMinimum(_dialBrightness ?? _currentBrightness));
             } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
@@ -786,7 +881,7 @@ public partial class MasterHubManager : IMasterHubManager
     private int SendLed(LedCommand c)
     {
         var handle = HandleFor(c.Device);
-        if (handle == null || !handle.IsValid) return 7;
+        if (_isStandby || handle == null || !handle.IsValid) return 7;
 
         try
         {
@@ -821,14 +916,20 @@ public partial class MasterHubManager : IMasterHubManager
     public void SetBacklight(byte brightness)
     {
         _currentBrightness = brightness;
-        if (_hKeypad != null && _hKeypad.IsValid)
+        _keypadBrightness = null;
+        _dialBrightness = null;
+        if (_isStandby) return;   // the deck sleeps: the wake-up uses it
+
+        lock (_keypadLock)
         {
-            try { _hKeypad.AdjustBacklight(brightness); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+            try { if (!_isStandby && _hKeypad is { IsValid: true } keypad) keypad.AdjustBacklight(AtLeastMinimum(brightness)); }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
-        if (_hDial != null && _hDial.IsValid)
+        lock (_dialLock)
         {
-            try { _hDial.AdjustDialBacklight(brightness); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+            try { if (!_isStandby && _hDial is { IsValid: true } dial) dial.AdjustDialBacklight(AtLeastMinimum(brightness)); }
+            catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         }
 
         Led(new LedCommand(LedDevice.Base, 0, LedKind.Brightness, brightness));
@@ -897,11 +998,15 @@ public partial class MasterHubManager : IMasterHubManager
 
     public void SetDialBrightness(byte brightness)
     {
-        if (_hDial != null && _hDial.IsValid)
+        _dialBrightness = brightness;
+        if (_isStandby || _hDial is not { IsValid: true }) return;
+
+        lock (_dialLock)
         {
             try
             {
-                int ret = _hDial.AdjustDialBacklight(brightness);
+                if (_isStandby || _hDial is not { IsValid: true } dial) return;
+                int ret = dial.AdjustDialBacklight(AtLeastMinimum(brightness));
                 Log($"[JASNOŚĆ DIAL IPS] Ustawiono podświetlenie ekranu: {brightness}% (kod: {ret})");
             }
             catch (Exception ex)
@@ -913,12 +1018,15 @@ public partial class MasterHubManager : IMasterHubManager
 
     public void SetDialColor(byte r, byte g, byte b)
     {
-        if (_hDial != null && _hDial.IsValid && !_holds.IsHeld(MasterHubModuleType.DialDisplay))
+        if (_isStandby || _hDial is not { IsValid: true } || _holds.IsHeld(MasterHubModuleType.DialDisplay)) return;
+
+        lock (_dialLock)
         {
             try
             {
+                if (_isStandby || _hDial is not { IsValid: true } dial) return;
                 _dialImage.Clear();
-                int ret = _hDial.FillDialColor(r, g, b);
+                int ret = dial.FillDialColor(r, g, b);
                 Log($"[KOLOR DIAL IPS] Ustawiono jednolity kolor RGB({r}, {g}, {b}) (kod: {ret})");
             }
             catch (Exception ex)
@@ -976,11 +1084,15 @@ public partial class MasterHubManager : IMasterHubManager
 
     public void SetKeypadBrightness(byte brightness)
     {
-        if (_hKeypad != null && _hKeypad.IsValid)
+        _keypadBrightness = brightness;
+        if (_isStandby || _hKeypad is not { IsValid: true }) return;
+
+        lock (_keypadLock)
         {
             try
             {
-                int ret = _hKeypad.AdjustBacklight(brightness);
+                if (_isStandby || _hKeypad is not { IsValid: true } keypad) return;
+                int ret = keypad.AdjustBacklight(AtLeastMinimum(brightness));
                 Log($"[KEYPAD LCD] Jasność podświetlenia ekranu: {brightness}% (kod: {ret})");
             }
             catch (Exception ex)
@@ -993,16 +1105,7 @@ public partial class MasterHubManager : IMasterHubManager
     public void InitializeKeypadDisplay()
     {
         if (_disposed || _isStandby || _hKeypad == null || !_hKeypad.IsValid) return;
-
-        Task.Run(() =>
-        {
-            for (byte i = 0; i < 15; i++)
-            {
-                if (_disposed || _isStandby || _cts.Token.IsCancellationRequested) break;
-                UpdateKeyDisplay(i, false);
-                Thread.Sleep(30);
-            }
-        });
+        BlackKeypad();
     }
 
     private readonly System.Threading.Lock _keypadLock = new();
@@ -1084,10 +1187,8 @@ public partial class MasterHubManager : IMasterHubManager
         {
             try
             {
-                int angle = (int)_effectiveRotationAngle;
-                byte[] finalJpeg = (angle == 180) ? ButtonImageRenderer.RotatePanoramicJpeg(jpeg, 180) : jpeg;
+                byte[] finalJpeg = ButtonImageRenderer.RotatePanoramicJpeg(jpeg, (int)_effectiveRotationAngle);
 
-                _dialImage.Clear();
                 _keyImages.Clear();   // the whole panel changes: no key picture is known any more
                 ReportPictureResult(MasterHubModuleType.KeyDeck15, _hKeypad.DisplayPanoramicPicture(finalJpeg, finalJpeg.Length));
             }
@@ -1120,10 +1221,11 @@ public partial class MasterHubManager : IMasterHubManager
     {
         lock (_syncLock)
         {
+            if (_paused) return;
             try
             {
                 var currentUsb = ScanUsbDevices();
-                bool stateChanged = false;
+                bool stateChanged = _silent.KeepOnly(currentUsb.Select(d => d.SerialNumber));   // a stuck module was taken off
 
                 // 1. Sprawdź, czy któreś z aktualnie połączonych urządzeń zostało fizycznie odłączone
                 var disconnected = ConnectedDevices.Where(d => d.IsConnected && !currentUsb.Any(u => u.SerialNumber == d.SerialNumber)).ToList();
@@ -1185,7 +1287,7 @@ public partial class MasterHubManager : IMasterHubManager
                         _ => false
                     };
 
-                    if (needConnect)
+                    if (needConnect && _silent.MayTry(dev.SerialNumber))
                     {
                         stateChanged = true;
                         Log($"[Hot-Plug] Wykryto podłączenie modułu: {dev.Name} (SN: {dev.SerialNumber})");
@@ -1287,6 +1389,7 @@ public partial class MasterHubManager : IMasterHubManager
                             Log("[Hot-Plug] Moduł 15 klawiszy został fizycznie odłączony.");
                             hKeypad.Dispose();
                             if (_hKeypad == hKeypad) _hKeypad = null;
+                            ReleaseHeldKeys(forgetPhysical: true);
                             var d = ConnectedDevices.FirstOrDefault(x => x.ModuleType == MasterHubModuleType.KeyDeck15);
                             if (d != null) d.IsConnected = false;
                             DevicesDiscovered?.Invoke(new List<DeviceInfo>(ConnectedDevices));
@@ -1490,6 +1593,7 @@ public partial class MasterHubManager : IMasterHubManager
                             Log("[Hot-Plug] Moduł 3 pokręteł został fizycznie odłączony.");
                             hKnob.Dispose();
                             if (_hKnob == hKnob) _hKnob = null;
+                            ReleaseHeldKnobs();
                             var d = ConnectedDevices.FirstOrDefault(x => x.ModuleType == MasterHubModuleType.Knob3);
                             if (d != null) d.IsConnected = false;
                             DevicesDiscovered?.Invoke(new List<DeviceInfo>(ConnectedDevices));
@@ -1520,6 +1624,7 @@ public partial class MasterHubManager : IMasterHubManager
                             try { hDial.SetDialSwMode(false); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                             hDial.Dispose();
                             if (_hDial == hDial) _hDial = null;
+                            ReleaseHeldDial();
                             var d = ConnectedDevices.FirstOrDefault(x => x.ModuleType == MasterHubModuleType.DialDisplay);
                             if (d != null) d.IsConnected = false;
                             DevicesDiscovered?.Invoke(new List<DeviceInfo>(ConnectedDevices));
@@ -1770,6 +1875,7 @@ public partial class MasterHubManager : IMasterHubManager
         EnterStandby();
         Thread.Sleep(200);
         _leds.Dispose();
+        if (HandBackOnExit) RestoreScreenBrightness();
         DisconnectAll();
         Log("Pomyślnie uśpiono i odłączono wszystkie moduły MasterHub.");
     }

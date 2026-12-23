@@ -37,8 +37,8 @@ public partial class KeyItemViewModel
                     _streamDeckActionUuid = "";
                     _streamDeckSettingsJson = "";
                     _pluginDynamicImageBytes = null;
-                    IsStreamDeckAlert = false;
-                    IsStreamDeckOk = false;
+                    TitleTypedByUser = false;
+                    ShowPluginInstance("");
                     if (value == DeckActionType.None)
                     {
                         ResetStyling();

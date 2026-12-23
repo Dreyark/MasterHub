@@ -41,6 +41,12 @@ public interface IKeyInteractionEngine : IDisposable
     /// </summary>
     void HandleGestureEvent(int keyIndex, bool isPressed, GestureBindings bound);
 
+    /// <summary>
+    /// Forgets one key: whether it is down, its hold timer and a tap that still waits for a second one. Nothing is triggered. For a key whose
+    /// place was taken by another one (a page or profile change), so its release or a late hold does not run the new key's action.
+    /// </summary>
+    void Forget(int keyIndex);
+
     /// <summary>Resetuje stany i timery wszystkich klawiszy.</summary>
     void Reset();
 }

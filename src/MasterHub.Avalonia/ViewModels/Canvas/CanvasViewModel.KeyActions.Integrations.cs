@@ -68,7 +68,7 @@ public partial class CanvasViewModel
                 Track(key, _spotifyService.ToggleShuffleAsync());
                 break;
             case DeckActionType.SpotifyToggleRepeat:
-                Track(key, _spotifyService.ToggleRepeatAsync());
+                Track(key, ToggleSpotifyRepeatAsync());
                 break;
             case DeckActionType.SpotifyLikeTrack:
                 Track(key, _spotifyService.ToggleLikeTrackAsync());
@@ -88,6 +88,13 @@ public partial class CanvasViewModel
         }
 
         return true;
+    }
+
+    /// <summary>The service answers with the mode that is on now; the same one as before means that nothing was changed.</summary>
+    private async Task<bool> ToggleSpotifyRepeatAsync()
+    {
+        var before = _spotifyService.RepeatMode;
+        return await _spotifyService.ToggleRepeatAsync() != before;
     }
 
     private bool TryExecuteVlcAction(KeyItemViewModel key)
@@ -166,68 +173,41 @@ public partial class CanvasViewModel
             case DeckActionType.HomeAssistantToggle:
                 if (!string.IsNullOrWhiteSpace(key.ActionParameter) && _homeAssistantService != null)
                 {
+                    var (entityId, view, wasOn) = (key.ActionParameter, _pageRenderVersion, key.IsActiveToggleState);
                     _ = Task.Run(async () =>
                     {
-                        bool ok = await _homeAssistantService.ToggleAsync(key.ActionParameter);
-                        if (ok)
-                        {
-                            var entity = _homeAssistantService.GetEntity(key.ActionParameter);
-                            Dispatcher.UIThread.Post(() =>
-                            {
-                                if (entity != null)
-                                {
-                                    key.IsActiveToggleState = entity.IsOn;
-                                }
-                                else
-                                {
-                                    key.IsActiveToggleState = !key.IsActiveToggleState;
-                                }
-                                RenderKeyVisual(key, sendToHardware: true);
-                            });
-                        }
+                        if (await _homeAssistantService.ToggleAsync(entityId))
+                            ShowAnswer(key, view, _homeAssistantService.GetEntity(entityId)?.IsOn ?? !wasOn);
                     });
                 }
                 break;
             case DeckActionType.HomeAssistantTurnOn:
                 if (!string.IsNullOrWhiteSpace(key.ActionParameter) && _homeAssistantService != null)
                 {
+                    var (entityId, view) = (key.ActionParameter, _pageRenderVersion);
                     _ = Task.Run(async () =>
                     {
-                        bool ok = await _homeAssistantService.TurnOnAsync(key.ActionParameter);
-                        if (ok)
-                        {
-                            Dispatcher.UIThread.Post(() =>
-                            {
-                                key.IsActiveToggleState = true;
-                                RenderKeyVisual(key, sendToHardware: true);
-                            });
-                        }
+                        if (await _homeAssistantService.TurnOnAsync(entityId)) ShowAnswer(key, view, on: true);
                     });
                 }
                 break;
             case DeckActionType.HomeAssistantTurnOff:
                 if (!string.IsNullOrWhiteSpace(key.ActionParameter) && _homeAssistantService != null)
                 {
+                    var (entityId, view) = (key.ActionParameter, _pageRenderVersion);
                     _ = Task.Run(async () =>
                     {
-                        bool ok = await _homeAssistantService.TurnOffAsync(key.ActionParameter);
-                        if (ok)
-                        {
-                            Dispatcher.UIThread.Post(() =>
-                            {
-                                key.IsActiveToggleState = false;
-                                RenderKeyVisual(key, sendToHardware: true);
-                            });
-                        }
+                        if (await _homeAssistantService.TurnOffAsync(entityId)) ShowAnswer(key, view, on: false);
                     });
                 }
                 break;
             case DeckActionType.HomeAssistantCallService:
                 if (!string.IsNullOrWhiteSpace(key.ActionParameter) && _homeAssistantService != null)
                 {
+                    string call = key.ActionParameter;
                     _ = Task.Run(async () =>
                     {
-                        var parts = key.ActionParameter.Split('.', 2);
+                        var parts = call.Split('.', 2);
                         if (parts.Length == 2)
                         {
                             await _homeAssistantService.CallServiceAsync(parts[0], parts[1]);
@@ -247,10 +227,10 @@ public partial class CanvasViewModel
         switch (key.AssignedAction)
         {
             case DeckActionType.StreamDeckPluginAction:
-                if (!string.IsNullOrEmpty(key.StreamDeckPluginUuid) && _streamDeckPluginHost != null)
+                if (IsHeldByPlugin(key))
                 {
-                    _ = _streamDeckPluginHost.SendKeyDownAsync(key.Index, key.StreamDeckPluginUuid, key.StreamDeckActionUuid, key.StreamDeckSettingsJson);
-                    _ = Task.Delay(50).ContinueWith(_ => _streamDeckPluginHost.SendKeyUpAsync(key.Index, key.StreamDeckPluginUuid, key.StreamDeckActionUuid, key.StreamDeckSettingsJson));
+                    var release = PressPluginKey(key);
+                    _ = Task.Delay(50).ContinueWith(_ => release());
                 }
                 break;
             default:

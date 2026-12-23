@@ -87,6 +87,7 @@ public partial class CanvasViewModel
                 {
                     Index = roller.Index,
                     Action = roller.AssignedAction,
+                    Parameter = roller.Parameter,
                     ColorHex = roller.ColorHex,
                     Brightness = roller.Brightness
                 });
@@ -173,6 +174,7 @@ public partial class CanvasViewModel
                     LookRules = key.ToLookModel(),
                     Style = key.ToStyle(),
                     CustomTitle = key.CustomTitle,
+                    TitleTypedByUser = key.IsStreamDeckAction && key.TitleTypedByUser,
                     CustomSubtitle = key.CustomSubtitle,
                     ActiveCustomTitle = key.ActiveCustomTitle,
                     ActiveCustomSubtitle = key.ActiveCustomSubtitle,
@@ -252,6 +254,7 @@ public partial class CanvasViewModel
                     profile.Pages[CurrentPageIndex].PanoramicWallpaperScale = PanoramicWallpaperScale;
                     profile.Pages[CurrentPageIndex].PanoramicWallpaperOffsetX = PanoramicWallpaperOffsetX;
                     profile.Pages[CurrentPageIndex].PanoramicWallpaperOffsetY = PanoramicWallpaperOffsetY;
+                    profile.Pages[CurrentPageIndex].Scene = _scene?.Clone();
                 }
                 if (CurrentPageIndex == 0)
                 {
@@ -262,6 +265,7 @@ public partial class CanvasViewModel
                     profile.PanoramicWallpaperScale = PanoramicWallpaperScale;
                     profile.PanoramicWallpaperOffsetX = PanoramicWallpaperOffsetX;
                     profile.PanoramicWallpaperOffsetY = PanoramicWallpaperOffsetY;
+                    profile.Scene = _scene?.Clone();
                 }
             }
     }

@@ -33,6 +33,12 @@ public interface ISystemControlService
     /// <summary>Otwiera plik lub folder w eksploratorze Windows</summary>
     void OpenFile(string path);
 
+    /// <summary>
+    /// Sends a shortcut to a window of the program and to nothing else. <c>false</c> = nothing was sent: the program has no window, or
+    /// its window could not be brought to the front.
+    /// </summary>
+    System.Threading.Tasks.Task<bool> SendHotkeyToAppAsync(string processName, string hotkey, System.Threading.CancellationToken ct = default);
+
     /// <summary>Zamyka wskazaną aplikację (lub okno na pierwszym planie, jeśli parametr jest pusty)</summary>
     void CloseApplication(string processNameOrTitle = "");
 

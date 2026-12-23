@@ -9,6 +9,8 @@ public class AppSettingsModel
     public bool StartMinimizedToTray { get; set; } = true;
     /// <summary>T-35: start MasterHub again (in the tray) after a real crash, at most 3 times in 10 minutes. The crash guard process reads this from settings.json.</summary>
     public bool RestartAfterCrash { get; set; } = true;
+    /// <summary>T-35 #5: after the app has closed the keys and the dial show the deck's own animation. Off: the deck stays dark.</summary>
+    public bool HandDeckBackOnExit { get; set; } = false;
     /// <summary>The last version whose "What's new" was shown (T-32). Empty on a first run: a new install is not an update.</summary>
     public string WhatsNewSeenVersion { get; set; } = "";
     public string LanguageCode { get; set; } = "pl";

@@ -195,7 +195,9 @@ public sealed class MasterHubDeviceHandle : IDisposable
 
                         if (!readSuccess && (_cts.Token.IsCancellationRequested || _disposed))
                         {
+                            // wait for the cancelled read to end: Dispose frees the buffer it would still write to
                             CancelIoEx(_handle, _readOverlapped);
+                            GetOverlappedResult(_handle, _readOverlapped, out _, true);
                             break;
                         }
                     }
@@ -241,6 +243,15 @@ public sealed class MasterHubDeviceHandle : IDisposable
             CloseHandle(hEvent);
         }
     }
+
+    /// <summary>
+    /// Forgets every input report that is still waiting. The reader thread keeps queueing while the deck sleeps, and what was
+    /// pressed on a locked PC must not run once it is unlocked.
+    /// </summary>
+    public void DiscardPendingInput() => _inputQueue.Clear();
+
+    /// <summary>Tests: takes the feature reports instead of the device (a pipe that stands in for a module has none).</summary>
+    internal Func<byte[], int>? FeatureSink { get; set; }
 
     public int ReadInputReport(byte[] buffer, int timeoutMs = 0) => ReadInputReport(buffer, timeoutMs, out _);
 
@@ -367,6 +378,8 @@ public sealed class MasterHubDeviceHandle : IDisposable
             Debug.WriteLine($"[SECURITY] Zablokowano niebezpieczny rozkaz HID Feature Report: ID=0x{report[0]:X2}, CMD=0x{report[1]:X2}");
             return -1;
         }
+
+        if (FeatureSink != null) return FeatureSink(report);
 
         lock (_writeLock)
         {

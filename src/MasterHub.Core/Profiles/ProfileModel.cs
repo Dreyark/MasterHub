@@ -63,6 +63,14 @@ public class KeyAssignmentModel
     public KeyStyleModel? Style { get; set; }
 
     public string CustomTitle { get; set; } = "";
+
+    /// <summary>
+    /// The user typed <see cref="CustomTitle"/> on a plugin key, so it wins over the title the plugin sets. Missing in older profiles: their
+    /// titles may have been written by the plugin itself.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool TitleTypedByUser { get; set; }
+
     public string CustomSubtitle { get; set; } = "";
     public string BackgroundColorHex { get; set; } = "";
     public string TextColorHex { get; set; } = "";
@@ -159,6 +167,9 @@ public class RollerAssignmentModel
 {
     public int Index { get; set; }
     public RollerActionType Action { get; set; } = RollerActionType.None;
+
+    /// <summary>The name of the mixer source for ObsSourceVolume / StreamlabsSourceVolume.</summary>
+    public string Parameter { get; set; } = "";
     public string ColorHex { get; set; } = "#000000";
     public int Brightness { get; set; } = 0;
 }
@@ -197,7 +208,7 @@ public class KnobAssignmentModel
     public int Brightness { get; set; } = 100; // 0..100
     public int Speed { get; set; } = 50; // 0..100
 
-    /// <summary>T-17 i: the turn jobs of RotateAction = Modes ("MasterVolume, ScrollVertical, MediaTrack").</summary>
+    /// <summary>T-17 i: the turn jobs of RotateAction = Modes ("MasterVolume, ScrollVertical, MediaTrack"), or the mixer source of ObsSourceVolume / StreamlabsSourceVolume.</summary>
     public string RotateModes { get; set; } = "";
 }
 
@@ -217,7 +228,7 @@ public class DialAssignmentModel
     public string? ImagePath { get; set; }
     public string DisplayWidget { get; set; } = "Image"; // "Image", "Clock", "CpuDial", "Volume"
 
-    /// <summary>T-17 i: the turn jobs of RotateAction = Modes.</summary>
+    /// <summary>T-17 i: the turn jobs of RotateAction = Modes, or the mixer source of ObsSourceVolume / StreamlabsSourceVolume.</summary>
     public string RotateModes { get; set; } = "";
 }
 
@@ -299,7 +310,9 @@ public class KeyFolderModel
 public enum DeckWallpaperMode
 {
     PerKey = 0,
-    PanoramicDeck = 1
+    PanoramicDeck = 1,
+    /// <summary>A moving scene behind the keys (T-23), see <see cref="DeckSceneModel"/>.</summary>
+    Scene = 2
 }
 
 public class KeyPageModel : INotifyPropertyChanged
@@ -318,6 +331,10 @@ public class KeyPageModel : INotifyPropertyChanged
     public int PanoramicWallpaperScale { get; set; } = 100;
     public int PanoramicWallpaperOffsetX { get; set; } = 0;
     public int PanoramicWallpaperOffsetY { get; set; } = 0;
+
+    /// <summary>The scene behind the keys when <see cref="WallpaperMode"/> is <see cref="DeckWallpaperMode.Scene"/> (T-23).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DeckSceneModel? Scene { get; set; }
 
     [JsonIgnore]
     public bool IsSelected
@@ -393,6 +410,10 @@ public class ProfileModel
     public int PanoramicWallpaperScale { get; set; } = 100;
     public int PanoramicWallpaperOffsetX { get; set; } = 0;
     public int PanoramicWallpaperOffsetY { get; set; } = 0;
+
+    /// <summary>The scene behind the keys when <see cref="WallpaperMode"/> is <see cref="DeckWallpaperMode.Scene"/> (T-23).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DeckSceneModel? Scene { get; set; }
 
     public List<KeyAssignmentModel> Keys { get; set; } = new();
     public List<SliderAssignmentModel> Sliders { get; set; } = new();

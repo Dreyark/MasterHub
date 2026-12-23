@@ -154,7 +154,9 @@ public partial class PluginCatalogViewModel : ObservableObject
             Dispatcher.UIThread.Post(() =>
             {
                 item.IsInstalling = false;
-                StatusMessage = string.Format(MasterHub.Core.Localization.LocalizationService.Instance.GetString("Error_Generic", "Error: {0}"), ex.Message);
+                StatusMessage = ex is PluginInUseException inUse
+                    ? PluginTexts.InUse(inUse)
+                    : string.Format(MasterHub.Core.Localization.LocalizationService.Instance.GetString("Error_Generic", "Error: {0}"), ex.Message);
             });
         }
     }

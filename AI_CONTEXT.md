@@ -66,13 +66,13 @@ d:\MasterHub\
     │   ├── Status\                        # T-25: StatusBoard (6 shared states, in memory), AgentTracker (Claude Code sessions, only the project folder name), StatusRequests (validation of POST /api/state and /api/agent)
     │   ├── Api\                           # LocalApiServer (loopback HTTP + bearer token), ProfileValidator (T-04); Client\ = LocalApiClient, ApiConnection (reads api-port/api-token), ProfileResolver, Doctor – shared by the CLI (T-24) and later the MCP server
     │   ├── Apps\                          # IInstalledAppsService (Start menu, Store, Steam, Epic, GOG), RunningApps (T-36)
-    │   ├── Audio\                         # IAudioService, WindowsAudioService (WASAPI / CSCore); Soundboard.cs + NAudioSoundOutput.cs = ISoundboardService (play modes, device|file voices, 30 s idle close, Media Foundation decoding, T-14)
+    │   ├── Audio\                         # IAudioService, WindowsAudioService (WASAPI / CSCore); Soundboard.cs + NAudioSoundOutput.cs = ISoundboardService (play modes, device|file voices, 30 s idle close, Media Foundation decoding + NVorbis for .ogg, T-14)
     │   ├── Dialogs\                       # IConfirmDialogService: awaitable in-app confirmations (T-03)
     │   ├── Editing\                       # KeyEditing (move / swap / paste look), EditHistory (undo / redo, T-06)
     │   ├── LiveValues\                    # ILiveValueService, JSON path, ICS schedule, Open-Meteo, token / command stores (T-11)
     │   ├── Looks\                         # KeyLookEvaluator ("When" rules as layers, hysteresis), LabelTokens, LookDemand (T-12)
     │   ├── Timers\                        # DeckTimer (pure state machine, injected clock), ITimerService keyed by profile + page + key (T-13)
-    │   ├── Devices\                       # IMasterHubManager, MasterHubManager (lifecycle, hotplug, polling), SentKeyImages (T-30: an unchanged key picture is not re-sent; cleared on connect/standby/rotation/panoramic), DeckLinkStatus (T-34 #13: "Connecting…" grace after start)
+    │   ├── Devices\                       # MasterHubManager.Pause.cs (pause / hand back), SilentModules (30 s back-off for a module that does not answer), IMasterHubManager, MasterHubManager (lifecycle, hotplug, polling), SentKeyImages (T-30: an unchanged key picture is not re-sent; cleared on connect/standby/rotation/panoramic), DeckLinkStatus (T-34 #13: "Connecting…" grace after start)
     │   ├── Integrations\                  # Third-party integrations
     │   │   ├── Discord\                   # Discord Local IPC RPC (Mute, Deafen, Camera, Go Live, PTT, Voice Channel)
     │   │   ├── HomeAssistant\             # Home Assistant REST & bidirectional WebSocket event client
@@ -97,7 +97,7 @@ d:\MasterHub\
     │   │   ├── Auto\                      # Assistant (T-37, opt-in): AssistSettings(+Store), AppUsageService (time in front), PressCounter, AutoProfileService (switched-off profiles, offered once), NudgeService (3 rules), ModuleSketch
     │   │   └── Backup\                    # BackupService (snapshots/restore), ProfileMigrator (schema version, T-02)
     │   ├── Razer\                         # IRazerService, RazerService (Universal 90-byte HID mouse driver)
-    │   ├── Rendering\                     # ButtonImageRenderer (Feedback: failure corner T-07, hold bar T-03), KeyFrame (key shape: picture = full LCD, colour/text = rounded card; glyph fallback for CJK in Text.cs), WindowsAppIconExtractor, SvgRasterizer, AnimatedKeyRenderer; Icons\ = IconLibrary (Lucide, gz resource, T-21a), IconFiles (tinted SVG → media store)
+    │   ├── Rendering\                     # Scenes\ (DeckScene: living deck, T-23), TimerRing, ButtonImageRenderer (Feedback: failure corner T-07, hold bar T-03), KeyFrame (key shape: picture = full LCD, colour/text = rounded card; glyph fallback for CJK in Text.cs), WindowsAppIconExtractor, SvgRasterizer, AnimatedKeyRenderer; Icons\ = IconLibrary (Lucide, gz resource, T-21a), IconFiles (tinted SVG → media store)
     │   ├── Notices\                       # NoticeCenter: banners in the window (T-34 #8)
     │   ├── Diagnostics\                   # AppLog (ring buffer for the Logs page), OutboundCallCounter (calls per host, T-34 #5); T-29: ModuleTest + ModuleHolds, DiagnosticsService (hardware journal, report), ReportRedactor, SystemChecks (shared with `doctor`)
     │   ├── Profiles\Check\                # ProfileCheck + SystemProfileCheckEnvironment: what a profile points at that this PC lacks (T-34 #9)

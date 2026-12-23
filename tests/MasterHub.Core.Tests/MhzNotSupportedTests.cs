@@ -61,8 +61,38 @@ public class MhzNotSupportedTests
 
         var key = p.Pages[0].Keys[0];
         Assert.Equal(DeckActionType.MultiAction, key.Action);
-        Assert.Single(key.MultiActions!);
+        Assert.Equal(DeckActionType.Screenshot, Assert.Single(MultiActionPlan.Parse(key.ActionParameter)).Action);
         Assert.Equal("Not supported (steps): weird-step, other-step", key.CustomSubtitle);
+    }
+
+    [Fact]
+    public void Multi_action_steps_are_stored_where_the_deck_reads_them()
+    {
+        var p = Import("{\"id\":0,\"btnFunc\":\"multi-tasking\",\"actionList\":[" +
+                       "{\"btnFunc\":\"web-url\",\"url\":\"example.com\"},{\"btnFunc\":\"text\",\"content\":\"Hello\\nthere\",\"afterEnter\":true},{\"btnFunc\":\"screen-capture\"}]}");
+
+        var steps = MultiActionPlan.Parse(p.Pages[0].Keys[0].ActionParameter);
+
+        Assert.Equal(new[]
+        {
+            (DeckActionType.OpenWebsite, "https://example.com", 280),
+            (DeckActionType.TextPaste, "Hello", 0),
+            (DeckActionType.Hotkey, "Enter", 0),
+            (DeckActionType.TextPaste, "there", 0),
+            (DeckActionType.Hotkey, "Enter", 280),
+            (DeckActionType.Screenshot, "", 0)
+        }, steps.Select(s => (s.Action, s.Parameter, s.DelayMs)));
+    }
+
+    [Fact]
+    public void A_step_that_cannot_be_stored_is_named_and_not_cut_in_half()
+    {
+        var p = Import("{\"id\":0,\"btnFunc\":\"multi-tasking\",\"title\":\"Combo\",\"actionList\":[" +
+                       "{\"btnFunc\":\"text\",\"content\":\"a;calc.exe\"},{\"btnFunc\":\"screen-capture\"}]}");
+
+        var key = p.Pages[0].Keys[0];
+        Assert.Equal(DeckActionType.Screenshot, Assert.Single(MultiActionPlan.Parse(key.ActionParameter)).Action);
+        Assert.Equal("Not supported (steps): text", key.CustomSubtitle);
     }
 
     [Fact]

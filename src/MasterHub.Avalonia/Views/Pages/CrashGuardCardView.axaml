@@ -23,6 +23,16 @@
                 </Grid>
             </Border>
 
+            <Border Classes="statusBadgeCard" Padding="14,10">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="{loc:Loc Exit_HandBackTitle}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBlock Text="{loc:Loc Exit_HandBackDesc}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding HandDeckBackOnExit, Mode=TwoWay}" OnContent="" OffContent="" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
             <TextBlock Text="{Binding LastCrashText}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
         </StackPanel>
     </Border>

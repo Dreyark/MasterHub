@@ -93,12 +93,13 @@ public class SoundboardTests
     [InlineData("", SoundProblem.NoFile)]
     [InlineData("   ", SoundProblem.NoFile)]
     [InlineData(null, SoundProblem.NoFile)]
-    [InlineData(@"C:\x\clip.ogg", SoundProblem.UnsupportedType)]     // OGG needs its own decoder
+    [InlineData(@"C:\x\clip.mid", SoundProblem.UnsupportedType)]
     [InlineData(@"C:\x\clip.txt", SoundProblem.UnsupportedType)]
     [InlineData(@"C:\x\clip", SoundProblem.UnsupportedType)]
     [InlineData(@"C:\x\clip.MP3", SoundProblem.None)]
     [InlineData(@"C:\x\clip.wav", SoundProblem.None)]
     [InlineData(@"C:\x\clip.flac", SoundProblem.None)]
+    [InlineData(@"C:\x\clip.ogg", SoundProblem.None)]
     public void Check_ValidatesBeforeAnythingStarts(string? path, SoundProblem expected) =>
         Assert.Equal(expected, SoundFiles.Check(path, _ => true));
 
@@ -114,7 +115,7 @@ public class SoundboardTests
         var (board, factory) = Create();
 
         Assert.Equal(SoundProblem.NoFile, board.Play(Sound("")).Problem);
-        Assert.Equal(SoundProblem.UnsupportedType, board.Play(Sound("a.ogg")).Problem);
+        Assert.Equal(SoundProblem.UnsupportedType, board.Play(Sound("a.mid")).Problem);
         Assert.Empty(factory.Opened);                              // a bad file never touches the audio device
     }
 

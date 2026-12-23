@@ -48,12 +48,14 @@ public partial class CanvasViewModel
                 PanoramicWallpaperOffsetY = 0;
             }
 
+            LoadScene(DeckWallpaperMode.PanoramicDeck, null);   // the wallpaper takes the place of a scene
             WallpaperMode = DeckWallpaperMode.PanoramicDeck;
             PanoramicWallpaperPath = stored;
             PanoramicWallpaperFitMode = fitMode;
             SavePanoramaToProfile();
             SyncPanoramicWallpaperStateToKeys();
             RestartPanorama();
+            ApplySceneLights();
         }
         catch (Exception ex)
         {
@@ -107,6 +109,7 @@ public partial class CanvasViewModel
         profile.PanoramicWallpaperScale = PanoramicWallpaperScale;
         profile.PanoramicWallpaperOffsetX = PanoramicWallpaperOffsetX;
         profile.PanoramicWallpaperOffsetY = PanoramicWallpaperOffsetY;
+        profile.Scene = _scene?.Clone();
 
         EnsurePagesInitialized(profile);
         if (CurrentPageIndex >= 0 && CurrentPageIndex < profile.Pages.Count)
@@ -118,6 +121,7 @@ public partial class CanvasViewModel
             page.PanoramicWallpaperScale = PanoramicWallpaperScale;
             page.PanoramicWallpaperOffsetX = PanoramicWallpaperOffsetX;
             page.PanoramicWallpaperOffsetY = PanoramicWallpaperOffsetY;
+            page.Scene = _scene?.Clone();
         }
 
         _profileService.SaveProfile(profile);
@@ -125,6 +129,7 @@ public partial class CanvasViewModel
 
     public void ClearPanoramicWallpaper()
     {
+        LoadScene(DeckWallpaperMode.PerKey, null);
         WallpaperMode = DeckWallpaperMode.PerKey;
         PanoramicWallpaperPath = null;
         PanoramicWallpaperScale = 100;
@@ -154,6 +159,7 @@ public partial class CanvasViewModel
         string path = PanoramicWallpaperPath!;
         string fit = PanoramicWallpaperFitMode;
         int scale = PanoramicWallpaperScale, x = PanoramicWallpaperOffsetX, y = PanoramicWallpaperOffsetY;
+        bool portrait = IsPortraitLayout;
         int version = ++_panoramaVersion;
         PreparePanoramaPreview(path);
 
@@ -163,17 +169,17 @@ public partial class CanvasViewModel
             _panelHoldsWallpaper = true;
             _panoramaAdjusting = false;
             for (int i = 0; i < Keys.Count; i++) RenderKeyVisual(Keys[i], sendToHardware: false);   // the overlays
-            panorama.SetSource(frames, PanoramaFps);
+            panorama.SetSource(frames, PanoramaFps, portrait);
         }
 
         if (!inBackground && !PanoramaMedia.IsMoving(path))
         {
-            Show(PanoramaMedia.ExtractFrames(path, fit, scale, x, y));   // a still picture is quick
+            Show(PanoramaMedia.ExtractFrames(path, fit, scale, x, y, portrait: portrait));   // a still picture is quick
             return;
         }
 
         // a GIF or a video takes a moment to decode, and after a drag nothing should stall: not on the UI thread
-        Task.Run(() => PanoramaMedia.ExtractFrames(path, fit, scale, x, y)).ContinueWith(t =>
+        Task.Run(() => PanoramaMedia.ExtractFrames(path, fit, scale, x, y, portrait: portrait)).ContinueWith(t =>
         {
             if (t.IsCompletedSuccessfully) Dispatcher.UIThread.Post(() => Show(t.Result));
         }, TaskScheduler.Default);
@@ -187,9 +193,11 @@ public partial class CanvasViewModel
             int version = _panoramaVersion;
             Dispatcher.UIThread.Post(() =>
             {
-                if (version == _panoramaVersion && !_panoramaAdjusting && key < Keys.Count && IsPanoramicWallpaperActive) Keys[key].SetRenderedJpeg(jpeg);
+                if (version == _panoramaVersion && !_panoramaAdjusting && key < Keys.Count && IsPanelComposed) Keys[key].SetRenderedJpeg(jpeg);
             });
-        });
+        },
+        isWatched: () => !_isUiSuspended || _deviceService.IsKeypadConnected,
+        wantsPreview: () => !_isUiSuspended);
 
     /// <summary>
     /// What a key puts on the wallpaper: nothing for an empty key (the wallpaper shows through), its own picture when it has one (that replaces its
@@ -203,7 +211,8 @@ public partial class CanvasViewModel
                        key.AppliedLook.Title != null || key.AppliedLook.Subtitle != null || key.TimerTitleOverride != null;
         if (!key.HasAction && !hasText && !key.HasKeyStyle) return null;
 
-        return ButtonImageRenderer.RenderOverlayPng(renderCustom);
+        byte[] overlay = ButtonImageRenderer.RenderOverlayPng(renderCustom);
+        return key.TimerRing is { } ring ? ButtonImageRenderer.WithTimerRing(overlay, ring, key.RenderTextColorHex) : overlay;
     }
 
     private void OnStandbyForPanorama(bool standby)

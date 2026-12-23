@@ -253,9 +253,8 @@ public class VlcService : IVlcService
     public async Task<bool> ToggleFullscreenAsync(CancellationToken ct = default)
     {
         bool success = await SendVlcCommandAsync("fullscreen", ct).ConfigureAwait(false);
-        if (!success && _settings.FallbackToDesktopHotkeys)
+        if (!success && _settings.FallbackToDesktopHotkeys && await _systemControl.SendHotkeyToAppAsync("vlc", "F", ct).ConfigureAwait(false))
         {
-            _systemControl.SendHotkey("F");
             IsFullscreen = !IsFullscreen;
             NotifyPlaybackChanged();
             return true;

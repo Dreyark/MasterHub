@@ -88,8 +88,8 @@ public sealed class SoundException : Exception
 
 public static class SoundFiles
 {
-    /// <summary>What Media Foundation reads on Windows 10+. OGG is not on the list: it needs a decoder of its own (a licence decision).</summary>
-    public static readonly IReadOnlyList<string> SupportedExtensions = new[] { ".wav", ".mp3", ".m4a", ".aac", ".wma", ".flac" };
+    /// <summary>What Media Foundation reads on Windows 10+, and Ogg Vorbis (NVorbis).</summary>
+    public static readonly IReadOnlyList<string> SupportedExtensions = new[] { ".wav", ".mp3", ".m4a", ".aac", ".wma", ".flac", ".ogg" };
 
     /// <summary>Checks a file before anything is started (empty, type, exists) so the reason can be shown to the user.</summary>
     public static SoundProblem Check(string? path, Func<string, bool>? exists = null)

@@ -4,6 +4,7 @@ using Avalonia.Headless.XUnit;
 using MasterHub.Avalonia.Services;
 using MasterHub.Avalonia.ViewModels.Pages;
 using MasterHub.Core.Dialogs;
+using MasterHub.Core.Integrations.StreamDeck;
 using MasterHub.Core.Notices;
 using MasterHub.Core.Rendering.Icons;
 
@@ -39,6 +40,19 @@ public sealed class OpenFileUiTests : IDisposable
         confirm.Accept();
         await accepted;
         Assert.Contains("InstallPluginPackageAsync", fake.Calls);
+    }
+
+    [AvaloniaFact]
+    public async Task AnUpdateOfAPluginInUse_IsNotCalledAWrongFile()
+    {
+        var (host, log) = LiveProxy<IStreamDeckPluginHost>.Create();
+        log.Values["InstallPluginPackageAsync"] = Task.FromException<StreamDeckInstalledPlugin?>(new PluginInUseException("Clock"));
+        var page = new ActionStorePageViewModel(streamDeckHost: host);   // no dialog service: every question is answered with yes
+
+        await page.OpenPluginFileAsync(Path.Combine(_dir, "Clock.streamDeckPlugin"));
+
+        Assert.Contains("Clock", page.StatusMessage);
+        Assert.Equal(PluginTexts.InUse(new PluginInUseException("Clock")), page.StatusMessage);
     }
 
     [AvaloniaFact]

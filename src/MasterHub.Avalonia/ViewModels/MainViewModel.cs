@@ -170,7 +170,7 @@ public partial class MainViewModel : ObservableObject
         _settings.Backups.Restored += () =>
         {
             _profiles.RefreshProfiles();
-            ApplyProfileToCanvas(_profileService.GetActiveProfile());
+            Canvas.ApplyProfile(_profileService.GetActiveProfile(), saveCurrent: false);   // the deck still shows what the backup just replaced
             Quarantine.Refresh();
         };
         ApplyProfileToCanvas(_profileService.GetActiveProfile());
@@ -192,7 +192,7 @@ public partial class MainViewModel : ObservableObject
 
     private void ApplyProfileToCanvas(ProfileModel? profile)
     {
-        Canvas.ApplyProfile(profile);
+        Canvas.SwitchToProfile(profile);
     }
 
     private readonly MasterHub.Core.Devices.DeckLinkStatus _link = new();
@@ -210,6 +210,8 @@ public partial class MainViewModel : ObservableObject
             {
                 MasterHub.Core.Devices.DeckLinkPhase.Connected => loc.GetString("Common_Connected", "POŁĄCZONO"),
                 MasterHub.Core.Devices.DeckLinkPhase.Connecting => loc.GetString("Common_Connecting", "ŁĄCZENIE…"),
+                MasterHub.Core.Devices.DeckLinkPhase.Unresponsive => loc.GetString("Common_ModuleSilent", "Module not responding"),
+                MasterHub.Core.Devices.DeckLinkPhase.Paused => loc.GetString("Common_DeckPaused", "Deck paused"),
                 _ => loc.GetString("Common_Disconnected", "ODŁĄCZONO")
             };
         }
@@ -218,7 +220,8 @@ public partial class MainViewModel : ObservableObject
     public string ConnectionStatusColor => _linkPhase switch
     {
         MasterHub.Core.Devices.DeckLinkPhase.Connected => "#00E5A3",
-        MasterHub.Core.Devices.DeckLinkPhase.Connecting => "#FBBF24",
+        MasterHub.Core.Devices.DeckLinkPhase.Connecting or MasterHub.Core.Devices.DeckLinkPhase.Unresponsive => "#FBBF24",
+        MasterHub.Core.Devices.DeckLinkPhase.Paused => "#94A3B8",
         _ => "#FF5252"
     };
 
@@ -228,7 +231,9 @@ public partial class MainViewModel : ObservableObject
                             _deviceService.IsSliderConnected ||
                             _deviceService.IsRollerConnected ||
                             _deviceService.IsBaseConnected;
-        _linkPhase = _link.Evaluate(IsDeviceConnected);
+        var silent = _deviceService.UnresponsiveModules;
+        _linkPhase = _link.Evaluate(IsDeviceConnected, _deviceService.IsPaused, silent is { Count: > 0 });
+        if (silent != null) ReportSilentModules(silent);
         OnPropertyChanged(nameof(LinkPhase));
         OnPropertyChanged(nameof(ConnectionStatusText));
         OnPropertyChanged(nameof(ConnectionStatusColor));
@@ -243,4 +248,18 @@ public partial class MainViewModel : ObservableObject
     }
 
     private bool _graceCheckScheduled;
+    private readonly HashSet<string> _reportedSilent = new();
+
+    /// <summary>One banner for each module that stopped answering; the same one again only after it had answered or was taken off.</summary>
+    private void ReportSilentModules(IReadOnlyList<string> silent)
+    {
+        _reportedSilent.IntersectWith(silent);
+        foreach (string name in silent)
+        {
+            if (!_reportedSilent.Add(name)) continue;
+            string text = MasterHub.Core.Localization.LocalizationService.Instance.GetString("Notice_ModuleSilent",
+                "{0} does not respond. Take the module off the base and put it back.");
+            Canvas.Notices.Post(MasterHub.Core.Notices.NoticeLevel.Error, string.Format(text, name), "silent:" + name);
+        }
+    }
 }

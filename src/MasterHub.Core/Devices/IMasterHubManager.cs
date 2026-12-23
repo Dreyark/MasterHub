@@ -22,6 +22,13 @@ public interface IMasterHubManager : IDisposable
     bool IsStandby { get; }
     byte CurrentBrightness { get; }
 
+    // Pause (T-34 #19), modules that do not answer (T-34 #13), what stays on the deck after the app (T-35 #5)
+    bool IsPaused { get; }
+    IReadOnlyList<string> UnresponsiveModules { get; }
+    bool HandBackOnExit { get; set; }
+    void PauseDeck();
+    void ResumeDeck();
+
     // Device inventory & input states
     List<DeviceInfo> ConnectedDevices { get; }
     IReadOnlyList<bool> CurrentKeyStates { get; }

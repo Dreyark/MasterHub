@@ -164,7 +164,8 @@ public partial class CanvasViewModel : ObservableObject, IDisposable
         }
     }
 
-    public void RefreshAllKeyVisuals()
+    /// <param name="sendToHardware">The deck was turned: every key shows another key's picture now.</param>
+    public void RefreshAllKeyVisuals(bool sendToHardware = false)
     {
         Dispatcher.UIThread.Post(() =>
         {
@@ -174,9 +175,15 @@ public partial class CanvasViewModel : ObservableObject, IDisposable
                 return;
             }
 
+            if (IsSceneActive)
+            {
+                StartScene();
+                return;
+            }
+
             for (int i = 0; i < Keys.Count; i++)
             {
-                RenderKeyVisual(Keys[i], sendToHardware: false);
+                RenderKeyVisual(Keys[i], sendToHardware);
             }
         });
     }

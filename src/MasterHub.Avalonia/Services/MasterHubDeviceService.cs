@@ -22,6 +22,8 @@ public class MasterHubDeviceService : IMasterHubDeviceService
     public bool IsDialConnected => _manager.IsDialConnected;
     public bool IsStandby => _manager.IsStandby;
     public byte CurrentBrightness => _manager.CurrentBrightness;
+    public bool IsPaused => _manager.IsPaused;
+    public IReadOnlyList<string> UnresponsiveModules => _manager.UnresponsiveModules;
 
     public DeckOrientation HardwareBaseOrientation => _manager.HardwareBaseOrientation;
     public DeckRotationAngle EffectiveRotationAngle => _manager.EffectiveRotationAngle;
@@ -149,8 +151,17 @@ public class MasterHubDeviceService : IMasterHubDeviceService
         _manager.SetKeypadBrightness(brightness);
     }
 
+    public System.Threading.Tasks.Task SetPausedAsync(bool paused) =>
+        System.Threading.Tasks.Task.Run(paused ? _manager.PauseDeck : _manager.ResumeDeck);
+
     public void ToggleStandby()
     {
+        if (_manager.IsPaused)
+        {
+            _ = SetPausedAsync(false);   // "wake up" on a paused deck takes it back
+            return;
+        }
+
         if (_manager.IsStandby)
         {
             _manager.WakeUp();

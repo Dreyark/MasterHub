@@ -35,11 +35,49 @@ namespace MasterHub.Avalonia.ViewModels.Canvas;
 public partial class CanvasViewModel
 {
 
+    /// <summary>The profile and the page (or folder) the plugin keys on the deck belong to: the same place on another page is another key.</summary>
+    private string _streamDeckScope = "";
+
+    private void EnterStreamDeckScope(ProfileModel profile)
+    {
+        string? page = CurrentPageIndex >= 0 && CurrentPageIndex < (profile.Pages?.Count ?? 0) ? profile.Pages![CurrentPageIndex].Id : null;
+        _streamDeckScope = $"{profile.Id}|{(IsInsideFolder ? $"folder:{CurrentFolderId}" : $"page:{page}")}";
+        if (_streamDeckPluginHost != null) _streamDeckPluginHost.KeyScope = _streamDeckScope;
+    }
+
+    /// <summary>Names one plugin key: what a plugin sent for it (picture, title, state) is not shown on another one.</summary>
+    private string StreamDeckInstanceOf(KeyItemViewModel key) =>
+        key.AssignedAction != DeckActionType.StreamDeckPluginAction ? "" : $"{_streamDeckScope}|{key.StreamDeckPluginUuid}|{key.StreamDeckActionUuid}";
+
+    /// <summary>A plugin action was just put on a key: it starts without the title, picture and settings of the one that was there before.</summary>
+    public void BeginStreamDeckKey(KeyItemViewModel key)
+    {
+        key.ShowPluginInstance("");
+        key.ShowPluginInstance(StreamDeckInstanceOf(key));
+        _streamDeckPluginHost?.ForgetKey(key.Index, key.StreamDeckPluginUuid, key.StreamDeckActionUuid);
+    }
+
     public async Task SendStreamDeckWillAppearAsync(KeyItemViewModel key)
     {
         if (_streamDeckPluginHost == null || string.IsNullOrEmpty(key.StreamDeckPluginUuid)) return;
+
+        string instance = StreamDeckInstanceOf(key);
         await _streamDeckPluginHost.StartPluginAsync(key.StreamDeckPluginUuid);
+        if (instance != StreamDeckInstanceOf(key)) return;   // starting the plugin took a while and the deck shows something else by now
+
         await _streamDeckPluginHost.SendWillAppearAsync(key.Index, key.StreamDeckPluginUuid, key.StreamDeckActionUuid, key.StreamDeckSettingsJson);
+    }
+
+    /// <summary>Runs what a plugin asked for one of its keys on the UI thread, unless that key has left the deck by then.</summary>
+    private void OnPluginKey(int keyIndex, Action<KeyItemViewModel> run)
+    {
+        int view = _pageRenderVersion;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (view != _pageRenderVersion || keyIndex < 0 || keyIndex >= Keys.Count) return;
+            var key = Keys[keyIndex];
+            if (key.AssignedAction == DeckActionType.StreamDeckPluginAction) run(key);
+        });
     }
 
     public async Task SendStreamDeckWillDisappearAsync(int keyIndex, string pluginUuid, string actionUuid)
@@ -68,116 +106,60 @@ public partial class CanvasViewModel
 
     private void OnStreamDeckKeyImageUpdated(int keyIndex, byte[] jpegBytes)
     {
-        Dispatcher.UIThread.Post(() =>
+        OnPluginKey(keyIndex, key =>
         {
-            if (keyIndex >= 0 && keyIndex < Keys.Count)
-            {
-                var key = Keys[keyIndex];
-                if (key.AssignedAction == DeckActionType.StreamDeckPluginAction)
-                {
-                    key.SetPluginDynamicImage(jpegBytes);
-                    RenderKeyVisual(key, sendToHardware: true);
-                }
-            }
+            key.SetPluginDynamicImage(jpegBytes);
+            RenderKeyVisual(key, sendToHardware: true);
         });
     }
 
-    private void OnStreamDeckKeyTitleUpdated(int keyIndex, string title)
+    /// <summary>The plugin's own title is shown, but never saved: a title the user typed stays the user's (<see cref="KeyItemViewModel.LabelTitle"/>).</summary>
+    private void OnStreamDeckKeyTitleUpdated(int keyIndex, string? title)
     {
-        Dispatcher.UIThread.Post(() =>
+        OnPluginKey(keyIndex, key =>
         {
-            if (keyIndex >= 0 && keyIndex < Keys.Count)
-            {
-                var key = Keys[keyIndex];
-                if (key.AssignedAction == DeckActionType.StreamDeckPluginAction)
-                {
-                    key.CustomTitle = title;
-                    RenderKeyVisual(key, sendToHardware: true);
-                }
-            }
+            if (key.PluginTitle == title) return;
+            key.PluginTitle = title;
+            RenderKeyVisual(key, sendToHardware: true);
         });
     }
 
     private void OnStreamDeckKeyStateUpdated(int keyIndex, int state)
     {
-        Dispatcher.UIThread.Post(() =>
+        OnPluginKey(keyIndex, key =>
         {
-            if (keyIndex >= 0 && keyIndex < Keys.Count)
-            {
-                var key = Keys[keyIndex];
-                if (key.AssignedAction == DeckActionType.StreamDeckPluginAction)
-                {
-                    // T-31 d: any number of states – each with its own manifest picture
-                    key.PluginStateIndex = state;
-                    key.PluginStateImagePath = _streamDeckPluginHost?.GetStateImagePath(keyIndex);
-                    key.IsActiveToggleState = (state != 0);
-                    RenderKeyVisual(key, sendToHardware: true);
-                }
-            }
+            // T-31 d: any number of states – each with its own manifest picture
+            key.PluginStateIndex = state;
+            key.PluginStateImagePath = _streamDeckPluginHost?.GetStateImagePath(keyIndex);
+            key.IsActiveToggleState = (state != 0);
+            RenderKeyVisual(key, sendToHardware: true);
         });
     }
 
-    private void OnStreamDeckKeyAlertRequested(int keyIndex)
-    {
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (keyIndex >= 0 && keyIndex < Keys.Count)
-            {
-                var key = Keys[keyIndex];
-                if (key.AssignedAction == DeckActionType.StreamDeckPluginAction)
-                {
-                    key.IsStreamDeckAlert = true;
-                    RenderKeyVisual(key, sendToHardware: true);
-                    Task.Delay(1500).ContinueWith(_ =>
-                    {
-                        Dispatcher.UIThread.Post(() =>
-                        {
-                            key.IsStreamDeckAlert = false;
-                            RenderKeyVisual(key, sendToHardware: true);
-                        });
-                    });
-                }
-            }
-        });
-    }
+    private void OnStreamDeckKeyAlertRequested(int keyIndex) => ShowForAMoment(keyIndex, (key, shown) => key.IsStreamDeckAlert = shown);
 
-    private void OnStreamDeckKeyOkRequested(int keyIndex)
+    private void OnStreamDeckKeyOkRequested(int keyIndex) => ShowForAMoment(keyIndex, (key, shown) => key.IsStreamDeckOk = shown);
+
+    private void ShowForAMoment(int keyIndex, Action<KeyItemViewModel, bool> show)
     {
-        Dispatcher.UIThread.Post(() =>
+        OnPluginKey(keyIndex, key =>
         {
-            if (keyIndex >= 0 && keyIndex < Keys.Count)
+            show(key, true);
+            RenderKeyVisual(key, sendToHardware: true);
+            Task.Delay(1500).ContinueWith(_ => OnPluginKey(keyIndex, later =>
             {
-                var key = Keys[keyIndex];
-                if (key.AssignedAction == DeckActionType.StreamDeckPluginAction)
-                {
-                    key.IsStreamDeckOk = true;
-                    RenderKeyVisual(key, sendToHardware: true);
-                    Task.Delay(1500).ContinueWith(_ =>
-                    {
-                        Dispatcher.UIThread.Post(() =>
-                        {
-                            key.IsStreamDeckOk = false;
-                            RenderKeyVisual(key, sendToHardware: true);
-                        });
-                    });
-                }
-            }
+                show(later, false);
+                RenderKeyVisual(later, sendToHardware: true);
+            }));
         });
     }
 
     private void OnStreamDeckKeySettingsUpdated(int keyIndex, string settingsJson)
     {
-        Dispatcher.UIThread.Post(() =>
+        OnPluginKey(keyIndex, key =>
         {
-            if (keyIndex >= 0 && keyIndex < Keys.Count)
-            {
-                var key = Keys[keyIndex];
-                if (key.AssignedAction == DeckActionType.StreamDeckPluginAction)
-                {
-                    key.StreamDeckSettingsJson = settingsJson;
-                    ScheduleAutoSave();
-                }
-            }
+            key.StreamDeckSettingsJson = settingsJson;
+            ScheduleAutoSave();
         });
     }
 
@@ -193,7 +175,7 @@ public partial class CanvasViewModel
             {
                 DeselectAll();
                 _profileService.SetActiveProfile(targetProf.Id);
-                ApplyProfile(targetProf);
+                SwitchToProfile(targetProf);
             }
         });
     }

@@ -114,7 +114,8 @@ public partial class InspectorViewModel : ObservableObject, System.IDisposable
                         Canvas.SelectedKey.StreamDeckPluginUuid = item.StreamDeckPluginUuid ?? "";
                         Canvas.SelectedKey.StreamDeckActionUuid = item.StreamDeckActionUuid ?? "";
                         Canvas.SelectedKey.StreamDeckSettingsJson = "{}";
-                        Canvas.SelectedKey.SetPluginDynamicImage(null);
+                        Canvas.SelectedKey.TitleTypedByUser = false;
+                        Canvas.BeginStreamDeckKey(Canvas.SelectedKey);
                         if (!string.IsNullOrEmpty(item.IconImagePath))
                         {
                             Canvas.SelectedKey.ImagePath = item.IconImagePath;

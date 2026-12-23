@@ -6,6 +6,11 @@ namespace MasterHub.Avalonia.ViewModels.Pages;
 /// <summary>Localised words for plugin compatibility (T-31 e/f): the badge and one line per reason.</summary>
 public static class PluginTexts
 {
+    public static string InUse(PluginInUseException problem) => string.Format(
+        LocalizationService.Instance.GetString("Store_InstallInUse",
+            "\"{0}\" could not be installed now: its files are in use by another program. A version that was installed before is kept. Try again in a moment."),
+        problem.PluginName);
+
     public static string Verdict(PluginVerdict verdict)
     {
         var loc = LocalizationService.Instance;

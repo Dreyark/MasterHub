@@ -8,6 +8,7 @@ MasterHub is MIT licensed (see `LICENSE`). It uses these packages, each under it
 | CommunityToolkit.Mvvm | MIT |
 | Microsoft.Extensions.DependencyInjection, Microsoft.Win32.SystemEvents, System.Management, System.Security.Cryptography.ProtectedData | MIT |
 | NAudio.Wasapi | MIT |
+| NVorbis | MIT, Copyright (c) 2020 Andrew Ward |
 | SIPSorcery | BSD-3-Clause (with additional attribution terms, see its repository) |
 | SkiaSharp | MIT |
 | Svg.Skia | MIT |

@@ -766,13 +766,18 @@ public partial class ProfileService : IProfileService
     public ProfileModel PrepareImport(ProfileModel imported)
     {
         try { Backups.CreateSnapshot("before-import"); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        return MakeImportable(imported);
+    }
 
+    private ProfileModel MakeImportable(ProfileModel imported)
+    {
         // Ochrona bezpieczeństwa: importowany profil nie może nadpisać ani wstrzyknąć obcych poświadczeń
         imported.ObsPassword = null;
         imported.TwitchOAuthToken = null;
         imported.YouTubeApiKey = null;
         imported.StreamlabsApiToken = null;
         imported.DiscordAccessToken = null;
+        Packages.ProfilePaths.ClearTokenNames(imported);   // a token stored on this PC is never sent to an address somebody else chose
 
         var existing = GetAllProfiles();
         bool idCollision = existing.Any(p => p.Id == imported.Id);
@@ -815,7 +820,7 @@ public partial class ProfileService : IProfileService
         return imported;
     }
 
-    public ProfileModel ImportProfileFromFile(string filePath)
+    public IReadOnlyList<ProfileModel> ReadProfileFile(string filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
             throw new FileNotFoundException($"Plik profilu '{filePath}' nie został odnaleziony.");
@@ -825,22 +830,25 @@ public partial class ProfileService : IProfileService
             var importedList = CoolerMasterMhzImporter.Import(filePath);
             if (importedList.Count == 0)
                 throw new InvalidOperationException("Plik .mhz nie zawiera żadnego poprawnego profilu MasterHUB.");
-
-            try { Backups.CreateSnapshot("before-import"); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
-            var existing = GetAllProfiles();
-            foreach (var prof in importedList)
-            {
-                if (!IsSafeProfileId(prof.Id) || existing.Any(p => p.Id == prof.Id))
-                {
-                    prof.Id = Guid.NewGuid().ToString("N");
-                }
-                SaveProfile(prof);
-            }
-            return importedList[0];
+            return importedList;
         }
 
         string json = File.ReadAllText(filePath);
-        return ImportProfileFromJson(json);
+        if (string.IsNullOrWhiteSpace(json)) throw new InvalidOperationException("Zawartość JSON profilu jest pusta.");
+        return new[]
+        {
+            JsonSerializer.Deserialize<ProfileModel>(json, _jsonOptions)
+                ?? throw new InvalidOperationException("Nie udało się odczytać profilu z formatu JSON.")
+        };
+    }
+
+    public ProfileModel ImportProfiles(IReadOnlyList<ProfileModel> profiles)
+    {
+        if (profiles == null || profiles.Count == 0) throw new ArgumentException("There is no profile to import.", nameof(profiles));
+
+        try { Backups.CreateSnapshot("before-import"); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
+        foreach (var profile in profiles) SaveProfile(MakeImportable(profile));
+        return profiles[0];
     }
 
     public HomeAssistantSettingsModel GetHomeAssistantSettings() => _homeAssistantSettings;

@@ -114,7 +114,7 @@ public static class SoundMessages
         return problem switch
         {
             SoundProblem.NoFile => loc.GetString("Sound_NoFile", "No sound file chosen yet."),
-            SoundProblem.UnsupportedType => loc.GetString("Sound_Unsupported", "This file type is not supported. Use WAV, MP3, M4A, AAC, WMA or FLAC."),
+            SoundProblem.UnsupportedType => loc.GetString("Sound_Unsupported", "This file type is not supported. Use WAV, MP3, M4A, AAC, WMA, FLAC or OGG."),
             SoundProblem.FileMissing => string.Format(loc.GetString("Sound_Missing", "The sound file was not found: {0}"), file),
             SoundProblem.DeviceMissing => string.Format(loc.GetString("Sound_DeviceMissing", "The output device \"{0}\" is not connected."), AudioDeviceNames.Normalize(device)),
             SoundProblem.PlaybackFailed => loc.GetString("Sound_Failed", "The sound could not be played."),

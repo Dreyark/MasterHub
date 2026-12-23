@@ -74,6 +74,36 @@ public sealed class SettingsKeepOtherCardsTests : IDisposable
         Assert.Contains("template:gaming", reloaded.Assist.Offered);
     }
 
+    [AvaloniaTheory]
+    [InlineData("my-client", "refresh")]     // only another setting was changed: still signed in
+    [InlineData("other-client", "")]         // the sign-in was made for another client ID and is of no use to this one
+    public void SavingTheSpotifyCard_KeepsTheSignIn(string clientId, string expected)
+    {
+        var profiles = new ProfileService(_dir, new SecretProtectionService());
+        profiles.SaveSpotifySettings(new SpotifySettingsModel { ClientId = "my-client", AccessToken = "access", RefreshToken = "refresh", TokenExpiresAtUtc = DateTime.UtcNow.AddHours(1) });
+        profiles.SaveHomeAssistantSettings(new HomeAssistantSettingsModel { StatusPollIntervalSeconds = 30 });
+        var device = F<IMasterHubDeviceService>();
+        var canvas = new CanvasViewModel(device, F<IKeyRenderer>(), F<IAnimatedKeyRenderer>(), F<ISystemControlService>(),
+            F<IAudioService>(), F<IRazerService>(), F<IWootingService>(), F<ISystemMonitorService>(), F<INowPlayingService>(),
+            F<IObsService>(), F<IDiscordService>(), F<ITeamsService>(), F<ITwitchService>(), F<IKickService>(), F<IJetKvmService>(),
+            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IYouTubeService>(), F<IStreamlabsService>(), profiles);
+        var settings = new SettingsPageViewModel(device, canvas, F<IDiscordService>(), F<IObsService>(), F<ITwitchService>(),
+            F<IKickService>(), F<IJetKvmService>(), F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(),
+            F<IHomeAssistantService>(), profiles, F<ISystemControlService>(), F<IStartupService>());
+
+        settings.SpotifyClientId = clientId;
+        settings.SpotifyFallbackToDesktopHotkeys = false;
+        settings.SaveSpotifySettings();
+        settings.SaveHomeAssistantSettings();
+
+        var saved = new ProfileService(_dir, new SecretProtectionService());
+        Assert.Equal(clientId, saved.GetSpotifySettings().ClientId);
+        Assert.False(saved.GetSpotifySettings().FallbackToDesktopHotkeys);
+        Assert.Equal(expected, saved.GetSpotifySettings().RefreshToken);
+        Assert.Equal(expected.Length > 0, saved.GetSpotifySettings().AccessToken == "access");
+        Assert.Equal(30, saved.GetHomeAssistantSettings().StatusPollIntervalSeconds);
+    }
+
     /// <summary>T-34 #11: "Make a language file" writes the English template where the status line says.</summary>
     [AvaloniaFact]
     public void MakeLanguageFile_WritesTheTemplate_AndSaysWhere()

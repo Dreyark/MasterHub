@@ -93,10 +93,13 @@ public partial class MasterHubManager : IDiagnosticsHardware
         _keyImages.Clear();   // the screens show test colours: whatever the app sends next has to go out
     }
 
-    /// <summary>Queues a light command of the app; dropped while a test holds that module.</summary>
+    /// <summary>
+    /// Queues a light command of the app; dropped while a test holds that module and while the deck sleeps (the app sends the
+    /// lights of its profile again after every wake-up).
+    /// </summary>
     private void Led(LedCommand command)
     {
-        if (_holds.IsHeld(ModuleOf(command.Device))) return;
+        if (_isStandby || _holds.IsHeld(ModuleOf(command.Device))) return;
         _leds.Submit(command);
     }
 

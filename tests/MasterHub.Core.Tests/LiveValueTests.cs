@@ -187,6 +187,52 @@ public sealed class LiveValueTests : IDisposable
         Assert.Equal(3, IcsSchedule.Occurrences(until[0], until[0].StartAt.AddDays(-1), until[0].StartAt.AddDays(30)).Count());
     }
 
+    [Theory]
+    // the examples of RFC 5545 and what calendars write for "second Tuesday", "last working day", "every weekday"
+    [InlineData("20260113", "FREQ=MONTHLY;BYDAY=2TU", "20260113 20260210 20260310 20260414")]
+    [InlineData("20260130", "FREQ=MONTHLY;BYDAY=-1FR", "20260130 20260227 20260327 20260424")]
+    [InlineData("20260113", "FREQ=MONTHLY;INTERVAL=2;BYDAY=TU;BYSETPOS=2", "20260113 20260310 20260512 20260714")]
+    [InlineData("20260130", "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1", "20260130 20260227 20260331 20260430")]
+    [InlineData("20260105", "FREQ=MONTHLY;BYDAY=1MO,3MO;COUNT=3", "20260105 20260119 20260202")]
+    [InlineData("20260131", "FREQ=MONTHLY", "20260131 20260331 20260531 20260731")]
+    [InlineData("20260131", "FREQ=MONTHLY;BYMONTHDAY=-1", "20260131 20260228 20260331 20260430")]
+    [InlineData("20260102", "FREQ=MONTHLY;BYMONTHDAY=2,15", "20260102 20260115 20260202 20260215")]
+    [InlineData("20260213", "FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13", "20260213 20260313 20261113 20270813")]
+    [InlineData("20261126", "FREQ=YEARLY;BYMONTH=11;BYDAY=4TH", "20261126 20271125 20281123 20291122")]
+    [InlineData("20260115", "FREQ=YEARLY;BYMONTH=1,7;BYMONTHDAY=15", "20260115 20260715 20270115 20270715")]
+    [InlineData("20240229", "FREQ=YEARLY", "20240229 20280229 20320229 20360229")]
+    [InlineData("20260518", "FREQ=YEARLY;BYDAY=20MO", "20260518 20270517 20280515 20290514")]
+    [InlineData("20260109", "FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR", "20260109 20260112 20260113 20260114")]
+    [InlineData("20260107", "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE", "20260107 20260119 20260121 20260202")]
+    [InlineData("20260107", "FREQ=WEEKLY", "20260107 20260114 20260121 20260128")]
+    [InlineData("20260107", "FREQ=YEARLY;BYWEEKNO=2;BYDAY=WE", "20260107")]     // not known: only the date that is certain
+    [InlineData("20260107", "FREQ=HOURLY", "20260107")]
+    [InlineData("20260107", "FREQ=MONTHLY;BYDAY=XX", "20260107")]
+    public void Ics_RepeatRules_FallOnTheRightDays(string first, string rule, string expected)
+    {
+        var e = IcsParser.Parse(Ics($"BEGIN:VEVENT\r\nUID:r\r\nDTSTART:{first}T100000\r\nDTEND:{first}T103000\r\nSUMMARY:R\r\nRRULE:{rule}\r\nEND:VEVENT"))[0];
+
+        var days = IcsSchedule.Occurrences(e, e.StartAt.AddDays(-1), e.StartAt.AddYears(30)).Take(4).ToList();
+
+        Assert.Equal(expected, string.Join(' ', days.Select(d => d.ToString("yyyyMMdd"))));
+        Assert.All(days, d => Assert.Equal(TimeSpan.FromHours(10), d.TimeOfDay));
+    }
+
+    [Theory]
+    [InlineData("FREQ=YEARLY;INTERVAL=2147483647")]
+    [InlineData("FREQ=DAILY;INTERVAL=2147483647")]
+    [InlineData("FREQ=MONTHLY;BYDAY=5MO;BYMONTH=2")]
+    [InlineData("FREQ=MONTHLY;BYMONTHDAY=31;BYMONTH=2")]   // never happens again
+    public void Ics_OddRules_EndInsteadOfFailing(string rule)
+    {
+        var e = IcsParser.Parse(Ics($"BEGIN:VEVENT\r\nUID:r\r\nDTSTART:20260105T100000\r\nDTEND:20260105T103000\r\nSUMMARY:R\r\nRRULE:{rule}\r\nEND:VEVENT"))[0];
+
+        var days = IcsSchedule.Occurrences(e, e.StartAt.AddDays(-1), DateTimeOffset.MaxValue.AddDays(-2)).Take(100).ToList();
+
+        Assert.True(days.Count <= 100);
+        Assert.Equal(days.Order(), days);
+    }
+
     [Fact]
     public void Ics_MovedAndCancelledOccurrences_UseTheOverrides()
     {

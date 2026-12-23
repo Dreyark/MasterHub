@@ -86,6 +86,7 @@ public partial class CanvasViewModel
         _isApplyingProfile = true;
 
         _animatedKeyRenderer.StopAllAnimations();
+        ReleaseHeldKeys();
         Interlocked.Increment(ref _pageRenderVersion);
 
         foreach (var key in Keys)
@@ -95,6 +96,7 @@ public partial class CanvasViewModel
                 _ = _streamDeckPluginHost?.SendWillDisappearAsync(key.Index, key.StreamDeckPluginUuid, key.StreamDeckActionUuid);
             }
         }
+        EnterStreamDeckScope(profile);   // from here on the plugin keys are those of the new view
 
         try
         {
@@ -114,6 +116,10 @@ public partial class CanvasViewModel
                     {
                         targetKey.ActionParameter = k.ConditionalAction.ToParameterString();
                     }
+                    if (k.Action == DeckActionType.MultiAction && k.MultiActions != null && string.IsNullOrWhiteSpace(targetKey.ActionParameter))
+                    {
+                        targetKey.ActionParameter = MultiActionPlan.ToParameter(k.MultiActions);   // a .mhz imported by an older version
+                    }
                     targetKey.PressMode = k.PressMode;
                     targetKey.SkipPowerConfirmation = k.SkipPowerConfirmation;
                     targetKey.MutePressMode = k.MutePressMode;
@@ -126,6 +132,7 @@ public partial class CanvasViewModel
                     targetKey.LoadStyle(k.Style);
                     targetKey.StateMode = k.StateMode;
                     targetKey.CustomTitle = k.CustomTitle ?? "";
+                    targetKey.TitleTypedByUser = k.TitleTypedByUser;
                     targetKey.CustomSubtitle = k.CustomSubtitle ?? "";
                     targetKey.ActiveCustomTitle = k.ActiveCustomTitle ?? "";
                     targetKey.ActiveCustomSubtitle = k.ActiveCustomSubtitle ?? "";
@@ -176,10 +183,15 @@ public partial class CanvasViewModel
                     targetKey.StreamDeckPluginUuid = k.StreamDeckPluginUuid ?? "";
                     targetKey.StreamDeckActionUuid = k.StreamDeckActionUuid ?? "";
                     targetKey.StreamDeckSettingsJson = k.StreamDeckSettingsJson ?? "";
+                    targetKey.ShowPluginInstance(StreamDeckInstanceOf(targetKey));
 
                     if (targetKey.AssignedAction == DeckActionType.StreamDeckPluginAction && !string.IsNullOrEmpty(targetKey.StreamDeckPluginUuid))
                     {
                         _ = SendStreamDeckWillAppearAsync(targetKey);
+                    }
+                    if (ReportedState(targetKey.AssignedAction) is { } reported)
+                    {
+                        targetKey.IsActiveToggleState = reported;   // not what the key in this place showed on the page before
                     }
                     if (targetKey.AssignedAction == DeckActionType.JetKvmPowerStatus ||
                         targetKey.AssignedAction == DeckActionType.JetKvmPowerShort)
@@ -269,6 +281,7 @@ public partial class CanvasViewModel
             PanoramicWallpaperScale = Math.Clamp(!IsInsideFolder ? (onPage ? page!.PanoramicWallpaperScale : profile.PanoramicWallpaperScale) : 100, 20, 400);
             PanoramicWallpaperOffsetX = Math.Clamp(!IsInsideFolder ? (onPage ? page!.PanoramicWallpaperOffsetX : profile.PanoramicWallpaperOffsetX) : 0, -100, 100);
             PanoramicWallpaperOffsetY = Math.Clamp(!IsInsideFolder ? (onPage ? page!.PanoramicWallpaperOffsetY : profile.PanoramicWallpaperOffsetY) : 0, -100, 100);
+            LoadScene(effectiveWallpaperMode, page?.Scene ?? profile.Scene);
             WallpaperMode = effectiveWallpaperMode;
             PanoramicWallpaperPath = effectiveWallpaperPath;
             PanoramicWallpaperFitMode = effectiveFitMode;
@@ -282,6 +295,10 @@ public partial class CanvasViewModel
             {
                 RestartPanorama();   // the wallpaper (still or moving) with the keys' text laid over it
             }
+            else if (IsSceneActive)
+            {
+                StartScene();
+            }
             else
             {
                 StopPanorama();
@@ -292,6 +309,7 @@ public partial class CanvasViewModel
                 }
             }
 
+            ApplySceneLights();
             OnPropertyChanged(nameof(SelectedKey));
             NotifyMultiSelection();   // the highlights went away with the reload
         }
@@ -301,6 +319,17 @@ public partial class CanvasViewModel
         }
 
         UpdateMonitoringDemand();   // nowy widok decka = nowy zestaw wyświetlanych metryk
+    }
+
+    /// <summary>
+    /// Puts a saved profile on the deck. What the deck shows now is saved first and the profile is read after that, so a copy that was
+    /// read earlier (the list on the Profiles page) cannot bring back, and then save, an older version of it.
+    /// </summary>
+    public void SwitchToProfile(ProfileModel? profile)
+    {
+        if (profile == null) return;
+        if (_hasLoadedProfile) SaveCurrentStateToActiveProfile();
+        ApplyProfile(_profileService.GetAllProfiles().FirstOrDefault(p => p.Id == profile.Id) ?? profile, saveCurrent: false);
     }
 
     public void ApplyProfile(ProfileModel? profile, bool saveCurrent = true)
@@ -329,6 +358,7 @@ public partial class CanvasViewModel
 
         try
         {
+            ForgetControlClicks();
             LoadCurrentViewKeys(profile);
 
             foreach (var s in profile.Sliders)
@@ -351,6 +381,7 @@ public partial class CanvasViewModel
                 {
                     var targetRoller = Rollers[r.Index];
                     targetRoller.AssignedAction = r.Action;
+                    targetRoller.Parameter = r.Parameter ?? "";
                     if (!string.IsNullOrEmpty(r.ColorHex)) targetRoller.ColorHex = r.ColorHex;
                     targetRoller.Brightness = (byte)Math.Clamp(r.Brightness, 0, 100);
                 }

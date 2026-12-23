@@ -142,7 +142,8 @@ public static class RollerModes
 {
     public const int MinModes = 2, MaxModes = 4;
 
-    /// <summary>The modes from text (<c>MasterVolume, ScrollVertical, MediaTrack</c>); unknown names, <c>None</c> and <c>Modes</c> are dropped.</summary>
+    /// <summary>The modes from text (<c>MasterVolume, ScrollVertical, MediaTrack</c>); unknown names, <c>None</c>,
+    /// <c>Modes</c> and the jobs that need a name of their own (a mixer source) are dropped.</summary>
     public static IReadOnlyList<Actions.RollerActionType> Parse(string? text)
     {
         var list = new List<Actions.RollerActionType>();
@@ -150,7 +151,7 @@ public static class RollerModes
         {
             if (Enum.TryParse(raw.Trim(), true, out Actions.RollerActionType a) && Enum.IsDefined(a) && !int.TryParse(raw.Trim(), out _) &&
                 a is not (Actions.RollerActionType.None or Actions.RollerActionType.Modes or Actions.RollerActionType.WindowsSensitivity) &&
-                !list.Contains(a))
+                !Actions.RollerActionTypes.NeedsSource(a) && !list.Contains(a))
                 list.Add(a);
             if (list.Count == MaxModes) break;
         }

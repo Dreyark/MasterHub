@@ -38,7 +38,8 @@ public partial class ProfilesPageViewModel
     private async Task CheckProfile(ProfileItemViewModel? item)
     {
         if (item == null) return;
-        await RunCheckAsync(item.Profile);
+        // read again: the profile may have been edited since this list was filled
+        await RunCheckAsync(_profileService.GetAllProfiles().FirstOrDefault(p => p.Id == item.Id) ?? item.Profile);
     }
 
     [RelayCommand]
@@ -54,7 +55,8 @@ public partial class ProfilesPageViewModel
             var env = CheckEnvironmentFactory != null
                 ? await CheckEnvironmentFactory()
                 : await ProfileCheckEnvironments.FromServicesAsync(App.Services);
-            findings = ProfileCheck.Run(profile, env);
+            // off the window's thread: a path on a network drive that is not there can take a minute to answer
+            findings = await Task.Run(() => ProfileCheck.Run(profile, env));
         }
         catch
         {

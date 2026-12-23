@@ -336,14 +336,7 @@ public class VoicemodService : IVoicemodService
             if (ok) return true;
         }
 
-        if (_settings.FallbackToDesktopHotkeys)
-        {
-            IsVoiceChangerEnabled = !IsVoiceChangerEnabled;
-            NotifyStateChanged();
-            return true;
-        }
-
-        return false;
+        return false;   // only Voicemod itself can do it, and it is not connected
     }
 
     public async Task<bool> ToggleHearMyVoiceAsync(CancellationToken ct = default)
@@ -352,13 +345,6 @@ public class VoicemodService : IVoicemodService
         {
             bool ok = await SendJsonMessageAsync("toggleHearMyVoice", null, ct).ConfigureAwait(false);
             if (ok) return true;
-        }
-
-        if (_settings.FallbackToDesktopHotkeys)
-        {
-            IsHearMyVoiceEnabled = !IsHearMyVoiceEnabled;
-            NotifyStateChanged();
-            return true;
         }
 
         return false;
@@ -372,16 +358,10 @@ public class VoicemodService : IVoicemodService
             if (ok) return true;
         }
 
-        if (_settings.FallbackToDesktopHotkeys)
+        // the microphone of Windows can be muted without Voicemod
+        if (_settings.FallbackToDesktopHotkeys && _audioService != null)
         {
-            if (_audioService != null)
-            {
-                IsMicMuted = _audioService.ToggleMasterRecordingMute();
-            }
-            else
-            {
-                IsMicMuted = !IsMicMuted;
-            }
+            IsMicMuted = _audioService.ToggleMasterRecordingMute();
             NotifyStateChanged();
             return true;
         }
@@ -405,13 +385,6 @@ public class VoicemodService : IVoicemodService
             if (ok) return true;
         }
 
-        if (_settings.FallbackToDesktopHotkeys)
-        {
-            IsBackgroundEffectsEnabled = !IsBackgroundEffectsEnabled;
-            NotifyStateChanged();
-            return true;
-        }
-
         return false;
     }
 
@@ -432,9 +405,7 @@ public class VoicemodService : IVoicemodService
             }
         }
 
-        IsBackgroundEffectsEnabled = enabled;
-        NotifyStateChanged();
-        return true;
+        return false;
     }
 
     public async Task<IReadOnlyList<VoicemodVoiceItem>> GetVoicesAsync(CancellationToken ct = default)

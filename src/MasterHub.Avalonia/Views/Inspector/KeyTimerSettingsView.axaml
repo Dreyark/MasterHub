@@ -35,6 +35,9 @@
                       IsChecked="{Binding AutoStartNextPhase, Mode=TwoWay}" Content="{loc:Loc Timer_AutoStart}" />
         </StackPanel>
 
+        <CheckBox DataContext="{Binding TimerEditor}" x:DataType="vm:TimerEditor"
+                  IsChecked="{Binding ShowRing, Mode=TwoWay}" Content="{loc:Loc Timer_ShowRing}" />
+
         <!-- Miganie i dźwięk po dzwonku (stoper nie dzwoni) -->
         <StackPanel IsVisible="{Binding !IsStopwatchTimer}">
             <StackPanel Spacing="6" DataContext="{Binding TimerEditor}" x:DataType="vm:TimerEditor">

@@ -56,6 +56,28 @@ public sealed class SoundPipelineTests : IDisposable
         Assert.InRange(samples.Max(), 0.4f, 0.6f);
     }
 
+    /// <summary>The tone is 0.48 s of a mono 440 Hz sine at 22.05 kHz, amplitude 0.5.</summary>
+    [Fact]
+    public void AnOggFile_IsPlayedLikeAnyOther_AndABrokenOneIsRefused()
+    {
+        string file = Path.Combine(_dir, "tone.OGG");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Assets", "tone.ogg"), file);
+        Assert.Equal(SoundProblem.None, SoundFiles.Check(file));
+
+        var voice = SoundPipeline.Open(file, 48000, gain: 1f);
+        var samples = ReadAll(voice);
+
+        Assert.Equal((2, 48000), (voice.WaveFormat.Channels, voice.WaveFormat.SampleRate));
+        Assert.InRange(samples.Length, 45000, 47000);
+        Assert.InRange(samples.Max(), 0.4f, 0.6f);
+        File.Delete(file);   // the decoder let go of the file at the end of the sound
+
+        string broken = Path.Combine(_dir, "broken.ogg");
+        File.WriteAllText(broken, "this is no sound");
+        Assert.Equal(SoundProblem.PlaybackFailed, Assert.Throws<SoundException>(() => SoundPipeline.Open(broken, 48000, 1f)).Problem);
+        File.Delete(broken);
+    }
+
     [Fact]
     public void Volume_ScalesTheSamples_AndCanLiftAboveTheFile()
     {

@@ -23,6 +23,7 @@ public sealed partial class CrashGuardCardViewModel : ObservableObject
 
         _loading = true;
         RestartAfterCrash = _profiles.GetAppSettings().RestartAfterCrash;
+        HandDeckBackOnExit = _profiles.GetAppSettings().HandDeckBackOnExit;
         _loading = false;
 
         var last = _reports.Load();
@@ -33,6 +34,20 @@ public sealed partial class CrashGuardCardViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _restartAfterCrash;
+
+    /// <summary>After closing the app the deck shows its own animation instead of staying dark (T-35 #5).</summary>
+    [ObservableProperty]
+    private bool _handDeckBackOnExit;
+
+    partial void OnHandDeckBackOnExitChanged(bool value)
+    {
+        if (_loading) return;
+
+        var settings = _profiles.GetAppSettings();
+        if (settings.HandDeckBackOnExit == value) return;
+        settings.HandDeckBackOnExit = value;
+        _profiles.SaveAppSettings(settings);
+    }
 
     /// <summary>When the last crash was (from the report), or that there was none.</summary>
     public string LastCrashText { get; }

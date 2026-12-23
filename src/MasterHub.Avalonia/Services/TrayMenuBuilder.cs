@@ -23,11 +23,14 @@ public sealed class TrayMenuBuilder
     private readonly Func<string, string, string> _text;
     private readonly MasterHub.Core.Updates.IUpdateService? _updates;
     private readonly Action<string> _openUrl;
+    private readonly IMasterHubDeviceService? _deck;
 
     public TrayMenuBuilder(IProfileService? profiles, Action<string>? activateProfile, IStartupService? startup,
         Action<string>? openFolder = null, Func<string, string, string>? text = null,
-        MasterHub.Core.Updates.IUpdateService? updates = null, Action<string>? openUrl = null)
+        MasterHub.Core.Updates.IUpdateService? updates = null, Action<string>? openUrl = null,
+        IMasterHubDeviceService? deck = null)
     {
+        _deck = deck;
         _profiles = profiles;
         _activateProfile = activateProfile;
         _startup = startup;
@@ -46,6 +49,7 @@ public sealed class TrayMenuBuilder
     {
         if (_updates != null) menu.Add(BuildUpdateItem());
         if (_profiles != null && _activateProfile != null) menu.Add(BuildProfilesItem());
+        if (_deck != null) menu.Add(BuildPauseItem());
         if (_startup != null) menu.Add(BuildAutostartItem());
         menu.Add(BuildFolderItem());
     }
@@ -118,6 +122,22 @@ public sealed class TrayMenuBuilder
             item.Command = new RelayCommand(() => _activateProfile!(id));
             submenu.Items.Add(item);
         }
+    }
+
+    // ── pause ───────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>"Pause deck": the deck goes back to its own firmware (so another program can use it) until the entry is clicked again.</summary>
+    private NativeMenuItem BuildPauseItem()
+    {
+        var item = new NativeMenuItem(_text("Tray_PauseDeck", "Pause deck")) { ToggleType = MenuItemToggleType.CheckBox, IsChecked = _deck!.IsPaused };
+        item.Command = new AsyncRelayCommand(async () =>
+        {
+            await _deck.SetPausedAsync(!_deck.IsPaused);
+            item.IsChecked = _deck.IsPaused;
+        });
+        // it can also be woken up in the window
+        _deck.StandbyStateChanged += _ => item.IsChecked = _deck.IsPaused;
+        return item;
     }
 
     // ── autostart ───────────────────────────────────────────────────────────────────────────

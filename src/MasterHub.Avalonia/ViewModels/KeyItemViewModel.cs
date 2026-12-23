@@ -172,6 +172,9 @@ public partial class KeyItemViewModel : ObservableObject, IDisposable
     public Action<string, string>? ApplyPanoramicWallpaperRequested { get; set; }
     public Action? ClearPanoramicWallpaperRequested { get; set; }
 
+    /// <summary>The living deck (T-23); the same one for every key.</summary>
+    public Inspector.DeckSceneViewModel? SceneEditor { get; set; }
+
     public void RequestApplyPanoramicWallpaper(string path, string fitMode = "Cover")
     {
         ApplyPanoramicWallpaperRequested?.Invoke(path, fitMode);

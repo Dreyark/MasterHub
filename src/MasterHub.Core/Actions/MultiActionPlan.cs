@@ -57,6 +57,14 @@ public static class MultiActionPlan
         return steps.Take(MaxSteps).ToList();
     }
 
+    /// <summary>The steps as the text a key stores (the opposite of <see cref="Parse"/>): each pause follows its step.</summary>
+    public static string ToParameter(IEnumerable<MultiActionStepModel> steps) =>
+        string.Join(';', steps.Where(s => s != null && Allowed(s.Action)).Select(s =>
+            (string.IsNullOrEmpty(s.Parameter) ? s.Action.ToString() : $"{s.Action}|{s.Parameter}") + (s.DelayMs > 0 ? $";delay:{ClampDelay(s.DelayMs)}" : "")));
+
+    /// <summary>Whether a step survives being written as text (<c>;</c> and a line break separate steps).</summary>
+    public static bool CanWrite(string? parameter) => parameter == null || parameter.IndexOfAny(new[] { ';', '\n', '\r' }) < 0;
+
     private static bool Allowed(DeckActionType action) =>
         action is not (DeckActionType.None or DeckActionType.MultiAction or DeckActionType.MultiState or DeckActionType.Delay);
 

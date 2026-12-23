@@ -173,6 +173,7 @@ public class SmallActionsTests
     {
         Assert.Equal(new[] { RollerActionType.MasterVolume, RollerActionType.ScrollVertical, RollerActionType.MediaTrack },
             RollerModes.Parse("MasterVolume, scrollvertical; MediaTrack|Nonsense|Modes"));
+        Assert.Empty(RollerModes.Parse("MasterVolume, ObsSourceVolume"));   // a mixer source needs a name, which a mode cannot hold
         Assert.Empty(RollerModes.Parse("MasterVolume"));   // one job is not a mode switch
         Assert.Equal(4, RollerModes.Parse("MasterVolume,ScrollVertical,ScrollHorizontal,MediaTrack,DeckBrightness").Count);
         Assert.Equal(0, RollerModes.Next(2, 3));

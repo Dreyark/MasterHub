@@ -439,6 +439,23 @@ public sealed class LocalApiTests : IDisposable
     }
 
     [Fact]
+    public void ATurnThatMovesAMixerSource_NeedsItsName_OnEveryTurningControl()
+    {
+        Assert.Contains("mixer", string.Join("\n", ProfileValidator.Validate(new[] { new ControlChange { Control = "knobs.1", Action = "ObsSourceVolume" } }).Errors));
+
+        var profile = new ProfileModel();
+        var changes = new[] { "knobs.1", "rollers.0", "dial" }.Select(c => new ControlChange { Control = c, Action = "ObsSourceVolume", Parameter = "Mic/Aux" }).ToArray();
+        Assert.Empty(ProfileValidator.Validate(changes).Errors);
+        ProfileValidator.Apply(profile, changes);
+        Assert.Equal("Mic/Aux", profile.Knobs.Single(k => k.Index == 1).RotateModes);
+        Assert.Equal("Mic/Aux", profile.Rollers.Single(r => r.Index == 0).Parameter);
+        Assert.Equal("Mic/Aux", profile.Dial.RotateModes);
+
+        ProfileValidator.Apply(profile, new[] { new ControlChange { Control = "rollers.0", Action = "MasterVolume" } });
+        Assert.Equal("", profile.Rollers.Single(r => r.Index == 0).Parameter);
+    }
+
+    [Fact]
     public void AMixerFader_NeedsTheNameOfItsSource()
     {
         Assert.Contains("mixer", string.Join("\n", ProfileValidator.Validate(new[] { new ControlChange { Control = "faders.1", Action = "ObsSource" } }).Errors));

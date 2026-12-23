@@ -139,6 +139,9 @@ public partial class KnobItemViewModel : ObservableObject, IDisposable
     /// <summary>T-17 i: the inspector shows the modes field only for a "Modes" control.</summary>
     public bool IsModesAction => RotateAction == RollerActionType.Modes;
 
+    /// <summary>The turn moves a source of a mixer: the inspector asks for its name (kept in <see cref="RotateModes"/>).</summary>
+    public bool IsSourceAction => RotateAction.NeedsSource();
+
     /// <summary>The mode in use (not saved: a restart begins with the first mode).</summary>
     public int ModeIndex { get; set; }
 
@@ -147,8 +150,16 @@ public partial class KnobItemViewModel : ObservableObject, IDisposable
         get => _rotateAction;
         set
         {
+            bool otherParameter = value.NeedsSource() != _rotateAction.NeedsSource();
             if (SetField(ref _rotateAction, value))
             {
+                if (otherParameter)   // a list of modes is no name of a source, and the other way round
+                {
+                    _rotateModes = "";
+                    ModeIndex = 0;
+                    OnPropertyChanged(nameof(RotateModes));
+                }
+                OnPropertyChanged(nameof(IsSourceAction));
                 OnPropertyChanged(nameof(RotateActionDisplayName));
                 OnPropertyChanged(nameof(HasAction));
                 OnPropertyChanged(nameof(IsModesAction));

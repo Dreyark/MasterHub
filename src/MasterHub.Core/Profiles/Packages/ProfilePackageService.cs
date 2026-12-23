@@ -73,6 +73,16 @@ public static class ProfilePaths
         foreach (var folder in profile.Folders ?? new()) Keys(folder.Keys);
     }
 
+    /// <summary>Forgets which stored token each live-value key sends: the name in somebody else's profile may be the name of a token on this PC.</summary>
+    public static void ClearTokenNames(ProfileModel profile)
+    {
+        var keys = (profile.Keys ?? new())
+            .Concat((profile.Pages ?? new()).SelectMany(p => p.Keys ?? new()))
+            .Concat((profile.Folders ?? new()).SelectMany(f => f.Keys ?? new()));
+        foreach (var key in keys)
+            if (key.LiveValue != null) key.LiveValue.TokenName = "";
+    }
+
     /// <summary>Every distinct non-empty picture path of the profile.</summary>
     public static IReadOnlyList<string> Collect(ProfileModel profile)
     {
@@ -87,7 +97,11 @@ public static class ProfilePaths
 /// <param name="Key">1-based key number.</param>
 /// <param name="Action">What the key does.</param>
 /// <param name="Detail">The path, address or text it would use (shown to the user, never trusted).</param>
-public sealed record ProgramRisk(string Page, int Key, DeckActionType Action, string Detail);
+/// <param name="Control">Which kind of control it is on; for a knob <paramref name="Key"/> is its 1-based number, and knobs and the dial have no page.</param>
+public sealed record ProgramRisk(string Page, int Key, DeckActionType Action, string Detail, RiskControl Control = RiskControl.Key);
+
+/// <summary>The kind of control a <see cref="ProgramRisk"/> is on.</summary>
+public enum RiskControl { Key, Knob, Dial }
 
 /// <summary>A package that was read and checked but not saved yet (so the user can be asked first).</summary>
 public sealed class PackagePreview
@@ -359,20 +373,29 @@ public static class ProgramScanner
     {
         var risks = new List<ProgramRisk>();
 
+        void Gestures(string page, int number, KeyGestures? gestures, RiskControl control)
+        {
+            Check(risks, page, number, gestures?.Hold?.Action ?? DeckActionType.None, gestures?.Hold?.ActionParameter, null, control);
+            Check(risks, page, number, gestures?.Double?.Action ?? DeckActionType.None, gestures?.Double?.ActionParameter, null, control);
+        }
+
         void Keys(string page, IEnumerable<KeyAssignmentModel>? keys)
         {
             if (keys == null) return;
             foreach (var k in keys)
             {
                 Check(risks, page, k.Index + 1, k.Action, k.ActionParameter, k);
-                Check(risks, page, k.Index + 1, k.Gestures?.Hold?.Action ?? DeckActionType.None, k.Gestures?.Hold?.ActionParameter, null);
-                Check(risks, page, k.Index + 1, k.Gestures?.Double?.Action ?? DeckActionType.None, k.Gestures?.Double?.ActionParameter, null);
+                Gestures(page, k.Index + 1, k.Gestures, RiskControl.Key);
 
-                // a live-value key may run a command or call an address with a token
+                // a live-value key may run a command, call an address with a token, or open something when pressed
                 if (k.Action == DeckActionType.LiveValue && k.LiveValue is { } live)
                 {
-                    if (live.Kind == LiveValues.LiveValueSourceKind.Command && !string.IsNullOrWhiteSpace(live.Command))
-                        risks.Add(new ProgramRisk(page, k.Index + 1, k.Action, "command: " + Shorten(live.Command)));
+                    void Live(string what, string value) => risks.Add(new ProgramRisk(page, k.Index + 1, k.Action, what + Shorten(value)));
+
+                    if (live.Kind == LiveValues.LiveValueSourceKind.Command && !string.IsNullOrWhiteSpace(live.Command)) Live("command: ", live.Command);
+                    if (live.Kind is LiveValues.LiveValueSourceKind.WebAddress or LiveValues.LiveValueSourceKind.CalendarNext
+                        && !string.IsNullOrWhiteSpace(live.TokenName) && !string.IsNullOrWhiteSpace(live.Url)) Live("token to: ", live.Url);
+                    if (!string.IsNullOrWhiteSpace(live.PressOpens)) Live("opens: ", live.PressOpens);
                 }
             }
         }
@@ -382,16 +405,32 @@ public static class ProgramScanner
         for (int i = 0; i < (profile.Pages?.Count ?? 0); i++) Keys((i + 1).ToString(), profile.Pages![i].Keys);
 
         foreach (var folder in profile.Folders ?? new()) Keys(folder.Name, folder.Keys);
+
+        foreach (var knob in profile.Knobs ?? new())
+        {
+            Check(risks, "", knob.Index + 1, knob.PressAction, knob.PressActionParameter, null, RiskControl.Knob);
+            Gestures("", knob.Index + 1, knob.Gestures, RiskControl.Knob);
+        }
+        if (profile.Dial is { } dial)
+        {
+            Check(risks, "", 1, dial.PressAction, dial.PressActionParameter, null, RiskControl.Dial);
+            Gestures("", 1, dial.Gestures, RiskControl.Dial);
+        }
         return risks.Distinct().ToList();
     }
 
-    private static void Check(List<ProgramRisk> risks, string page, int key, DeckActionType action, string? parameter, KeyAssignmentModel? legacy)
+    private static void Check(List<ProgramRisk> risks, string page, int key, DeckActionType action, string? parameter, KeyAssignmentModel? legacy,
+        RiskControl control = RiskControl.Key)
     {
         if (!Executing.Contains(action)) return;
 
+        // older files keep a conditional action next to the parameter; the deck reads it from there when the parameter is empty
+        if (action == DeckActionType.ConditionalAction && string.IsNullOrWhiteSpace(parameter)) parameter = legacy?.ConditionalAction?.ToParameterString();
+
         string detail = parameter ?? "";
         if (string.IsNullOrWhiteSpace(detail) && legacy != null)
-            detail = legacy.ApplicationPath ?? legacy.Url ?? legacy.TextContent ?? "";
+            detail = legacy.ApplicationPath ?? legacy.Url ?? legacy.TextContent
+                     ?? (legacy.MultiActions != null ? MultiActionPlan.ToParameter(legacy.MultiActions) : null) ?? "";
 
         if (action == DeckActionType.ConditionalAction)
         {
@@ -408,7 +447,7 @@ public static class ProgramScanner
             detail = string.Join(" / ", runs.Select(i => $"{i.Action}: {i.Parameter}"));
         }
 
-        risks.Add(new ProgramRisk(page, key, action, Shorten(detail)));
+        risks.Add(new ProgramRisk(page, key, action, Shorten(detail), control));
     }
 
     private static string Shorten(string text) => text.Length > 120 ? text[..120] + "…" : text;

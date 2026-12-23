@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MasterHub.Avalonia.ViewModels.Inspector"
+             xmlns:loc="using:MasterHub.Avalonia.Localization"
+             x:Class="MasterHub.Avalonia.Views.Inspector.DeckSceneSettingsView"
+             x:DataType="vm:DeckSceneViewModel">
+
+    <Border Background="{StaticResource CardBgBrush}" CornerRadius="8" Padding="10">
+        <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="{loc:Loc Scene_Title}" Classes="caption" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="pillBtn" Content="{loc:Loc Scene_Off}" Command="{Binding TurnOffCommand}" IsVisible="{Binding IsOn}" />
+            </Grid>
+            <TextBlock Text="{loc:Loc Scene_Desc}" Classes="dim" FontSize="11" TextWrapping="Wrap" />
+
+            <ItemsControl ItemsSource="{Binding Choices}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DeckSceneChoice">
+                        <Button Classes="actionBtn" Classes.tabActive="{Binding IsShown}" Padding="4" Margin="0,0,6,6" Cursor="Hand"
+                                Command="{Binding $parent[ItemsControl].((vm:DeckSceneViewModel)DataContext).PickCommand}" CommandParameter="{Binding}"
+                                ToolTip.Tip="{Binding Name}">
+                            <StackPanel Spacing="3">
+                                <Border CornerRadius="4" ClipToBounds="True">
+                                    <Image Source="{Binding Picture}" Width="88" Height="50" Stretch="UniformToFill" />
+                                </Border>
+                                <TextBlock Text="{Binding Name}" FontSize="10.5" HorizontalAlignment="Center" MaxWidth="88" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel Spacing="6" IsVisible="{Binding IsOn}">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <TextBlock Grid.Column="0" Text="{loc:Loc Scene_Color}" Classes="caption" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="pillBtn" Margin="0,0,6,0" Content="{loc:Loc Scene_OwnColor}"
+                            Command="{Binding ResetColorCommand}" IsVisible="{Binding HasOwnColor}" />
+                    <ColorPicker Grid.Column="2" Color="{Binding Color, Mode=TwoWay}" IsAlphaEnabled="False" />
+                </Grid>
+
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Text="{loc:Loc Scene_Speed}" Classes="caption" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding SpeedLabel}" Classes="dim" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </Grid>
+                <Slider Minimum="25" Maximum="400" Value="{Binding Speed, Mode=TwoWay}" />
+
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Text="{loc:Loc Scene_Density}" Classes="caption" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding DensityLabel}" Classes="dim" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </Grid>
+                <Slider Minimum="25" Maximum="400" Value="{Binding Density, Mode=TwoWay}" />
+
+                <CheckBox Content="{loc:Loc Scene_Ripples}" IsChecked="{Binding Ripples, Mode=TwoWay}" />
+                <CheckBox Content="{loc:Loc Scene_Lights}" IsChecked="{Binding LightsFollow, Mode=TwoWay}" ToolTip.Tip="{loc:Loc Scene_LightsTip}" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -96,9 +96,8 @@ public partial class KeyItemViewModel
         _streamDeckPluginUuid = "";
         _streamDeckActionUuid = "";
         _streamDeckSettingsJson = "";
-        _pluginDynamicImageBytes = null;
-        IsStreamDeckAlert = false;
-        IsStreamDeckOk = false;
+        TitleTypedByUser = false;
+        ShowPluginInstance("");
 
         _cachedBitmap?.Dispose();
         _cachedBitmap = null;
@@ -200,6 +199,7 @@ public partial class KeyItemViewModel
                 ? model.ObsSceneName 
                 : (model.ApplicationPath ?? model.Url ?? model.TextContent ?? (model.HotkeyKeys != null && model.HotkeyKeys.Count > 0 ? string.Join("+", model.HotkeyKeys) : ""))));
         CustomTitle = model.CustomTitle ?? (model.LabelText ?? "");
+        TitleTypedByUser = model.TitleTypedByUser;
         CustomSubtitle = model.CustomSubtitle ?? "";
         ActiveCustomTitle = model.ActiveCustomTitle ?? "";
         ActiveCustomSubtitle = model.ActiveCustomSubtitle ?? "";

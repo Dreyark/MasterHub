@@ -32,9 +32,7 @@ public partial class KeyItemViewModel
         _streamDeckPluginUuid = "";
         _streamDeckActionUuid = "";
         _streamDeckSettingsJson = "";
-        _pluginDynamicImageBytes = null;
-        IsStreamDeckAlert = false;
-        IsStreamDeckOk = false;
+        ShowPluginInstance("");
         ResetStyling();
         OnPropertyChanged(nameof(AssignedAction));
         OnPropertyChanged(nameof(ActionDisplayName));
@@ -64,9 +62,9 @@ public partial class KeyItemViewModel
     {
         get
         {
-            if (IsActiveToggleState && ActiveCustomTitle != null) return ActiveCustomTitle;
+            if (IsActiveToggleState && ActiveCustomTitle != null && !(IsStreamDeckAction && ActiveCustomTitle.Length == 0)) return ActiveCustomTitle;
             if (IsMultiStateAction && string.IsNullOrEmpty(CustomTitle)) return ActionDisplayName;
-            if (CustomTitle != null) return CustomTitle;
+            if (LabelTitle != null) return LabelTitle;
             return GetOriginalActionTitle();
         }
     }

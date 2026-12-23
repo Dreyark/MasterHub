@@ -90,7 +90,31 @@ public class HomeAssistantService : IHomeAssistantService
             return false;
         }
 
-        return await ConnectAsync(_serverUrl, _accessToken, ct).ConfigureAwait(false);
+        if (await ConnectAsync(_serverUrl, _accessToken, ct).ConfigureAwait(false)) return true;
+
+        // Started before the network was up, or while Home Assistant was restarting: keep trying in the background.
+        if (!_isDisposed && !_tokenRejected && _pollTimer == null && _profileService?.GetHomeAssistantSettings().AutoConnect == true)
+        {
+            _nextReconnectUtc = DateTime.UtcNow + ReconnectPause;
+            StartPollingTimer();
+        }
+        return false;
+    }
+
+    /// <summary>Pause between two tries to reach a server that does not answer.</summary>
+    internal TimeSpan ReconnectPause { get; set; } = TimeSpan.FromSeconds(10);
+
+    private DateTime _nextReconnectUtc = DateTime.MinValue;
+
+    /// <summary>The server answered that the token is wrong: trying again would only get this PC banned by it.</summary>
+    private volatile bool _tokenRejected;
+
+    internal bool IsRetrying => _pollTimer != null;
+
+    private bool Accepts(HttpResponseMessage response)
+    {
+        _tokenRejected = response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden;
+        return response.IsSuccessStatusCode;
     }
 
     public async Task<bool> ConnectAsync(string serverUrl, string accessToken, CancellationToken ct = default)
@@ -103,6 +127,7 @@ public class HomeAssistantService : IHomeAssistantService
 
         _serverUrl = serverUrl.Trim().TrimEnd('/');
         _accessToken = accessToken.Trim();
+        _tokenRejected = false;
 
         _httpClient.DefaultRequestHeaders.Clear();
         _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
@@ -110,8 +135,8 @@ public class HomeAssistantService : IHomeAssistantService
         try
         {
             // Sprawdź stan API REST
-            var response = await _httpClient.GetAsync($"{_serverUrl}/api/", ct).ConfigureAwait(false);
-            if (response.IsSuccessStatusCode)
+            using var response = await _httpClient.GetAsync($"{_serverUrl}/api/", ct).ConfigureAwait(false);
+            if (Accepts(response))
             {
                 IsConnected = true;
                 _ = FetchEntitiesAsync(ct);
@@ -370,13 +395,22 @@ public class HomeAssistantService : IHomeAssistantService
                 if (_wsLive && DateTime.UtcNow - _lastFullFetchUtc < TimeSpan.FromSeconds(60)) return;
                 await FetchEntitiesAsync(CancellationToken.None).ConfigureAwait(false);
             }
-            else if (!string.IsNullOrWhiteSpace(_serverUrl) && !string.IsNullOrWhiteSpace(_accessToken))
+            else if (!string.IsNullOrWhiteSpace(_serverUrl) && !string.IsNullOrWhiteSpace(_accessToken) && DateTime.UtcNow >= _nextReconnectUtc)
             {
+                _nextReconnectUtc = DateTime.UtcNow + ReconnectPause;
+                var timer = _pollTimer;
                 using var response = await _httpClient.GetAsync($"{_serverUrl}/api/", CancellationToken.None).ConfigureAwait(false);
-                if (response.IsSuccessStatusCode)
+                if (Accepts(response))
                 {
+                    if (_pollTimer != timer) return;   // disconnected or connected anew by the user while the server was answering
+                    _nextReconnectUtc = DateTime.MinValue;
                     IsConnected = true;
+                    if (_wsReceiveTask is not { IsCompleted: false }) StartWebSocketConnection();
                     await FetchEntitiesAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                else if (_tokenRejected)
+                {
+                    StopPollingTimer();
                 }
             }
         }

@@ -28,6 +28,46 @@ public partial class CanvasViewModel
         };
     }
 
+    /// <summary>What OBS, Twitch or Kick reports for a key with an on/off look; <c>null</c> for any other key.</summary>
+    private bool? ReportedState(DeckActionType action) => action switch
+    {
+        DeckActionType.ObsToggleStream => _obsService.IsStreaming,
+        DeckActionType.ObsToggleRecord => _obsService.IsRecording,
+        DeckActionType.ObsToggleVirtualCam => _obsService.IsVirtualCamActive,
+        DeckActionType.ObsStudioModeToggle => _obsService.IsStudioModeActive,
+        DeckActionType.TwitchChatEmoteOnly => _twitchService.IsEmoteOnly,
+        DeckActionType.TwitchChatSubOnly => _twitchService.IsSubOnly,
+        DeckActionType.TwitchChatSlowMode => _twitchService.IsSlowMode,
+        DeckActionType.KickChatEmoteOnly => _kickService.IsEmoteOnly,
+        DeckActionType.KickChatSubOnly => _kickService.IsSubOnly,
+        DeckActionType.KickChatSlowMode => _kickService.IsSlowMode,
+        _ => null
+    };
+
+    private void OnTwitchSlowModeChanged(bool enabled, int seconds) => ShowReportedState(DeckActionType.TwitchChatSlowMode);
+
+    private void OnKickSlowModeChanged(bool enabled, int seconds) => ShowReportedState(DeckActionType.KickChatSlowMode);
+
+    private void ShowReportedState(DeckActionType action) => global::Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        foreach (var key in Keys)
+        {
+            if (key.AssignedAction != action || ReportedState(action) is not { } on || key.IsActiveToggleState == on) continue;
+            key.IsActiveToggleState = on;
+            RenderKeyVisual(key, sendToHardware: true);
+        }
+    });
+
+    /// <summary>
+    /// Runs an OBS command for a key, connecting first when needed. The key's on/off look follows what OBS reports; a command that did
+    /// not get through marks the key as failed.
+    /// </summary>
+    private void RunObs(KeyItemViewModel key, Func<Task<bool>> command)
+    {
+        async Task<bool> RunAsync() => await EnsureObsConnectedAsync() && await command();
+        Track(key, RunAsync());
+    }
+
     private async Task<bool> EnsureObsConnectedAsync()
     {
         if (!_obsService.IsConnected)
@@ -40,14 +80,11 @@ public partial class CanvasViewModel
 
     private async Task<bool> ToggleShieldModeAsync(KeyItemViewModel key)
     {
+        int view = _pageRenderVersion;
         bool? active = await _twitchService.ToggleShieldModeAsync();
         if (active == null) return false;
 
-        global::Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-        {
-            key.IsActiveToggleState = active.Value;
-            RenderKeyVisual(key, sendToHardware: true);
-        });
+        ShowAnswer(key, view, active.Value);
         return true;
     }
 }

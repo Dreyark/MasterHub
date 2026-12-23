@@ -91,14 +91,8 @@ public sealed partial class StreamlabsService
         if (string.IsNullOrWhiteSpace(name) || !_isConnected) return false;
         name = name.Trim();
 
-        if (!_mixerNames.TryGetValue(name, out var resources))
-        {
-            var sources = await ReadAsync("AudioService", "getSources", cancellationToken).ConfigureAwait(false);
-            var found = new List<string>();
-            await foreach (var (resource, _) in NamedAsync(sources, name, "name", cancellationToken).ConfigureAwait(false)) found.Add(resource);
-            if (found.Count == 0) return Refuse($"[Streamlabs] Nothing called '{name}' was found.");
-            _mixerNames[name] = resources = found.ToArray();
-        }
+        var resources = await MixerResourcesAsync(name, cancellationToken).ConfigureAwait(false);
+        if (resources.Length == 0) return Refuse($"[Streamlabs] Nothing called '{name}' was found.");
 
         double deflection = Math.Clamp(percent, 0, 100) / 100.0;   // the position of the mixer's own fader
         foreach (string resource in resources)
@@ -108,6 +102,37 @@ public sealed partial class StreamlabsService
             return false;
         }
         return true;
+    }
+
+    public async Task<int?> GetVolumeAsync(string name, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(name) || !_isConnected) return null;
+        name = name.Trim();
+
+        var resources = await MixerResourcesAsync(name, cancellationToken).ConfigureAwait(false);
+        if (resources.Length == 0)
+        {
+            Refuse($"[Streamlabs] Nothing called '{name}' was found.");
+            return null;
+        }
+
+        var model = await ReadAsync(resources[0], "getModel", cancellationToken).ConfigureAwait(false);
+        if (model is { ValueKind: JsonValueKind.Object } m && m.TryGetProperty("fader", out var fader) && fader.ValueKind == JsonValueKind.Object &&
+            fader.TryGetProperty("deflection", out var deflection) && deflection.ValueKind == JsonValueKind.Number)
+            return (int)Math.Round(Math.Clamp(deflection.GetDouble(), 0, 1) * 100);
+
+        _mixerNames.TryRemove(name, out _);
+        return null;
+    }
+
+    private async Task<string[]> MixerResourcesAsync(string name, CancellationToken cancellationToken)
+    {
+        if (_mixerNames.TryGetValue(name, out var known)) return known;
+
+        var sources = await ReadAsync("AudioService", "getSources", cancellationToken).ConfigureAwait(false);
+        var found = new List<string>();
+        await foreach (var (resource, _) in NamedAsync(sources, name, "name", cancellationToken).ConfigureAwait(false)) found.Add(resource);
+        return found.Count == 0 ? Array.Empty<string>() : _mixerNames[name] = found.ToArray();
     }
 
     /// <summary>The entries of a list with this name. A list entry normally carries its fields; where it does not, the object is asked for them.</summary>
