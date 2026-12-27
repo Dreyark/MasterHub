@@ -34,7 +34,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
     <PackageReference Include="Avalonia.Controls.ColorPicker" Version="12.2.1" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
     <PackageReference Include="Avalonia.Skia" Version="12.2.1" />
