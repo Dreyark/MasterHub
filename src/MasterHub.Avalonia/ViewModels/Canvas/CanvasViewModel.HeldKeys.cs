@@ -30,6 +30,7 @@ public partial class CanvasViewModel
 
         var key = Keys[keyIndex];
         key.IsPressed = isPressed;
+        if (isPressed) FlashPressedKey(key);
 
         if (key.HasActiveImage || !string.IsNullOrWhiteSpace(key.ActiveCustomTitle) || !string.IsNullOrWhiteSpace(key.ActiveBackgroundColorHex) || key.IsActiveToggleState)
         {

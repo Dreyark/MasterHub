@@ -65,7 +65,7 @@ public sealed class RestartHistory
     private readonly string _path;
 
     public RestartHistory(string? path = null) =>
-        _path = path ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub", "restarts.json");
+        _path = path ?? AppFolder.At("restarts.json");
 
     /// <summary>The restarts within the window that ends at <paramref name="nowUtc"/>.</summary>
     public IReadOnlyList<DateTime> Recent(DateTime nowUtc) => Read().Where(t => nowUtc - t < CrashGuardPolicy.Window).ToList();
@@ -105,7 +105,7 @@ public static class CrashGuardSettings
 {
     public static bool IsRestartEnabled(string? settingsPath = null)
     {
-        string path = settingsPath ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub", "settings.json");
+        string path = settingsPath ?? AppFolder.At("settings.json");
         try
         {
             if (!File.Exists(path)) return true;

@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using MasterHub.Core.Actions;
+using MasterHub.Core.Localization;
 
 namespace MasterHub.Avalonia.ViewModels.Canvas;
 
@@ -9,9 +10,10 @@ public partial class CanvasViewModel
 {
     /// <summary>
     /// Watches an integration call that was started for <paramref name="key"/>. A <c>false</c> result or an exception marks the
-    /// key as failed (red corner, reason logged); a success clears the mark. Other result types count as success.
+    /// key as failed (red corner, reason logged); a success clears the mark. An <see cref="ActionResult"/> or <see cref="IActionAnswer"/> is shown as it is; other result types count as success.
     /// </summary>
-    private void Track<T>(KeyItemViewModel key, Task<T> task)
+    /// <param name="refused">What to tell the user when the answer is <c>false</c>.</param>
+    private void Track<T>(KeyItemViewModel key, Task<T> task, string? refused = null)
     {
         int view = _pageRenderVersion;
         _ = task.ContinueWith(t =>
@@ -19,7 +21,9 @@ public partial class CanvasViewModel
             ActionResult result;
             if (t.IsFaulted) result = ActionResult.Failed(t.Exception?.GetBaseException().Message ?? "failed");
             else if (t.IsCanceled) return;
-            else if (t.Result is bool ok) result = ActionResult.FromBool(ok, "the service did not accept the command (offline or rejected)");
+            else if (t.Result is bool ok) result = ActionResult.FromBool(ok, refused ?? ServiceText.Of("ServiceRefused"));
+            else if (t.Result is ActionResult answer) result = answer;   // it says itself what went wrong
+            else if (t.Result is IActionAnswer { Success: false } no) result = ActionResult.Failed(string.IsNullOrWhiteSpace(no.ErrorMessage) ? refused ?? ServiceText.Of("ServiceRefused") : no.ErrorMessage);
             else result = ActionResult.Ok;
 
             ReportActionResult(key, result, view);

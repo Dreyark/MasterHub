@@ -73,4 +73,30 @@ public sealed class TimerRingTests
         Directory.CreateDirectory(folder);
         File.WriteAllBytes(Path.Combine(folder, "timer_ring_sheet.png"), data.ToArray());
     }
+
+    [Fact]
+    public void TheClockFace_ShowsTheTimeLeft_AsASliceFromTwelveOClock()
+    {
+        byte[] key = ButtonImageRenderer.RenderCustomKeyJpeg(DeckActionType.TimerCountdown, 1, "", "03:20", "#101014", "#FFFFFF", null);
+        using var quarter = SKBitmap.Decode(ButtonImageRenderer.WithTimerClock(key, 0.25, "#FFFFFF"));
+        Assert.Equal((72, 72), (quarter.Width, quarter.Height));
+        Assert.True(quarter.GetPixel(44, 21).Red > 80, "upper right: left");
+        Assert.True(quarter.GetPixel(28, 37).Red < 50, "lower left: gone");
+
+        byte[] overlay = ButtonImageRenderer.RenderOverlayPng(() => ButtonImageRenderer.RenderCustomKeyJpeg(DeckActionType.TimerCountdown, 1, "", "03:20", "#101014", "#FFFFFF", null));
+        using var onWallpaper = SKBitmap.Decode(ButtonImageRenderer.WithTimerClock(overlay, 0.25, "#FFFFFF"));
+        Assert.Equal(0, onWallpaper.GetPixel(28, 37).Alpha);
+
+        byte[] rubbish = { 1, 2, 3 };
+        Assert.Same(rubbish, ButtonImageRenderer.WithTimerClock(rubbish, 1, null));
+    }
+
+    [Fact]
+    public void TheDial_LightsTheMarksOfTheTimeLeft()
+    {
+        using var half = SKBitmap.Decode(ButtonImageRenderer.RenderDialTimer("01:00", "WORK", 0.5, "#00FF00"));
+        Assert.Equal((ButtonImageRenderer.DialWidth, ButtonImageRenderer.DialHeight), (half.Width, half.Height));
+        Assert.True(half.GetPixel(225, 120).Green > 180);
+        Assert.True(half.GetPixel(15, 120).Green < 90);
+    }
 }

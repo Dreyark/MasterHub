@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MasterHub.Core.Dialogs;
 using MasterHub.Core.Localization;
 using MasterHub.Core.Profiles;
 using MasterHub.Core.Rendering.Scenes;
@@ -42,10 +43,15 @@ public sealed partial class DeckSceneChoice : ObservableObject
 /// <summary>The living deck (T-23) in the wallpaper tab: which scene moves behind the keys, its colour, speed and amount. It belongs to the page, not to a key.</summary>
 public sealed partial class DeckSceneViewModel : ObservableObject
 {
+    private readonly IProfileService _profiles;
+    private readonly IConfirmDialogService _confirm;
     private DeckSceneModel _model = new();
 
-    public DeckSceneViewModel()
+    public DeckSceneViewModel(IProfileService profiles, IConfirmDialogService confirm)
     {
+        _profiles = profiles;
+        _confirm = confirm;
+        ReadPresets();
         LocalizationService.Instance.LanguageChanged += _ => { foreach (var c in Choices) c.Renamed(); };
     }
 
@@ -78,9 +84,16 @@ public sealed partial class DeckSceneViewModel : ObservableObject
         if (IsOn && choice.Kind == _model.Kind) return;
         if (choice.Kind != _model.Kind) _model.ColorHex = "";   // the colour was chosen for the other scene
         _model.Kind = choice.Kind;
+        Show();
+    }
+
+    /// <summary>A scene or a preset was picked.</summary>
+    private void Show()
+    {
         IsOn = true;
         Notify();
-        Changed?.Invoke(ToModel());
+        if (TryFirst || IsTrying) Tried?.Invoke(ToModel());
+        else Changed?.Invoke(ToModel());
     }
 
     [RelayCommand(CanExecute = nameof(IsOn))]
@@ -137,12 +150,26 @@ public sealed partial class DeckSceneViewModel : ObservableObject
         set => Set(_model.LightsFollow, value, v => _model.LightsFollow = v);
     }
 
+    public bool FollowsLoad
+    {
+        get => _model.FollowsLoad;
+        set => Set(_model.FollowsLoad, value, v => _model.FollowsLoad = v);
+    }
+
+    public bool FollowsCover
+    {
+        get => _model.FollowsCover;
+        set => Set(_model.FollowsCover, value, v => _model.FollowsCover = v);
+    }
+
     private void Set<T>(T old, T value, Action<T> store)
     {
         if (EqualityComparer<T>.Default.Equals(old, value)) return;
         store(value);
         Notify();
-        if (IsOn) Changed?.Invoke(ToModel());
+        if (!IsOn) return;
+        if (IsTrying) Tried?.Invoke(ToModel());
+        else Changed?.Invoke(ToModel());
     }
 
     private void Notify()
@@ -156,5 +183,7 @@ public sealed partial class DeckSceneViewModel : ObservableObject
         OnPropertyChanged(nameof(HasOwnColor));
         OnPropertyChanged(nameof(Ripples));
         OnPropertyChanged(nameof(LightsFollow));
+        OnPropertyChanged(nameof(FollowsLoad));
+        OnPropertyChanged(nameof(FollowsCover));
     }
 }

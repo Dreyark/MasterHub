@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
+using MasterHub.Core.Localization;
 
 namespace MasterHub.Core.Rendering;
 
@@ -8,39 +10,50 @@ namespace MasterHub.Core.Rendering;
 /// </summary>
 public static class ColorStudioHelper
 {
-    public record ColorItem(string Hex, string Name);
+    /// <summary>A colour of the palette. Its name is looked up when it is shown and follows a change of the language.</summary>
+    public sealed class ColorItem(string hex) : INotifyPropertyChanged
+    {
+        public string Hex { get; } = hex;
+        public string Name => LocalizationService.Instance.GetString("Swatch_" + Hex.TrimStart('#'), Hex);
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+        internal void Renamed() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Name)));
+    }
+
+    static ColorStudioHelper() =>
+        LocalizationService.Instance.LanguageChanged += _ => { foreach (var colour in CuratedPalette) colour.Renamed(); };
 
     public static readonly IReadOnlyList<ColorItem> CuratedPalette = new List<ColorItem>
     {
         // Wiersz 1: Cybernetyczne i chłodne (Cyan, Blue, Indigo, Purple)
-        new("#00F0B5", "Cyber Turkus"),
-        new("#00FFCC", "Neonowy Turkus"),
-        new("#06B6D4", "Morski Akwamaryn"),
-        new("#38BDF8", "Błękit Nieba"),
-        new("#3B82F6", "Błękit Królewski"),
-        new("#6366F1", "Elektryczne Indygo"),
-        new("#8B5CF6", "Ametystowy Fiolet"),
-        new("#A855F7", "Głęboka Purpura"),
+        new("#00F0B5"),
+        new("#00FFCC"),
+        new("#06B6D4"),
+        new("#38BDF8"),
+        new("#3B82F6"),
+        new("#6366F1"),
+        new("#8B5CF6"),
+        new("#A855F7"),
 
         // Wiersz 2: Ciepłe, ogniste i zielenie (Pink, Red, Orange, Amber, Gold, Lime, Emerald, Mint)
-        new("#EC4899", "Neonowy Róż"),
-        new("#EF4444", "Ognista Czerwień"),
-        new("#F97316", "Koralowy Pomarańcz"),
-        new("#F59E0B", "Ciepły Bursztyn"),
-        new("#FACC15", "Czyste Złoto"),
-        new("#84CC16", "Limonkowa Zieleń"),
-        new("#10B981", "Szmaragd"),
-        new("#059669", "Ciemna Mięta"),
+        new("#EC4899"),
+        new("#EF4444"),
+        new("#F97316"),
+        new("#F59E0B"),
+        new("#FACC15"),
+        new("#84CC16"),
+        new("#10B981"),
+        new("#059669"),
 
         // Wiersz 3: Pastele, biele i neutralne
-        new("#A7F3D0", "Pastelowa Mięta"),
-        new("#BAE6FD", "Pastelowy Błękit"),
-        new("#DDD6FE", "Pastelowa Lawenda"),
-        new("#FBCFE8", "Pastelowy Róż"),
-        new("#FEF08A", "Pastelowy Żółty"),
-        new("#FFFFFF", "Czysta Biel"),
-        new("#CBD5E1", "Zimna Biel 6500K"),
-        new("#1E293B", "Ciemny Grafit")
+        new("#A7F3D0"),
+        new("#BAE6FD"),
+        new("#DDD6FE"),
+        new("#FBCFE8"),
+        new("#FEF08A"),
+        new("#FFFFFF"),
+        new("#CBD5E1"),
+        new("#1E293B")
     };
 
     /// <summary>

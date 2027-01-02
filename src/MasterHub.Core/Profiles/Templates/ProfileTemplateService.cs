@@ -216,7 +216,7 @@ public sealed class ProfileTemplateService : IProfileTemplateService
         }
 
         // page 1 mirrors the top-level keys
-        if (profile.Pages.Count == 0) profile.Pages.Add(new KeyPageModel { PageIndex = 0, Name = "Strona 1" });
+        if (profile.Pages.Count == 0) profile.Pages.Add(new KeyPageModel { PageIndex = 0, Name = DefaultNames.Page(1) });
         profile.Pages[0].Keys = profile.Keys.Select(k => k).ToList();
 
         if (!string.IsNullOrEmpty(template.LedColor)) { profile.LedColorHex = template.LedColor; profile.BaseBrightness = 100; }

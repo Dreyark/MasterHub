@@ -13,7 +13,6 @@ using MasterHub.Core.Integrations.Teams;
 using MasterHub.Core.Integrations.Twitch;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Monitoring;
 using MasterHub.Core.Profiles;
@@ -43,7 +42,7 @@ public sealed class PageNavigationTests : IDisposable
         var canvas = new CanvasViewModel(F<IMasterHubDeviceService>(), F<IKeyRenderer>(), F<IAnimatedKeyRenderer>(), F<ISystemControlService>(),
             F<IAudioService>(), F<IRazerService>(), F<IWootingService>(), F<ISystemMonitorService>(), F<INowPlayingService>(),
             F<IObsService>(), F<IDiscordService>(), F<ITeamsService>(), F<ITwitchService>(), F<IKickService>(), F<IJetKvmService>(),
-            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IYouTubeService>(), F<IStreamlabsService>(), profiles);
+            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IStreamlabsService>(), profiles);
         canvas.ApplyProfile(profiles.GetActiveProfile());
         return (canvas, profiles);
     }
@@ -64,6 +63,27 @@ public sealed class PageNavigationTests : IDisposable
 
         Assert.Equal(DeckActionType.MediaPlayPause, canvas.Keys[3].AssignedAction);
         Assert.Equal("Edited", canvas.Keys[3].CustomTitle);
+    }
+
+    [AvaloniaFact]
+    public async Task DeletingAPage_RenumbersPagesNamedInAnotherLanguage_AndLeavesTypedNames()
+    {
+        MasterHub.Core.Localization.LocalizationService.LanguageHere.Value = "en";
+        try
+        {
+            var (canvas, profiles) = CreateWithProfiles();
+            var profile = profiles.GetActiveProfile();
+            profile.Pages = new() { KeyPageModel.Create(0, "Strona 1"), KeyPageModel.Create(1, "Strona 2"), KeyPageModel.Create(2, "Strona główna"), KeyPageModel.Create(3, "Strona 4") };
+            profiles.SaveProfile(profile);
+            canvas.ApplyProfile(profiles.GetActiveProfile());
+
+            canvas.AddNewPage();   // its name is in the language of the app
+            canvas.SwitchToPage(1);
+            await canvas.DeleteCurrentPageAsync();
+
+            Assert.Equal(new[] { "Strona 1", "Strona główna", "Strona 3", "Page 4" }, profiles.GetActiveProfile().Pages.Select(p => p.Name));
+        }
+        finally { MasterHub.Core.Localization.LocalizationService.LanguageHere.Value = null; }
     }
 
     private static ProfileModel Saved(ProfileService profiles, string id) => profiles.GetAllProfiles().First(p => p.Id == id);

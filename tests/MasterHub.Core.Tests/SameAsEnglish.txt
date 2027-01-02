@@ -1,0 +1,196 @@
+# Texts that are the same as in English on purpose: names, technical terms and words that a language really shares with English.
+# One key a line, then the languages it holds for. SourceIntegrityTests reads it: a text that is the same as in en.json and is not here counts as not translated.
+Action_RazerPollingUp: pl
+Action_RazerPollingRateUp: pl
+Action_RazerPollingDown: pl
+Action_RazerPollingRateDown: pl
+Action_RazerDpi400: de es fr ja pl
+Action_RazerDpi800: de es fr ja pl
+Action_RazerDpi1600: de es fr ja pl
+Action_RazerDpi3200: de es fr ja pl
+Action_RazerDpi6400: de es fr ja pl
+Action_WootingProfileDigital: de es fr ja pl
+Action_WootingProfile1: de es fr ja pl
+Action_WootingProfile2: de es fr ja pl
+Action_WootingProfile3: de es fr ja pl
+Nav_Folder: pl
+Sub_TwitchShieldMode: de
+Obs_Title: de es fr ja pl
+Obs_PortLabel: de pl
+Settings_AppInfoDesc: de es fr ja pl
+Key_BrowseFolder: pl
+Cat_System: de pl
+Cat_Audio: de es fr pl
+Cat_Media: pl
+Cat_Monitor: de es pl
+Cat_OBS: de es fr ja pl
+Cat_Twitch: de es fr ja pl
+Cat_Streaming: de es fr pl
+Cat_Discord: de es fr ja pl
+Cat_Teams: de es fr ja pl
+Cat_Razer: de es fr ja pl
+Cat_Wooting: de es fr ja pl
+Cat_Nav: de fr
+Cat_Applications: fr
+Tab_Action: fr
+Roller_NumberFormat: es
+Deck_VolUp: es fr
+Deck_VolDown: es fr
+Deck_Screenshot: de
+Deck_Calc: es fr
+Deck_Browser: es fr
+Deck_Page: fr
+Deck_Folder: pl
+Deck_Transition: fr
+Deck_Stream: de es fr pl
+Deck_Record: pl
+Sub_VolUp: fr
+Sub_VolDown: fr
+Sub_Browser: de
+Sub_ObsTransition: fr
+Sub_ObsStreamingActive: de
+Sub_HotkeyState1: de
+Sub_HotkeyState2: de
+Cat_Kick: de es fr ja pl
+Twitch_Title: de
+Kick_Title: de
+Cat_JetKvm: de es fr ja pl
+JetKvm_PortLabel: de pl
+Cat_Spotify: de es fr ja pl
+Cat_Vlc: de es fr ja pl
+Vlc_TestStopBtn: pl
+Cat_Voicemod: de es fr ja pl
+Voicemod_PortHint: de pl
+DeviceHeader_Base: es
+DeviceHeader_Dial: de es pl
+Deck_ViewDial: de es pl
+Cat_SmartHome: de pl
+HA_Title: de es fr ja pl
+Orientation_Auto: de es fr pl
+SD_Win_Folder: pl
+Nav_Macros: es fr
+Cat_Macros: es fr
+Sub_MacroPlay: es fr
+Macro_Name: de
+Macro_AddText: de
+NavLabel_Studio: de fr pl
+NavLabel_Macros: es fr
+NavLabel_Standby: de
+Nav_SectionSystem: de pl
+Nav_BrandSubtitle: de es fr ja pl
+Backups_Reason_manual: es
+Gesture_Double: fr
+AudioSwitch_Input: fr
+Deck_LiveValue: de
+Live_Source: fr
+Live_Maximum: de fr
+Live_ObsBitrate: de pl
+Confirm_ImportPrograms_Dial: es
+Hotkey_ModeNormal: de es fr
+Look_TextColor: de
+Action_TimerPomodoro: de es fr pl
+Action_TimerReset: pl
+Deck_Timer: de pl
+Deck_Pomodoro: de es fr pl
+Deck_Sound: de
+Deck_SoundStop: fr pl
+Sound_Volume: fr
+Tour_FocusStreaming: de es fr pl
+Tour_FocusGaming: de
+Tour_ModDial: es pl
+Tour_ModFaders: es fr
+Tour_ModBase: es fr
+Assist_SettingsTitle: fr
+Update_Title: de
+Panoramic_Zoom: de es fr
+Tab_Text: de
+Tab_Image: fr
+Streamlabs_Title: de es fr ja pl
+YouTube_Title: de es fr ja pl
+TplLabel_T_HAND: de
+TplLabel_VOL_minus: es fr
+TplLabel_VOL_plus: es fr
+TplLabel_PLAY: de
+TplLabel_DESKTOP: de
+TplLabel_DESK_minus: de
+TplLabel_DESK_plus: de
+TplLabel_STREAM: de pl
+TplLabel_REPLAY: de
+TplLabel_STUDIO: de fr pl
+TplLabel_TRANSITION: fr
+TplLabel_CLIP: de es fr
+TplLabel_MARKER: de
+TplLabel_DATE: fr
+TplLabel_CPU_TEMP: de
+TplLabel_GPU_TEMP: de
+TplLabel_DISK: de
+TplLabel_EXPORT: de
+TplLabel_PAUSE: de fr
+TplLabel_SILENCE: fr
+TplLabel_TERMINAL: de es fr pl
+TplLabel_EXPLORER: de
+TplLabel_EXTENSIONS: fr
+TplLabel_DEFINITION: de
+TplLabel_DEBUG: de pl
+TplLabel_DOWNLOADS: de
+TplLabel_VIDEO: de
+TplLabel_CHAT: de es fr
+Modes_Caption: fr
+Msg_VoiceTitan: de fr
+Msg_VoiceAstronaut: de
+Msg_VoiceBaby: de
+Msg_VoicePolice: fr
+Msg_VoiceAlien: de
+Msg_VoiceHelium: de
+Msg_VoicePossession: fr
+Msg_VoiceOgre: fr
+KeyWord_Text: de
+KeyWord_Desktop: de
+KeyWord_Page: fr
+KeyWord_Folder: pl
+KeyWord_Disk: de
+KeyWord_Date: fr
+KeyWord_Hand: de
+KeyWord_ModOff: fr
+KeyWord_ModOn: fr
+KeyWord_WootCycle: fr
+KeyWord_Pause: de fr
+KeyWord_EmotesOn: fr
+KeyWord_Replay: de fr
+KeyWord_Active: fr
+KeyWord_Transition: fr
+KeyWord_Chat: de es fr
+KeyWord_Clip: de es fr
+Default_PageName: fr
+Error_Generic: es
+Glyph_Error: es
+Glyph_Horizontal: es fr
+Glyph_Vertical: es fr
+Glyph_Pause: de fr
+Glyph_Note: de fr
+Glyph_Joystick: de es fr
+Glyph_Monitor: de es pl
+Glyph_Chat: de es fr
+Glyph_Explosion: de fr
+Glyph_Shot: de
+GlyphGroup_Media: de es pl
+AppStatus_Error: es
+AppStatus_Offline: de pl
+KeyStyle_Motion: de fr
+KeyStyle_Title: fr
+KeyStyle_Gradient: pl
+KeyStyle_Badge: fr
+KeyStyle_BadgeHint: fr
+Deck_AppVolUp: de es
+Deck_AppVolDown: de es
+Deck_Http: de es fr ja pl
+Deck_Lighting: de es fr ja pl
+DialValue_CardTitle: de es
+DialValue_Volume: fr
+Diag_ReadResult: de es pl
+Diag_Module_Base: es fr
+Diag_Module_Faders: es
+Diag_Module_Dial: de es
+Scene_Aurora: es
+Fader_App: de
+Swatch_8B5CF6: de

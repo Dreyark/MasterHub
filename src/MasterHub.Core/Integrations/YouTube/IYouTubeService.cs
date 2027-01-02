@@ -15,7 +15,8 @@ public sealed record YouTubeStreamStatus(
     string StreamTitle,
     string ChannelTitle,
     string? VideoId = null,
-    string? ErrorMessage = null);
+    string? ErrorMessage = null,
+    bool ViewersKnown = true) : MasterHub.Core.Actions.IActionAnswer;
 
 /// <summary>
 /// Interfejs serwisu integracji z YouTube Live (YouTube Data API v3 + publiczny fallback bez klucza API).
@@ -63,6 +64,9 @@ public interface IYouTubeService : IDisposable
     /// Konfiguruje domyślny identyfikator kanału/wideo oraz opcjonalny klucz API.
     /// </summary>
     void Configure(string? channelOrVideoId, string? apiKey = null);
+
+    /// <summary>How many people watch a channel; <c>null</c> when YouTube did not say. Leaves the state of this service alone.</summary>
+    Task<MasterHub.Core.Integrations.StreamAudience?> GetAudienceAsync(string channel, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Pobiera aktualny status transmisji YouTube Live oraz liczbę widzów.

@@ -21,7 +21,7 @@ public sealed class MacroStore
 
     public MacroStore(string? baseDirectory = null)
     {
-        string dir = baseDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub");
+        string dir = baseDirectory ?? AppFolder.Path;
         _path = Path.Combine(dir, "macros.json");
     }
 
@@ -72,7 +72,7 @@ public sealed class MacroStore
         foreach (var m in lib.Macros)
         {
             if (string.IsNullOrWhiteSpace(m.Id)) m.Id = Guid.NewGuid().ToString("N");
-            m.Name = string.IsNullOrWhiteSpace(m.Name) ? "Makro" : m.Name;
+            m.Name = string.IsNullOrWhiteSpace(m.Name) ? Localization.DefaultNames.Macro : m.Name;
             m.Steps ??= new();
             m.RepeatCount = Math.Clamp(m.RepeatCount, 1, MacroEngine.MaxRepeatCount);
             m.RepeatDelayMs = Math.Clamp(m.RepeatDelayMs, 0, 600_000);

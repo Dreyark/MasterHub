@@ -19,7 +19,6 @@ using MasterHub.Core.Integrations.Spotify;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
 using MasterHub.Core.Integrations.Twitch;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Models;
 using MasterHub.Core.Monitoring;
@@ -57,6 +56,9 @@ public partial class CanvasViewModel
         {
             case DeckActionType.LiveValue:
                 ApplyLiveReading(key);
+                break;
+            case DeckActionType.YouTubeLiveViewers:
+                ApplyViewers(key);
                 break;
             case DeckActionType.DisplayCpuUsage:
                 key.LiveValueText = $"{Math.Round(_systemMonitorService.CpuUsagePercent)}%";
@@ -240,6 +242,7 @@ public partial class CanvasViewModel
 
     private void OnMetricsUpdated()
     {
+        FeedScene();
         Dispatcher.UIThread.Post(() =>
         {
             foreach (var key in Keys)
@@ -254,8 +257,12 @@ public partial class CanvasViewModel
                     RenderKeyVisual(key, sendToHardware: true);
                 }
             }
+            if (DialShowsClock) RefreshDialFace();
         });
     }
+
+    private static MonitorMetrics MetricsFor(MasterHub.Core.LiveValues.LiveValueSettings? live) =>
+        live is { Kind: MasterHub.Core.LiveValues.LiveValueSourceKind.Computer } ? PcStatReader.MetricsOf(live.PcStat) : MonitorMetrics.None;
 
     /// <summary>Grupy metryk potrzebne dla danej akcji klawisza (None = akcja nie korzysta z monitora).</summary>
     internal static MonitorMetrics MetricsFor(DeckActionType action) => action switch
@@ -283,21 +290,27 @@ public partial class CanvasViewModel
         EnsureTimerTick();
         ApplyStreamlabsState();   // a view that shows Streamlabs keys shows what was reported last
         SyncMuteKeys();
+        _ = RefreshObsSourceKeysAsync();
+        _ = RefreshAudioSwitchKeysAsync();
         var needed = MonitorMetrics.None;
-        bool needsClockTick = false;
+        bool needsClockTick = DialShowsClock;
         bool needsNowPlaying = false;
         foreach (var key in Keys)
         {
-            needed |= MetricsFor(key.AssignedAction);
+            needed |= MetricsFor(key.AssignedAction) | MetricsFor(LiveSourceOf(key));
             if (key.AssignedAction is DeckActionType.DisplayClock or DeckActionType.DisplayDate) needsClockTick = true;
             if (key.AssignedAction == DeckActionType.NowPlaying) needsNowPlaying = true;
         }
+
+        if (DialShowsLiveValue) needed |= MetricsFor(Dial.ShownLiveSettings);
 
         // T-12: reguły "Gdy…" i tokeny w etykietach też potrzebują metryk / odtwarzacza; timer reguł działa tylko, gdy jakiś klawisz ich używa
         var look = CollectLookDemand();
         needed |= look.Metrics;
         if (look.NowPlaying) needsNowPlaying = true;
         UpdateLookTimer(look);
+        needed |= SceneMetrics;   // T-23: a scene that follows the processor
+        SyncAlbumCover();
         if (look.Any && !_isApplyingProfile) EvaluateLooks();   // pierwszy wygląd od razu, nie dopiero po 500 ms
 
         // Odpytywanie Windows Media (GSMTC) co sekundę tylko wtedy, gdy któryś klawisz pokazuje "Teraz odtwarzane".

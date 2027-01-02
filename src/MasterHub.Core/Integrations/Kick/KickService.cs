@@ -15,7 +15,7 @@ using System.Threading.Tasks;
 /// Usługa integracji z platformą Kick (Pusher WebSocket czatu &amp; Kick API).
 /// Zapewnia odbiór i wysyłanie wiadomości, sterowanie trybami czatu oraz tworzenie klipów.
 /// </summary>
-public sealed class KickService : IKickService
+public sealed partial class KickService : IKickService
 {
     private const string PusherWsUri = "wss://ws-us2.pusher.com/app/eb1d5f283081a78b932c?protocol=7&client=js&version=7.6.0&flash=false";
 
@@ -34,6 +34,30 @@ public sealed class KickService : IKickService
     private string? _chatroomId;
     private long? _broadcasterUserId;
 
+    private readonly IKickTokenSource? _tokens;
+
+    /// <summary>The stored token, which a sign-in keeps fresh; without a store the one given when connecting.</summary>
+    private string? Token => _tokens?.Current is { Length: > 0 } stored ? stored : _cachedAuthToken;
+
+    /// <summary>The service of the app: its calls carry the stored token, and one that ran out is renewed.</summary>
+    public KickService(IKickTokenSource tokens) : this(NewClient(new RenewingTokenHandler("api.kick.com", token => token, tokens.RefreshAsync, NewHandler())))
+    {
+        _tokens = tokens;
+        _ownsHttpClient = true;
+    }
+
+    private static HttpClientHandler NewHandler() => new() { AutomaticDecompression = System.Net.DecompressionMethods.All };
+
+    private static HttpClient NewClient(HttpMessageHandler handler)
+    {
+        var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) MasterHub/1.0");
+        return client;
+    }
+
+    /// <param name="httpClient">For tests; it stays the caller's.</param>
+    internal KickService(HttpClient httpClient, IKickTokenSource tokens) : this(httpClient) => _tokens = tokens;
+
     public KickService(HttpClient? httpClient = null)
     {
         if (httpClient != null)
@@ -43,15 +67,7 @@ public sealed class KickService : IKickService
         }
         else
         {
-            var handler = new HttpClientHandler
-            {
-                AutomaticDecompression = System.Net.DecompressionMethods.All
-            };
-            _httpClient = new HttpClient(handler)
-            {
-                Timeout = TimeSpan.FromSeconds(10)
-            };
-            _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) MasterHub/1.0");
+            _httpClient = NewClient(NewHandler());
             _ownsHttpClient = true;
         }
     }
@@ -458,7 +474,7 @@ public sealed class KickService : IKickService
 
         // Oficjalne publiczne API Kick wymaga tokenu OAuth (scope chat:write). Bez tokenu NIE wysyłamy nic -
         // wcześniej metoda zwracała true mimo że wiadomość nigdy nie trafiała na czat.
-        if (string.IsNullOrWhiteSpace(_cachedAuthToken))
+        if (Token is not { Length: > 0 } token)
         {
             return false;
         }
@@ -468,7 +484,7 @@ public sealed class KickService : IKickService
             long? broadcasterId = await EnsureBroadcasterUserIdAsync(cancellationToken);
 
             using var req = new HttpRequestMessage(HttpMethod.Post, "https://api.kick.com/public/v1/chat");
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _cachedAuthToken);
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
             // type "user" wysyła jako autoryzowany użytkownik na wskazany kanał; bez ID kanału zostaje "bot".
             object payload = broadcasterId.HasValue
@@ -491,12 +507,12 @@ public sealed class KickService : IKickService
     private async Task<long?> EnsureBroadcasterUserIdAsync(CancellationToken ct)
     {
         if (_broadcasterUserId.HasValue) return _broadcasterUserId;
-        if (string.IsNullOrWhiteSpace(_cachedAuthToken) || string.IsNullOrWhiteSpace(ChannelName)) return null;
+        if (Token is not { Length: > 0 } token || string.IsNullOrWhiteSpace(ChannelName)) return null;
 
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, $"https://api.kick.com/public/v1/channels?slug={Uri.EscapeDataString(ChannelName)}");
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _cachedAuthToken);
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             using var resp = await _httpClient.SendAsync(req, ct);
             if (!resp.IsSuccessStatusCode) return null;
 

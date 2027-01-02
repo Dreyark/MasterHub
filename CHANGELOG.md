@@ -4,6 +4,92 @@ All notable changes to MasterHub. Format: [Keep a Changelog](https://keepachange
 
 ## [Unreleased]
 
+### Added
+- Test copy: `MasterHub.Avalonia.exe --test-copy` starts a second MasterHub with a virtual deck (all six modules, the dial included) and its own data folder, next to the one you use. Your deck, profiles and autostart are left alone. `masterhub-cli virtual` presses, turns and slides on it and saves a picture of what it shows.
+- The dial can show one live value (web address, weather, next calendar event, Home Assistant or a command) with a ring that fills up to a maximum and changes colour at your limits. Inspector of the dial → **Screen shows**.
+- A key or the dial can show the battery of a wireless Razer mouse: live value → source **Battery of a Razer mouse**. It turns orange at 20 % and red at 10 % unless you set your own limits.
+- The dial can show a clock with the date.
+- A pressed key can light up for a moment in a lighter shade of its colour (Settings → General, off by default).
+- The way back to an earlier version: the first start of a different version keeps your profiles and settings as a backup, and Settings → Updates says which backup to restore and opens the list of releases. The newest three of these backups are never pruned.
+- A module that is plugged in but does not answer can be restarted from its banner or from the Diagnostics page, instead of being taken off the base. Windows restarts only that one USB device and asks for permission first; MasterHub never does it by itself.
+- Diagnostics → Keys → **Check key positions** shows the same picture by turns as a whole and as 15 key pictures. If the lines move, wallpapers and the living deck are cut in the wrong places.
+- What the dial shows can be set from outside: a clock, the weather, a Home Assistant entity, the battery of a mouse, a web address or a calendar, and the time left of a timer. `masterhub-cli dial clock`, `face` and `live_value` in the MCP tool `set_control`, `face` and `liveValue` in the local API. An AI assistant may name a web address or a calendar only with "more power".
+- The dial can go through up to six screens when it is turned: its picture, a clock, and live values with a caption each. Inspector of the dial → **Add a screen**, or `more_faces` / `moreFaces` from outside. A knob or roller can turn them too (action **Screens of the dial**).
+- A live value can be put on a key from outside: `masterhub-cli live 3 weather Gdynia --label Gdynia`, `live_value` in the MCP tools and `liveValue` in the local API, under the same limits as on the dial.
+- Spotify: a key can put the song that plays on one of your playlists, or take it off. Give the playlist by name or link. If you signed in to Spotify with an earlier version, disconnect and sign in once more: this needs a new permission.
+- Kick: sign in from the settings with your own Kick app. The sign-in renews itself, so there is no token to paste again.
+- Kick keys: set the stream title, set the category, run an ad break. A key that fails says why (not live, ads not turned on, an ad already running…).
+- Twitch keys: followers-only chat, with an optional number of minutes, and pushing the next planned ad back by 5 minutes. The second one needs a new permission: sign in to Twitch once more.
+- The Slow Mode key of Twitch has a field for the number of seconds.
+- Live values: the number of viewers on Twitch, Kick or YouTube, on a key or on the dial, of your own channel or another one. Limits, colours and the ring work as with any value; "offline" is shown while there is no stream. Also from outside: `masterhub-cli live 3 twitch-viewers`, `twitch_viewers` in the MCP tools.
+- Live values: how OBS is doing, on a key or on the dial: dropped frames, bitrate, time on air, recording time, frames per second, the processor load of OBS and the free disk space for recordings. Dropped frames and disk space start with limits that colour the key. Also from outside: `masterhub-cli live 6 obs dropped-frames`, source `obs` with `obs_stat` in the MCP tools and `obsStat` in the local API.
+- Live values: how this computer is doing, on a key or on the dial: load and temperature of the processor and the graphics card, memory, download and upload, reading and writing of the disks, how full a drive is and the frames per second of a game. The ring, the limits and the colours work as with any value, and it can be read every second. A processor temperature or a frame rate that this PC does not measure is shown as "–". Also from outside: `masterhub-cli live 7 pc cpu-load`, source `computer` with `pc_stat` in the MCP tools and `pcStat` in the local API.
+- Twitch and Kick: the keys for a raid and for an ad break count down while one runs, with a ring and the time left. Twitch lets a raid wait 90 seconds: a second press on the same key takes it back. The key "Cancel raid" lights up while there is something to cancel.
+- Names to choose from instead of typing them: next to a field for a scene, a source, a filter, a profile or a scene collection of OBS, a scene or a source of Streamlabs, a device of Home Assistant, a playlist of Spotify or a voice channel of Discord there is a button with a list and a search. It works for keys (also hold, double press and states), faders, knobs, rollers, the dial and live values. A key for a voice channel or a playlist link takes its readable name as title unless you gave it one.
+- Home Assistant: a key that calls a service can name the device and settings, e.g. `light.turn_on light.desk {"brightness_pct": 40}`. Before, it could only call services that need neither.
+- Home Assistant: a fader, a knob, a roller or the dial can set the volume of a media player, the position of a blind, the speed of a fan, the temperature of a thermostat or a number, not only the brightness of a light. A knob, a roller and the dial have a field for the device now. While a control moves, only the newest value is sent.
+- Discord: a fader, a knob, a roller or the dial can set the volume of your microphone in Discord and the volume of what you hear there, without touching the levels in Windows. You need to be signed in under Settings → Discord. Discord takes back its own volume when MasterHub closes. From outside: `DiscordMicVolume`, `DiscordVolume`.
+- Spotify: a fader, a knob, a roller or the dial can set the volume of the device Spotify plays on, also a phone or a speaker. Needs Spotify Premium. From outside: `SpotifyVolume`.
+- Discord: a key that leaves the voice channel. It is lit while you are in one, and the key of a channel while you are in that channel, also when you joined in Discord itself.
+- OBS: a key that turns the replay buffer on and off. The keys for muting a source, showing a source, a filter and pausing the recording now show whether they are on.
+- YouTube has a card in the settings: your channel (used when a key names none), an optional API key (stored encrypted), and "Save and check", which says what YouTube answered.
+- "When" rules and timers can be set from outside: `masterhub-cli when 3 cpu 90 --color #B3261E` and `masterhub-cli timer 2 countdown 10 --ring on`, `rules` and `timer` in the MCP tool `set_control` and in the local API. Rules also go on a knob or the dial.
+- Diagnostics → **Sending pictures** measures on your deck how long pictures take, sent as before and with several parts at once. **Faster pictures** switches to the second way (off by default).
+- Living deck: the speed can follow the load of the processor, and the colour can follow the album cover of what is playing. Both off by default.
+- Living deck: save a scene as a preset of your own and use it on any page and profile, also from outside (`masterhub-cli scene --preset NAME`).
+- Living deck: try a scene for 20 seconds. It puts itself away again unless you keep it.
+- The living deck can be set from outside: `masterhub-cli scene`, the MCP tool `set_scene` and `POST /api/profiles/{id}/scene`, for one page or the whole profile.
+- Keys can get an icon of the built-in library, or an emoji, from outside: `masterhub-cli key 3 --icon lucide:music`, `icon` in the MCP tools (`list_icons` finds the names) and in the local API.
+- Timer keys: a clock face can stand in place of the title. The dial can show the time left while a timer runs. Both off by default.
+- MasterHub has its own icon: on the program, its shortcuts, `.mhdeck` files and the installer.
+- Image tab → **Effect**: an old film, a glitch or a neon tube over the whole key, also on a wallpaper or a living deck. From outside: `masterhub-cli key 3 --effect neon` and `effect` in the MCP tools and the local API.
+
+### Changed
+- The search for modules, which runs every two seconds, no longer asks WMI. On the PC it was measured on, that question took about 115 ms each time; the one in its place takes under 1 ms.
+- Log lines and module names in the diagnostics report are in English in every language.
+- The banner about a module that does not answer goes away when the module answers or is taken off.
+- The actions for the profiles in the memory of a Razer mouse are no longer offered: they never did anything. A key that still has one says so.
+- A Razer mouse and a Wooting keyboard are looked for when a key first needs them, not at every start. The mouse is no longer asked for its battery every 30 seconds.
+
+### Fixed
+- Nothing is bound to a fader, a roller, a knob or the dial until you bind it. Before, a profile that said nothing about one of them left it with a built-in action (volume, scrolling, mute, play/pause) or with what the profile before had bound there.
+- The key that switches the audio device shows which of its two devices Windows uses now, also after a start, a change of page or a change made in Windows itself. A switch that did not work marks the key and says why; before, nothing happened.
+- Twitch: when a raid, its cancelling or an ad was refused while the chat was connected, MasterHub wrote a command into the chat, which Twitch has ignored since 2023, and the key said it had worked. It now shows the failure and the reason. A raid key without a channel says so too.
+- Home Assistant: a key whose command did not work is marked and says why; before, nothing happened.
+- Home Assistant and Voicemod: the inspector showed the first device, voice or sound of the list as chosen when the key had another one that is not in the list, or none. In that case the first one could not be picked either.
+- Home Assistant: the light brightness on a knob, a roller or the dial always changed the first light Home Assistant listed, and there was no way to choose another one. Without a device in the new field it is still the first light, now the first by its name. A fader or a knob that cannot reach its device says so.
+- A key that is on kept its text on the deck but lost its name in the inspector when it had no text of its own for that state.
+- An OBS scene key made by a template, the API or an assistant lost its scene when the page was shown, so a press did nothing.
+- A paused OBS recording no longer looks like a stopped one.
+- After a change of page the keys for OBS scenes, the replay buffer, Discord mute and playing sounds show the right state at once, and a key no longer takes over the lit look of the one that was in its place.
+- The YouTube viewers key updates itself every minute while it is on the deck. Before, it showed a number only after a press, and one key overwrote the number of all the others.
+- Without an API key the YouTube viewers key showed all views the stream ever had instead of the number watching now, and in the EU it always said "offline" (YouTube answered with its consent page).
+- Spotify: **Like** and the liked mark use the new addresses of Spotify. Spotify removed the old ones for personal apps in 2026, and the key fails without them. It also asks what plays before it likes a song, so it cannot like the one before.
+- Settings → Spotify: **My playlists** shows the playlists it loads.
+- A profile file that another program held at the wrong moment (a virus scanner, a sync program) could be replaced by an empty profile, or stop the app with an error. It is left alone now.
+- A profile or package made by a newer version of MasterHub is refused with a message instead of being imported without the parts this version does not know.
+- The ring, the marks and the caption of a timer or a value on the dial were invisible when the dial's colour is black, as it is in a new profile. They now use the standard colour.
+- A dial set to "Clock", by the import of an official profile or by the suggestion for a new module, never showed one.
+- "When" rules of the knobs and the dial did nothing after the start of the app or a change of profile, until something else changed (for example the page).
+- Polish words shown in every language: names of new pages, folders and profiles, the back key of a folder, the names of the palette colours, "Nothing playing", errors of a profile import, and parts of the plugin store. Names already saved stay as they are.
+- About 330 texts per language were still in English in German, Spanish, French and Japanese: the Spotify, VLC, Voicemod and Home Assistant cards, the knobs and the dial, virtual desktops, the panoramic wallpaper, Discord messages and the startup settings. The JetKVM tip in these languages described something else than in English.
+- Razer: a polling rate above 1000 Hz was followed by the old command for 1000 Hz. A mouse plugged in elsewhere, or changed from cable to wireless, was not found again until a restart. "DPI up" could lower the DPI when the current one was not one of the stages.
+- Razer and Wooting keys that did nothing (no device, a setting it does not know, an empty Wooting profile) looked as if they had worked. They now show the failure and the reason. The window no longer stands still while the device answers.
+- Wooting: an answer that came late could be written into memory the program had already given back. "Next profile" now counts from the profile chosen on the keyboard itself.
+- The reason of a failed key was in English in every language when a service refused the command.
+- Removing a page no longer renames a page whose own name starts like a numbered one (for example "Strona główna").
+- A key set from outside with an action and no label was blank on the deck. It now shows the action's sign and short name, and the preview shows the same.
+- A key that is switched on and has no label or picture for that state keeps its normal label instead of going blank.
+- A key whose label was emptied could still be drawn with the sign of its action, when the same key had been drawn without a label before.
+- Voicemod sound keys never played anything.
+- Discord: a voice channel or push-to-talk that Discord refused was shown as done.
+- Twitch: a refused login no longer counts as a connected chat.
+- A clip, marker, raid or ad that Twitch refused, a clip on Kick and a YouTube status that could not be read were shown on the key as done. The key now shows the failure and the reason.
+- Kick keys for chat modes and clearing the chat say that Kick has no API for it, instead of "the service refused".
+- Spotify: what is playing is shown also on devices whose volume Spotify cannot set. Links with a page language (`open.spotify.com/intl-de/…`) work.
+- Keys put back on the base get the brightness you set, not 100 %. A key held while the module is taken off no longer stays pressed, so push-to-talk ends.
+- While Windows falls asleep or shuts down, the modules that were just handed back are no longer taken again, and closing the app waits for a module that is just being connected.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added

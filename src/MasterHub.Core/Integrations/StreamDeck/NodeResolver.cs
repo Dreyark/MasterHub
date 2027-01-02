@@ -31,7 +31,7 @@ public static class NodeResolver
     public const int DefaultRequiredMajor = 20;
 
     public static string ManagedRuntimeRoot =>
-        System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "MasterHub", "runtime");
+        AppFolder.At("runtime");
 
     /// <summary>The major version a manifest asks for (<c>"20"</c>, <c>"20.11"</c>, <c>"v18"</c>); the default when it says nothing usable.</summary>
     public static int RequiredMajor(string? manifestVersion)

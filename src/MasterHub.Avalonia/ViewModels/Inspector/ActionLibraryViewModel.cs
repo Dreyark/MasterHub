@@ -87,7 +87,7 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
     public ObservableCollection<CategoryFilterItem> Categories { get; } = new();
 
     [ObservableProperty]
-    private string _selectedCategory = "Wszystkie";
+    private string _selectedCategory = "";
 
     [ObservableProperty]
     private string _searchQuery = "";
@@ -99,7 +99,7 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
     private ManipulatorType _currentManipulator = ManipulatorType.Key;
 
     [ObservableProperty]
-    private string _contextTitle = "Akcje dla przycisku LCD";
+    private string _contextTitle = "";
 
     [ObservableProperty]
     private string _manipulatorBadge = UiText.Clean(MasterHub.Core.Localization.LocalizationService.Instance.GetString("Deck_ViewKeys", "LCD keys"));
@@ -311,7 +311,8 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         RollerActionType.HomeAssistantLightBrightness => "HomeAssistant",
         RollerActionType.MediaSeek => "Play",
         RollerActionType.TimerMinutes => "Clock",
-        RollerActionType.ForegroundAppVolume or RollerActionType.ObsSourceVolume or RollerActionType.StreamlabsSourceVolume => "Volume",
+        RollerActionType.ForegroundAppVolume or RollerActionType.ObsSourceVolume or RollerActionType.StreamlabsSourceVolume or
+            RollerActionType.DiscordMicVolume or RollerActionType.DiscordVolume or RollerActionType.SpotifyVolume => "Volume",
         _ => "Computer"
     };
 
@@ -406,6 +407,7 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         Add(DeckActionType.ObsStartRecord, "Cat_OBS", "▶️");
         Add(DeckActionType.ObsStopRecord, "Cat_OBS", "⏹️");
         Add(DeckActionType.ObsToggleVirtualCam, "Cat_OBS", "📹");
+        Add(DeckActionType.ObsReplayToggle, "Cat_OBS", "🔁");
         Add(DeckActionType.ObsSaveReplayBuffer, "Cat_OBS", "💾");
         Add(DeckActionType.ObsSceneSwitch, "Cat_OBS", "🎬");
         Add(DeckActionType.ObsStudioModeToggle, "Cat_OBS", "🎭");
@@ -422,6 +424,7 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         Add(DeckActionType.TwitchChatEmoteOnly, "Cat_Twitch", "😀");
         Add(DeckActionType.TwitchChatSlowMode, "Cat_Twitch", "🐢");
         Add(DeckActionType.TwitchChatSubOnly, "Cat_Twitch", "⭐");
+        Add(DeckActionType.TwitchChatFollowersOnly, "Cat_Twitch", "👥");
         Add(DeckActionType.TwitchClearChat, "Cat_Twitch", "🧹");
         Add(DeckActionType.TwitchSendMessage, "Cat_Twitch", "💬");
         Add(DeckActionType.TwitchCreateClip, "Cat_Twitch", "🎬");
@@ -429,6 +432,7 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         Add(DeckActionType.TwitchStartRaid, "Cat_Twitch", "🚀");
         Add(DeckActionType.TwitchCancelRaid, "Cat_Twitch", "🛑");
         Add(DeckActionType.TwitchRunCommercial, "Cat_Twitch", "📺");
+        Add(DeckActionType.TwitchSnoozeAd, "Cat_Twitch", "⏰");
         Add(DeckActionType.TwitchShieldMode, "Cat_Twitch", "🛡️");
         Add(DeckActionType.TwitchSetTitle, "Cat_Twitch", "✏️");
         Add(DeckActionType.TwitchSetCategory, "Cat_Twitch", "🎮");
@@ -440,6 +444,9 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         Add(DeckActionType.KickClearChat, "Cat_Kick", "🧹");
         Add(DeckActionType.KickSendMessage, "Cat_Kick", "💬");
         Add(DeckActionType.KickCreateClip, "Cat_Kick", "🎬");
+        Add(DeckActionType.KickSetTitle, "Cat_Kick", "✏️");
+        Add(DeckActionType.KickSetCategory, "Cat_Kick", "🎮");
+        Add(DeckActionType.KickAdBreak, "Cat_Kick", "📺");
 
         // Spotify
         Add(DeckActionType.SpotifyToggleShuffle, "Cat_Spotify", "🔀");
@@ -447,6 +454,8 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         Add(DeckActionType.SpotifyLikeTrack, "Cat_Spotify", "💚");
         Add(DeckActionType.SpotifyAddToQueue, "Cat_Spotify", "➕");
         Add(DeckActionType.SpotifyPlayUri, "Cat_Spotify", "▶️");
+        Add(DeckActionType.SpotifyPlaylistAdd, "Cat_Spotify", "🎶");
+        Add(DeckActionType.SpotifyPlaylistRemove, "Cat_Spotify", "🗑️");
 
         // VLC Media Player
         Add(DeckActionType.VlcPlayPause, "Cat_Vlc", "⏯️");
@@ -489,6 +498,7 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         Add(DeckActionType.DiscordScreenShareToggle, "Cat_Discord", "🖥️");
         Add(DeckActionType.DiscordPushToTalk, "Cat_Discord", "🗣️");
         Add(DeckActionType.DiscordJoinVoiceChannel, "Cat_Discord", "🔊");
+        Add(DeckActionType.DiscordLeaveVoiceChannel, "Cat_Discord", "📴");
 
         // Teams
         Add(DeckActionType.TeamsMuteToggle, "Cat_Teams", "🎤");
@@ -517,13 +527,6 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         Add(DeckActionType.RazerPollingRate2000, "Cat_Razer", "⚡");
         Add(DeckActionType.RazerPollingRate4000, "Cat_Razer", "⚡");
         Add(DeckActionType.RazerPollingRate8000, "Cat_Razer", "⚡");
-        Add(DeckActionType.RazerProfileNext, "Cat_Razer", "🐍");
-        Add(DeckActionType.RazerProfilePrev, "Cat_Razer", "🐍");
-        Add(DeckActionType.RazerProfile1, "Cat_Razer", "🐍");
-        Add(DeckActionType.RazerProfile2, "Cat_Razer", "🐍");
-        Add(DeckActionType.RazerProfile3, "Cat_Razer", "🐍");
-        Add(DeckActionType.RazerProfile4, "Cat_Razer", "🐍");
-        Add(DeckActionType.RazerProfile5, "Cat_Razer", "🐍");
 
         // Wooting
         Add(DeckActionType.WootingProfileCycle, "Cat_Wooting", "⌨️");
@@ -619,6 +622,9 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         _allItems.Add(new(LocalizationService.Instance.GetString("Fader_EverythingElse", "Everything else"), catMain, "🎚", ManipulatorType.Slider, SliderTargetType: AudioTargetType.EverythingElse));
         _allItems.Add(new(LocalizationService.Instance.GetString("Fader_ObsSource", "OBS source volume"), catStreaming, "🎬", ManipulatorType.Slider, SliderTargetType: AudioTargetType.ObsSource));
         _allItems.Add(new(LocalizationService.Instance.GetString("Fader_StreamlabsSource", "Streamlabs source volume"), catStreaming, "🎬", ManipulatorType.Slider, SliderTargetType: AudioTargetType.StreamlabsSource));
+        _allItems.Add(new(LocalizationService.Instance.GetString("Vol_DiscordMic", "Discord: microphone volume"), catStreaming, "🎙️", ManipulatorType.Slider, SliderTargetType: AudioTargetType.DiscordMicVolume));
+        _allItems.Add(new(LocalizationService.Instance.GetString("Vol_Discord", "Discord: volume of what you hear"), catStreaming, "🎧", ManipulatorType.Slider, SliderTargetType: AudioTargetType.DiscordVolume));
+        _allItems.Add(new(LocalizationService.Instance.GetString("Vol_Spotify", "Spotify: volume of the device it plays on"), catStreaming, "🎵", ManipulatorType.Slider, SliderTargetType: AudioTargetType.SpotifyVolume));
         _allItems.Add(new(LocalizationService.Instance.GetString("Fader_None", "Brak (Nieprzypisany)"), catMain, "⚪", ManipulatorType.Slider, SliderTargetType: AudioTargetType.None));
 
         try
@@ -668,7 +674,6 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         _allItems.Add(new(LocalizationService.Instance.GetString("Roller_ScrollH"), catNav, "↔️", ManipulatorType.Roller, RollerAction: RollerActionType.ScrollHorizontal));
         _allItems.Add(new(LocalizationService.Instance.GetString("Roller_Media"), catMedia, "⏭️", ManipulatorType.Roller, RollerAction: RollerActionType.MediaTrack));
         _allItems.Add(new(LocalizationService.Instance.GetString("Roller_RazerDpi"), catRazer, "🎯", ManipulatorType.Roller, RollerAction: RollerActionType.RazerDpiCycle));
-        _allItems.Add(new(LocalizationService.Instance.GetString("Roller_RazerProfiles"), catRazer, "🐍", ManipulatorType.Roller, RollerAction: RollerActionType.RazerProfileCycle));
         _allItems.Add(new(LocalizationService.Instance.GetString("Roller_RazerPolling"), catRazer, "⚡", ManipulatorType.Roller, RollerAction: RollerActionType.RazerPollingRateCycle));
         _allItems.Add(new(LocalizationService.Instance.GetString("Roller_WootingProfiles"), catWooting, "⌨️", ManipulatorType.Roller, RollerAction: RollerActionType.WootingProfileCycle));
         _allItems.Add(new(LocalizationService.Instance.GetString("Roller_HomeAssistantLightBrightness", "💡 Home Assistant: Jasność światła"), catSmartHome, "💡", ManipulatorType.Roller, RollerAction: RollerActionType.HomeAssistantLightBrightness));
@@ -678,8 +683,12 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
         string catStreaming = LocalizationService.Instance.GetString("Cat_Streaming", "Streaming");
         _allItems.Add(new(LocalizationService.Instance.GetString("Fader_ObsSource", "OBS source volume"), catStreaming, "🎬", ManipulatorType.Roller, RollerAction: RollerActionType.ObsSourceVolume));
         _allItems.Add(new(LocalizationService.Instance.GetString("Fader_StreamlabsSource", "Streamlabs source volume"), catStreaming, "🎥", ManipulatorType.Roller, RollerAction: RollerActionType.StreamlabsSourceVolume));
+        _allItems.Add(new(LocalizationService.Instance.GetString("Vol_DiscordMic", "Discord: microphone volume"), catStreaming, "🎙️", ManipulatorType.Roller, RollerAction: RollerActionType.DiscordMicVolume));
+        _allItems.Add(new(LocalizationService.Instance.GetString("Vol_Discord", "Discord: volume of what you hear"), catStreaming, "🎧", ManipulatorType.Roller, RollerAction: RollerActionType.DiscordVolume));
+        _allItems.Add(new(LocalizationService.Instance.GetString("Vol_Spotify", "Spotify: volume of the device it plays on"), catStreaming, "🎵", ManipulatorType.Roller, RollerAction: RollerActionType.SpotifyVolume));
         _allItems.Add(new(LocalizationService.Instance.GetString("Roller_MediaSeek", "Seek (player on top)"), catMedia, "⏩", ManipulatorType.Roller, RollerAction: RollerActionType.MediaSeek));
         _allItems.Add(new(LocalizationService.Instance.GetString("Roller_TimerMinutes", "Timer minutes"), catSystem, "⏲️", ManipulatorType.Roller, RollerAction: RollerActionType.TimerMinutes));
+        _allItems.Add(new(LocalizationService.Instance.GetString("Roller_DialFaces", "Screens of the dial"), catSystem, "🖥️", ManipulatorType.Roller, RollerAction: RollerActionType.DialFaces));
         _allItems.Add(new(LocalizationService.Instance.GetString("Roller_Modes", "Modes (press switches)"), catSystem, "🔁", ManipulatorType.Roller, RollerAction: RollerActionType.Modes));
         _allItems.Add(new(LocalizationService.Instance.GetString("Action_None"), catSystem, "⚪", ManipulatorType.Roller, RollerAction: RollerActionType.None));
     }
@@ -724,7 +733,6 @@ public partial class ActionLibraryViewModel : ObservableObject, IDisposable
 
         if (!string.IsNullOrWhiteSpace(SelectedCategory) &&
             !SelectedCategory.Equals(allCat, StringComparison.OrdinalIgnoreCase) &&
-            !SelectedCategory.Equals("Wszystkie", StringComparison.OrdinalIgnoreCase) &&
             !SelectedCategory.Equals("All", StringComparison.OrdinalIgnoreCase))
         {
             items = items.Where(x => x.Category.Equals(SelectedCategory, StringComparison.OrdinalIgnoreCase));

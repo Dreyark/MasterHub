@@ -35,6 +35,13 @@
                                 <Button Grid.Column="1" Classes="actionBtn" Content="{loc:Loc Diag_Read}" IsVisible="{Binding ShowRead}"
                                         Command="{Binding $parent[ItemsControl].((vm:DiagnosticsPageViewModel)DataContext).ReadModuleCommand}"
                                         CommandParameter="{Binding}" />
+                                <Button Grid.Column="2" Classes="actionBtn" Content="{loc:Loc Diag_Restart}" IsVisible="{Binding ShowRestart}"
+                                        ToolTip.Tip="{loc:Loc Diag_RestartTip}"
+                                        Command="{Binding $parent[ItemsControl].((vm:DiagnosticsPageViewModel)DataContext).RestartModuleCommand}"
+                                        CommandParameter="{Binding}" />
+                                <Button Grid.Column="1" Classes="actionBtn" Content="{loc:Loc Diag_Positions}" IsVisible="{Binding ShowPositions}"
+                                        ToolTip.Tip="{loc:Loc Diag_PositionsTip}"
+                                        Command="{Binding $parent[ItemsControl].((vm:DiagnosticsPageViewModel)DataContext).TestPositionsCommand}" />
                                 <Button Grid.Column="2" Classes="actionBtn" Content="{loc:Loc Diag_Test}" IsVisible="{Binding ShowTest}"
                                         Command="{Binding $parent[ItemsControl].((vm:DiagnosticsPageViewModel)DataContext).TestModuleCommand}"
                                         CommandParameter="{Binding}" />

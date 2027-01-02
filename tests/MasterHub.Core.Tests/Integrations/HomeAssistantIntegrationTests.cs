@@ -89,7 +89,8 @@ public class HomeAssistantIntegrationTests
             }
         });
         Assert.True(await ObsIntegrationTests.WaitFor(() => ha.GetEntity("light.desk")!.State == "off"));
-        Assert.Contains(changes, e => e.EntityId == "light.desk" && !e.IsOn);
+        // the event follows a moment after the cache has changed
+        Assert.True(await ObsIntegrationTests.WaitFor(() => { lock (changes) return changes.Any(e => e.EntityId == "light.desk" && !e.IsOn); }));
     }
 
     /// <summary>A server that is down, then up; the WebSocket has nowhere to connect, the answers over HTTP are enough here.</summary>
@@ -207,6 +208,10 @@ public class HomeAssistantIntegrationTests
             Assert.Equal(255, JsonDocument.Parse(mock.ServiceCalls[2].Body).RootElement.GetProperty("brightness").GetInt32());
             Assert.Equal("light/turn_off", mock.ServiceCalls[3].Path);
         }
+
+        await ha.TurnOnAsync("light.desk", 100);
+        Assert.NotNull(await new HomeAssistantLevels(ha).StepAsync("light.desk", 1));
+        lock (mock.ServiceCalls) Assert.Equal(115, JsonDocument.Parse(mock.ServiceCalls[^1].Body).RootElement.GetProperty("brightness").GetInt32());
     }
 
     [Fact]

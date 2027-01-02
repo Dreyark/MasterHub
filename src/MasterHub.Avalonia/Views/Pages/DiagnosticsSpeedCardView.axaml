@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MasterHub.Avalonia.ViewModels.Pages"
+             xmlns:loc="using:MasterHub.Avalonia.Localization"
+             x:Class="MasterHub.Avalonia.Views.Pages.DiagnosticsSpeedCardView"
+             x:DataType="vm:DiagnosticsPageViewModel">
+    <Border Classes="glassCard" Padding="18">
+        <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="{loc:Loc Diag_SpeedTitle}" Classes="h3" />
+                    <TextBlock Text="{loc:Loc Diag_SpeedDesc}" Classes="caption" TextWrapping="Wrap" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="accentBtn" Content="{loc:Loc Diag_SpeedMeasure}" VerticalAlignment="Center"
+                        Command="{Binding MeasurePicturesCommand}" />
+            </Grid>
+
+            <TextBlock Text="{Binding SpeedResult}" FontSize="12" TextWrapping="Wrap"
+                       IsVisible="{Binding SpeedResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+            <Border Classes="statusBadgeCard" Padding="14,10" IsVisible="{Binding HasPictureSwitch}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="{loc:Loc Diag_FastPictures}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBlock Text="{loc:Loc Diag_FastPicturesDesc}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding OverlapPictures, Mode=TwoWay}" OnContent="" OffContent="" />
+                </Grid>
+            </Border>
+        </StackPanel>
+    </Border>
+</UserControl>

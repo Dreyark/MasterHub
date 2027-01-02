@@ -13,6 +13,7 @@
                             Title="{loc:Loc NavLabel_Diagnostics}" Subtitle="{loc:Loc Diag_Subtitle}" />
 
             <pages:DiagnosticsModulesCardView />
+            <pages:DiagnosticsSpeedCardView />
             <pages:DiagnosticsChecksCardView />
             <pages:DiagnosticsJournalCardView />
             <pages:DiagnosticsReportCardView />

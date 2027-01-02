@@ -19,7 +19,6 @@ using MasterHub.Core.Integrations.Spotify;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
 using MasterHub.Core.Integrations.Twitch;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Models;
 using MasterHub.Core.Monitoring;
@@ -56,7 +55,6 @@ public partial class CanvasViewModel : ObservableObject, IDisposable
     private readonly ISpotifyService _spotifyService;
     private readonly IVlcService _vlcService;
     private readonly IVoicemodService _voicemodService;
-    private readonly IYouTubeService _youtubeService;
     private readonly IStreamlabsService _streamlabsService;
     private readonly IProfileService _profileService;
     private readonly IHomeAssistantService? _homeAssistantService;
@@ -125,7 +123,7 @@ public partial class CanvasViewModel : ObservableObject, IDisposable
     private int _keypadRows = 3;
 
     [ObservableProperty]
-    private string _orientationStatusText = "0° (Pozioma) [Auto]";
+    private string _orientationStatusText = MasterHub.Core.Localization.LocalizationService.Instance.GetString("Orientation_0", "0°");
 
     [ObservableProperty]
     private bool _isPortraitLayout = false;
@@ -160,6 +158,7 @@ public partial class CanvasViewModel : ObservableObject, IDisposable
         {
             if (_isUiSuspended == value) return;
             _isUiSuspended = value;
+            OnSceneSeenChanged();
             if (!value) RefreshAllKeyVisuals();
         }
     }
@@ -270,5 +269,7 @@ public partial class CanvasViewModel : ObservableObject, IDisposable
         {
             SelectedElement = null;
         }
+        // a clock or a live value on the dial needs its source only while there is a dial
+        global::Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (!_disposed) UpdateMonitoringDemand(); });
     }
 }

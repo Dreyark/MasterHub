@@ -142,30 +142,7 @@ public sealed partial class TrayService : ITrayService
             _window?.Close();
     }
 
-    public static WindowIcon CreateAppIcon()
-    {
-        const int s = 64;
-        using var bmp = new SKBitmap(s, s, SKColorType.Bgra8888, SKAlphaType.Premul);
-        using (var c = new SKCanvas(bmp))
-        {
-            c.Clear(SKColors.Transparent);
-            using var bg = new SKPaint { IsAntialias = true, Color = SKColor.Parse("#5E81F4"), Style = SKPaintStyle.Fill };
-            using var outerRect = new SKRoundRect(new SKRect(2, 2, s - 2, s - 2), 14, 14);
-            c.DrawRoundRect(outerRect, bg);
-
-            using var inner = new SKPaint { IsAntialias = true, Color = SKColor.Parse("#1A1C23"), Style = SKPaintStyle.Fill };
-            using var innerRect = new SKRoundRect(new SKRect(6, 6, s - 6, s - 6), 10, 10);
-            c.DrawRoundRect(innerRect, inner);
-
-            using var tf = SKTypeface.FromFamilyName("Segoe UI", SKFontStyle.Bold) ?? SKTypeface.Default;
-            using var font = new SKFont(tf, 30f);
-            using var txt = new SKPaint { IsAntialias = true, Color = SKColor.Parse("#81A1C1"), Style = SKPaintStyle.Fill };
-            c.DrawText("M", s / 2f, s / 2f + 11f, SKTextAlign.Center, font, txt);
-        }
-        using var img = SKImage.FromBitmap(bmp);
-        using var data = img.Encode(SKEncodedImageFormat.Png, 100);
-        return new WindowIcon(new MemoryStream(data.ToArray()));
-    }
+    public static WindowIcon CreateAppIcon() => new(new MemoryStream(MasterHub.Core.Rendering.AppIcon.Png(64)));
 
     public static void OptimizeMemoryUsage()
     {

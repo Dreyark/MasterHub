@@ -15,7 +15,6 @@ using MasterHub.Core.Integrations.Teams;
 using MasterHub.Core.Integrations.Twitch;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Monitoring;
 using MasterHub.Core.Notices;
@@ -65,7 +64,7 @@ public sealed class MuteStateUiTests : IDisposable
         using var canvas = new CanvasViewModel(F<IMasterHubDeviceService>(), F<IKeyRenderer>(), new KeyMotionUiTests.FakeAnimator(), F<ISystemControlService>(),
             audio, F<IRazerService>(), F<IWootingService>(), F<ISystemMonitorService>(), F<INowPlayingService>(),
             F<IObsService>(), F<IDiscordService>(), F<ITeamsService>(), F<ITwitchService>(), F<IKickService>(), F<IJetKvmService>(),
-            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IYouTubeService>(), F<IStreamlabsService>(), profiles)
+            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IStreamlabsService>(), profiles)
         {
             Notices = new NoticeCenter()
         };

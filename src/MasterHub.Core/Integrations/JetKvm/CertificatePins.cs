@@ -19,8 +19,7 @@ public sealed class CertificatePins
 
     public CertificatePins(string? file = null)
     {
-        _file = file ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MasterHub", "jetkvm-certificates.json");
+        _file = file ?? AppFolder.At("jetkvm-certificates.json");
     }
 
     /// <param name="address">Host and port the certificate was presented at.</param>

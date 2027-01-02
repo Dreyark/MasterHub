@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MasterHub.Core.Integrations.StreamDeck;
+using MasterHub.Core.Localization;
 
 namespace MasterHub.Avalonia.ViewModels.Pages;
 
@@ -22,11 +23,13 @@ public partial class PluginCatalogViewModel : ObservableObject
     public ObservableCollection<PluginCatalogItemViewModel> FilteredPlugins { get; } = new();
     public ObservableCollection<string> Categories { get; } = new();
 
+    private static string AllCategories => LocalizationService.Instance.GetString("Cat_All", "All");
+
     [ObservableProperty]
     private string _searchText = "";
 
     [ObservableProperty]
-    private string _selectedCategory = "Wszystkie";
+    private string _selectedCategory = AllCategories;
 
     [ObservableProperty]
     private bool _isLoading;
@@ -43,7 +46,20 @@ public partial class PluginCatalogViewModel : ObservableObject
         _streamDeckHost = streamDeckHost;
         _onPluginInstalledCallback = onPluginInstalledCallback;
 
-        Categories.Add("Wszystkie");
+        Categories.Add(AllCategories);
+    }
+
+    /// <summary>"All" and "Other" are the only names here that are ours; the rest comes from the catalog.</summary>
+    public void OnLanguageChanged() => FillCategories();
+
+    private void FillCategories()
+    {
+        string selected = SelectedCategory;
+        Categories.Clear();   // the list on the page drops its selection here
+        Categories.Add(AllCategories);
+        foreach (var c in _allEntries.Select(e => e.Category).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c)) Categories.Add(c);
+        SelectedCategory = Categories.Contains(selected) ? selected : AllCategories;
+        ApplyFilter();
     }
 
     public async Task EnsureCatalogLoadedAsync()
@@ -71,22 +87,12 @@ public partial class PluginCatalogViewModel : ObservableObject
 
             var items = entries.Select(e => new PluginCatalogItemViewModel(e, installedUuids.Contains(e.Id), InstallPluginAsync)).ToList();
 
-            var cats = entries
-                .Select(e => string.IsNullOrWhiteSpace(e.Category) ? "Inne" : e.Category!)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(c => c)
-                .ToList();
-
             Dispatcher.UIThread.Post(() =>
             {
                 _allEntries.Clear();
                 _allEntries.AddRange(items);
 
-                Categories.Clear();
-                Categories.Add("Wszystkie");
-                foreach (var c in cats) Categories.Add(c);
-
-                ApplyFilter();
+                FillCategories();
                 StatusMessage = string.Format(MasterHub.Core.Localization.LocalizationService.Instance.GetString("Catalog_Loaded", "Plugins loaded from the online catalog: {0}"), _allEntries.Count);
             });
         }
@@ -109,7 +115,7 @@ public partial class PluginCatalogViewModel : ObservableObject
         if (item == null || item.IsInstalling || item.IsInstalled || _streamDeckHost == null) return;
 
         item.IsInstalling = true;
-        StatusMessage = $"Pobieranie wtyczki {item.Name}...";
+        StatusMessage = string.Format(LocalizationService.Instance.GetString("Catalog_DownloadingName", "Downloading {0}…"), item.Name);
 
         try
         {
@@ -124,7 +130,7 @@ public partial class PluginCatalogViewModel : ObservableObject
                 return;
             }
 
-            Dispatcher.UIThread.Post(() => StatusMessage = $"Instalowanie {item.Name}...");
+            Dispatcher.UIThread.Post(() => StatusMessage = string.Format(LocalizationService.Instance.GetString("Catalog_InstallingName", "Installing {0}…"), item.Name));
             var installed = await _streamDeckHost.InstallPluginPackageAsync(pkgPath).ConfigureAwait(false);
 
             try { File.Delete(pkgPath); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
@@ -177,11 +183,11 @@ public partial class PluginCatalogViewModel : ObservableObject
     {
         FilteredPlugins.Clear();
         string query = SearchText?.Trim().ToLowerInvariant() ?? "";
-        string cat = SelectedCategory ?? "Wszystkie";
+        string cat = SelectedCategory ?? AllCategories;
 
         foreach (var item in _allEntries)
         {
-            if (cat != "Wszystkie" && !item.Category.Equals(cat, StringComparison.OrdinalIgnoreCase))
+            if (cat != AllCategories && !item.Category.Equals(cat, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }

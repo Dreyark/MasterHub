@@ -247,7 +247,7 @@ public sealed class McpTests : IDisposable
         var answer = await Ask(Server(), "tools/list");
         var names = answer["result"]!["tools"]!.AsArray().Select(t => t!["name"]!.GetValue<string>()).ToList();
 
-        Assert.Equal(new[] { "design_guide", "list_modules", "list_actions", "list_profiles", "get_profile", "activate_profile", "preview_key", "set_control", "clear_control", "set_lights", "create_profile", "add_page", "delete_page", "add_image", "add_animation", "list_apps", "read_controls", "notify", "show_status", "ask_physical" }, names);
+        Assert.Equal(new[] { "design_guide", "list_modules", "list_actions", "list_profiles", "get_profile", "activate_profile", "preview_key", "set_control", "clear_control", "set_lights", "set_scene", "list_icons", "create_profile", "add_page", "delete_page", "add_image", "add_animation", "list_apps", "read_controls", "notify", "show_status", "ask_physical" }, names);
         Assert.DoesNotContain(names, n => n.Contains("hid", StringComparison.OrdinalIgnoreCase) || n.Contains("raw", StringComparison.OrdinalIgnoreCase));
         Assert.All(answer["result"]!["tools"]!.AsArray(), t => Assert.Equal("object", t!["inputSchema"]!["type"]!.GetValue<string>()));
     }
@@ -410,6 +410,77 @@ public sealed class McpTests : IDisposable
         Assert.Equal(DeckActionType.MediaNext, key.Action);
         Assert.Equal("Next", key.CustomTitle);
         Assert.Equal("#112233", key.BackgroundColorHex);
+    }
+
+    [Fact]
+    public async Task RulesAndTimers_AreSet_AndAMisspeltFieldIsExplained()
+    {
+        var server = Server();
+        var (isError, text) = await Call(server, "set_control", new { control = "keys.2", rules = new[] { new { when = "app_in_front", app = "obs64", background = "#B3261E", title = "LIVE" } } });
+        Assert.False(isError, text);
+        var rule = _profiles.GetActiveProfile().Keys.Single(k => k.Index == 2).LookRules!.Single();
+        Assert.Equal((MasterHub.Core.Looks.LookConditionKind.AppInFront, "obs64", "#B3261E", "LIVE"), (rule.When.Kind, rule.When.Text, rule.BackgroundColorHex, rule.Title));
+
+        (isError, text) = await Call(server, "set_control", new { control = "keys.3", action = "TimerPomodoro", timer = new { work_minutes = 50, auto_start = true } });
+        Assert.False(isError, text);
+        var timer = _profiles.GetActiveProfile().Keys.Single(k => k.Index == 3).Timer!;
+        Assert.Equal((50, true), (timer.WorkMinutes, timer.AutoStartNextPhase));
+
+        foreach (var (wrong, reason) in new (object, string)[]
+        {
+            (new { control = "keys.2", rules = new[] { new { when = "mic_muted", colour = "#B3261E" } } }, "text_color"),
+            (new { control = "keys.2", rules = new[] { new { when = "cpu_above", above = "high", title = "x" } } }, "rules.above"),
+            (new { control = "keys.2", rules = "mic_muted" }, "list"),
+            (new { control = "keys.3", action = "TimerCountdown", timer = new { minutes = 5 } }, "seconds"),
+            (new { control = "keys.3", action = "TimerCountdown", timer = new { ring = "yes" } }, "true or false")
+        })
+        {
+            (isError, text) = await Call(server, "set_control", wrong);
+            Assert.True(isError);
+            Assert.Contains(reason, text);
+        }
+    }
+
+    [Fact]
+    public async Task TheFaceOfTheDial_IsSet_AndAMisspeltFieldIsExplained()
+    {
+        var server = Server();
+        var (isError, text) = await Call(server, "set_control", new { control = "dial", face = "live_value", show_timers = true,
+            live_value = new { source = "home_assistant", entity_id = "sensor.power", after = " W", maximum = 3000, warn_at = 2000.5 } });
+        Assert.False(isError, text);
+        var dial = _profiles.GetActiveProfile().Dial;
+        Assert.Equal((DialWidgets.LiveValue, true, "sensor.power", 3000d, 2000.5), (dial.DisplayWidget, dial.ShowTimers, dial.LiveValue!.EntityId, dial.LiveValue.Maximum, dial.LiveValue.WarnAt));
+
+        (isError, text) = await Call(server, "set_control", new { control = "dial", live_value = new { source = "weather", town = "Gdynia" } });
+        Assert.True(isError);
+        Assert.Contains("entity_id", text);
+        (isError, text) = await Call(server, "set_control", new { control = "dial", live_value = new { source = "weather", city = "Gdynia", decimals = "two" } });
+        Assert.True(isError);
+        Assert.Contains("whole number", text);
+        (isError, text) = await Call(server, "set_control", new { control = "dial", live_value = new { source = "web_address", url = "https://a.example" } });
+        Assert.True(isError);
+        Assert.Contains("more power", text);
+
+        (isError, text) = await Call(server, "set_control", new { control = "keys.3", title = "Mouse", live_value = new { source = "mouse_battery", after = "%" } });
+        Assert.False(isError, text);
+        Assert.Equal(DeckActionType.LiveValue, _profiles.GetActiveProfile().Keys.Single(k => k.Index == 3).Action);
+        (isError, text) = await Call(server, "set_control", new { control = "keys.5", title = "Disk", live_value = new { source = "obs", obs_stat = "free_space", alert_at = 5, worse = "lower" } });
+        Assert.False(isError, text);
+        (isError, text) = await Call(server, "set_control", new { control = "keys.6", title = "CPU", live_value = new { source = "computer", pc_stat = "cpu_load", refresh_seconds = 1, maximum = 100 } });
+        Assert.False(isError, text);
+        Assert.Equal(1, _profiles.GetActiveProfile().Keys.Single(k => k.Index == 6).LiveValue!.RefreshSeconds);
+        (isError, text) = await Call(server, "set_control", new { control = "keys.4", title = "Live", live_value = new { source = "youtube_viewers", channel = "@ann" } });
+        Assert.False(isError, text);
+        Assert.Equal("@ann", _profiles.GetActiveProfile().Keys.Single(k => k.Index == 4).LiveValue!.Channel);
+        var preview = await Ask(server, "tools/call", new { name = "preview_key", arguments = new { title = "Mouse", live_value = new { source = "mouse_battery" } } });
+        Assert.False(preview["result"]!["isError"]?.GetValue<bool>() ?? false);
+        (isError, text) = await Call(server, "set_control", new { control = "dial", more_faces = new object[] { new { face = "clock" }, new { live_value = new { source = "mouse_battery", caption = "Mouse" } } } });
+        Assert.False(isError, text);
+        Assert.Equal("Mouse", _profiles.GetActiveProfile().Dial.MoreFaces![1].LiveValue!.Caption);
+        Assert.True((await Call(server, "set_control", new { control = "dial", more_faces = "clock" })).IsError);
+
+        Assert.False((await Call(server, "set_control", new { control = "dial", face = "clock" })).IsError);
+        Assert.Equal(DialWidgets.Clock, _profiles.GetActiveProfile().Dial.DisplayWidget);
     }
 
     [Fact]

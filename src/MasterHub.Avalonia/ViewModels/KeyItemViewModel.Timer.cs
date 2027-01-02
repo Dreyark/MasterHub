@@ -53,6 +53,9 @@ public sealed partial class TimerEditor : ObservableObject
     /// <summary>The line around the key that shows the time left.</summary>
     public bool ShowRing { get => Model.ShowRing; set { Model.ShowRing = value; Touch(nameof(ShowRing)); } }
 
+    /// <summary>The clock face in place of the title.</summary>
+    public bool ShowClock { get => Model.ShowClock; set { Model.ShowClock = value; Touch(nameof(ShowClock)); } }
+
     private void Touch(params string[] names)
     {
         foreach (string n in names) OnPropertyChanged(n);
@@ -92,9 +95,26 @@ public partial class KeyItemViewModel
     /// <summary>The lit part (0 … 1) of the ring around the key, or <c>null</c> for no ring (not saved).</summary>
     public double? TimerRing { get; set; }
 
+    private string? _countdownText;
+
+    /// <summary>The time left of a raid or an ad, in place of the subtitle while it runs (not saved).</summary>
+    public string? CountdownText
+    {
+        get => _countdownText;
+        set
+        {
+            if (!SetField(ref _countdownText, value)) return;
+            OnPropertyChanged(nameof(DisplaySubtitle));
+            OnPropertyChanged(nameof(HasSubtitle));
+        }
+    }
+
+    /// <summary>The time left (0 … 1) on the clock face of the key, or <c>null</c> for no face (not saved).</summary>
+    public double? TimerClock { get; set; }
+
     /// <summary>The title a timer wants drawn, or <c>null</c> to keep the key's own.</summary>
     public string? TimerTitleOverride =>
-        IsTimerAction && !string.IsNullOrEmpty(TimerTitle) && (string.IsNullOrEmpty(CustomTitle) || CustomTitle == GetOriginalActionTitle())
+        IsTimerAction && !string.IsNullOrEmpty(TimerTitle) && HasDefaultTitle
             ? TimerTitle
             : null;
 
@@ -130,5 +150,7 @@ public partial class KeyItemViewModel
         TimerTitle = null;
         TimerBackground = null;
         TimerRing = null;
+        TimerClock = null;
+        CountdownText = null;
     }
 }

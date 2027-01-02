@@ -29,6 +29,17 @@
             </ComboBox>
         </Grid>
 
+        <Grid ColumnDefinitions="*,150">
+            <TextBlock Grid.Column="0" Text="{loc:Loc KeyStyle_Effect}" Classes="dim" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="{Binding EffectIndex, Mode=TwoWay}"
+                      ToolTip.Tip="{loc:Loc KeyStyle_EffectTip}">
+                <ComboBoxItem Content="{loc:Loc KeyStyle_EffectNone}" />
+                <ComboBoxItem Content="{loc:Loc KeyStyle_Film}" />
+                <ComboBoxItem Content="{loc:Loc KeyStyle_Glitch}" />
+                <ComboBoxItem Content="{loc:Loc KeyStyle_Neon}" />
+            </ComboBox>
+        </Grid>
+
         <Grid ColumnDefinitions="*,Auto">
             <CheckBox Grid.Column="0" Content="{loc:Loc KeyStyle_Frame}" IsChecked="{Binding HasFrame, Mode=TwoWay}" />
             <ColorPicker Grid.Column="1" Color="{Binding FrameColor, Mode=TwoWay}" IsAlphaEnabled="False" IsVisible="{Binding HasFrame}" />

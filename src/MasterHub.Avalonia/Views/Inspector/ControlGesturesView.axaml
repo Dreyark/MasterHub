@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MasterHub.Avalonia.ViewModels"
+             xmlns:ctl="using:MasterHub.Avalonia.Views.Controls"
              xmlns:loc="using:MasterHub.Avalonia.Localization"
              x:Class="MasterHub.Avalonia.Views.Inspector.ControlGesturesView"
              x:DataType="vm:ControlGestures">
@@ -9,13 +10,15 @@
         <TextBlock Text="{loc:Loc Gesture_Hold}" Classes="caption" />
         <ComboBox ItemsSource="{x:Static vm:ControlGestures.Options}" SelectedItem="{Binding SelectedHoldOption, Mode=TwoWay}"
                   HorizontalAlignment="Stretch" FontSize="11" />
-        <TextBox Text="{Binding HoldParameter, Mode=TwoWay}" PlaceholderText="{loc:Loc ActionParam_Label}" IsVisible="{Binding HasHold}" />
+        <ctl:NameFieldView Text="{Binding HoldParameter, Mode=TwoWay}" Hint="{loc:Loc ActionParam_Label}" IsVisible="{Binding HasHold}"
+                           Kind="{Binding HoldAction, Converter={x:Static ctl:NameFieldView.KindOf}}" />
         <TextBlock Text="{loc:Loc Gesture_HoldHint}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" IsVisible="{Binding HasHold}" />
 
         <TextBlock Text="{loc:Loc Gesture_Double}" Classes="caption" Margin="0,4,0,0" />
         <ComboBox ItemsSource="{x:Static vm:ControlGestures.Options}" SelectedItem="{Binding SelectedDoubleOption, Mode=TwoWay}"
                   HorizontalAlignment="Stretch" FontSize="11" />
-        <TextBox Text="{Binding DoubleParameter, Mode=TwoWay}" PlaceholderText="{loc:Loc ActionParam_Label}" IsVisible="{Binding HasDouble}" />
+        <ctl:NameFieldView Text="{Binding DoubleParameter, Mode=TwoWay}" Hint="{loc:Loc ActionParam_Label}" IsVisible="{Binding HasDouble}"
+                           Kind="{Binding DoubleAction, Converter={x:Static ctl:NameFieldView.KindOf}}" />
         <TextBlock Text="{loc:Loc Gesture_DoubleHint}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" IsVisible="{Binding HasDouble}" />
 
         <TextBlock Text="{loc:Loc ControlGesture_Waits}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" IsVisible="{Binding HasAny}" />

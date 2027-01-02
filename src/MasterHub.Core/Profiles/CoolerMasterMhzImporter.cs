@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using MasterHub.Core.Actions;
 using MasterHub.Core.Audio;
 using MasterHub.Core.Models;
+using MasterHub.Core.Localization;
 
 namespace MasterHub.Core.Profiles;
 
@@ -19,7 +20,7 @@ public static class CoolerMasterMhzImporter
     public static List<ProfileModel> Import(string filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
-            throw new FileNotFoundException($"Plik .mhz nie został odnaleziony: {filePath}");
+            throw new FileNotFoundException(ServiceText.Of("ProfileFileMissing", filePath));
 
         using var stream = File.OpenRead(filePath);
         return Import(stream, Path.GetFileName(filePath));
@@ -33,16 +34,14 @@ public static class CoolerMasterMhzImporter
     private static List<ProfileModel> Import(Stream stream, string fileName, int depth)
     {
         if (depth > MaxNestingDepth)
-            throw new InvalidOperationException("Archiwum .mhz jest zagnieżdżone zbyt głęboko.");
+            throw new InvalidOperationException(ServiceText.Of("MhzUnreadable"));
 
         using var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
         byte[]? jsonBytes = null;
         var images = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var innerMhz = new List<(string Name, MemoryStream Data)>();
 
-        string mediaDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MasterHub", "media", "mhz_imported");
+        string mediaDir = AppFolder.At("media", "mhz_imported");
 
         foreach (var entry in archive.Entries)
         {
@@ -102,13 +101,13 @@ public static class CoolerMasterMhzImporter
         }
 
         if (jsonBytes == null || jsonBytes.Length == 0)
-            throw new InvalidOperationException("Archiwum .mhz nie zawiera danych profilu MasterHUB.");
+            throw new InvalidOperationException(ServiceText.Of("MhzNoProfile"));
 
         var root = JsonNode.Parse(jsonBytes)
-            ?? throw new InvalidOperationException("Nie udało się sparsować struktury JSON profilu .mhz.");
+            ?? throw new InvalidOperationException(ServiceText.Of("MhzUnreadable"));
 
         if (root is not JsonObject)
-            throw new InvalidOperationException("Format profilu wewnątrz .mhz jest niepoprawny.");
+            throw new InvalidOperationException(ServiceText.Of("MhzUnreadable"));
 
         string profileName = ExtractProfileName(fileName);
         var profile = ConvertProfile(root, profileName, images);
@@ -129,7 +128,7 @@ public static class CoolerMasterMhzImporter
 
         stem = stem.Trim();
         if (string.IsNullOrWhiteSpace(stem))
-            return "Profil MasterHUB";
+            return DefaultNames.ImportedProfile;
 
         return $"{stem} (MasterHUB)";
     }
@@ -147,7 +146,7 @@ public static class CoolerMasterMhzImporter
             for (int p = 0; p < pagesArray.Count; p++)
             {
                 var pageNode = pagesArray[p];
-                var page = KeyPageModel.Create(p, $"Strona {p + 1}");
+                var page = KeyPageModel.Create(p, DefaultNames.Page(p + 1));
 
                 if (pageNode is JsonArray btnArray)
                 {
@@ -167,7 +166,7 @@ public static class CoolerMasterMhzImporter
 
         if (profile.Pages.Count == 0)
         {
-            profile.Pages.Add(KeyPageModel.Create(0, "Strona 1"));
+            profile.Pages.Add(KeyPageModel.Create(0, DefaultNames.Page(1)));
         }
 
         // Pierwsza strona to klawisze główne
@@ -186,7 +185,7 @@ public static class CoolerMasterMhzImporter
                 if (func == "volume-control")
                 {
                     slider.TargetType = procId != 0 ? AudioTargetType.Process : AudioTargetType.MasterPlayback;
-                    slider.DisplayTarget = procId != 0 ? "Aplikacja" : "Główna głośność";
+                    slider.DisplayTarget = procId != 0 ? LocalizationService.Instance.GetString("Fader_App", "App") : LocalizationService.Instance.GetString("Fader_Master", "Master volume");
                 }
                 else if (func == "audio-mixer" || func == "streamlabs-audio-mixer")
                 {
@@ -264,11 +263,11 @@ public static class CoolerMasterMhzImporter
             string displayMode = GetStr(dialNode, "lcdDisplayMode");
             if (displayMode.Equals("Clock", StringComparison.OrdinalIgnoreCase))
             {
-                profile.Dial.DisplayWidget = "Clock";
+                profile.Dial.DisplayWidget = DialWidgets.Clock;
             }
             else
             {
-                profile.Dial.DisplayWidget = "Image";
+                profile.Dial.DisplayWidget = DialWidgets.Image;
                 string img = GetStr(dialNode, "gifPath");
                 if (string.IsNullOrEmpty(img)) img = GetStr(dialNode, "imageName");
                 string? localPath = FindExtractedImage(img, images);
@@ -333,7 +332,7 @@ public static class CoolerMasterMhzImporter
                     if (fFunc == "new-folder" || fFunc == "previous-page")
                     {
                         folder.Keys[fId].Action = DeckActionType.GoBack;
-                        folder.Keys[fId].CustomTitle = "POWRÓT";
+                        folder.Keys[fId].CustomTitle = DefaultNames.BackTitle;
                         folder.Keys[fId].BackgroundColorHex = "#1E293B";
                     }
                     else

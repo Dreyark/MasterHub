@@ -50,8 +50,7 @@ public sealed class InstalledAppsService : IInstalledAppsService
 
     public InstalledAppsService(string? cachePath = null, IEnumerable<IInstalledAppSource>? sources = null)
     {
-        _cachePath = cachePath ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub", "installed.json");
+        _cachePath = cachePath ?? AppFolder.At("installed.json");
         _sources = (sources ?? DefaultSources()).ToList();
         LoadCache();
     }

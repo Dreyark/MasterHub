@@ -35,6 +35,18 @@ public enum KeyMotionKind
     Glow
 }
 
+/// <summary>An effect on the whole key: its background, picture and text. Still; <see cref="KeyMotionKind"/> can run on top.</summary>
+public enum KeyEffectKind
+{
+    None,
+    /// <summary>An old film: faded warm colours, grain, scratches and dark corners.</summary>
+    Film,
+    /// <summary>A disturbed picture: shifted strips, split colours and scan lines.</summary>
+    Glitch,
+    /// <summary>A glowing tube around the key and light around its text.</summary>
+    Neon
+}
+
 /// <summary>The extras of a key's look (T-21 c/e). A key without any has no <c>Style</c> at all in its profile.</summary>
 public sealed class KeyStyleModel
 {
@@ -61,12 +73,15 @@ public sealed class KeyStyleModel
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public KeyMotionKind Motion { get; set; }
 
-    [JsonIgnore]
-    public bool IsDefault => Background == KeyBackgroundStyle.Flat && Pattern == KeyPatternKind.None && string.IsNullOrWhiteSpace(FrameColorHex) &&
-                             string.IsNullOrWhiteSpace(BadgeText) && !MirrorPicture && Motion == KeyMotionKind.None;
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public KeyEffectKind Effect { get; set; }
 
     [JsonIgnore]
-    internal string CacheKey => $"{Background}|{Pattern}|{FrameColorHex}|{Badge(BadgeText)}|{BadgeColorHex}|{MirrorPicture}";
+    public bool IsDefault => Background == KeyBackgroundStyle.Flat && Pattern == KeyPatternKind.None && string.IsNullOrWhiteSpace(FrameColorHex) &&
+                             string.IsNullOrWhiteSpace(BadgeText) && !MirrorPicture && Motion == KeyMotionKind.None && Effect == KeyEffectKind.None;
+
+    [JsonIgnore]
+    internal string CacheKey => $"{Background}|{Pattern}|{FrameColorHex}|{Badge(BadgeText)}|{BadgeColorHex}|{MirrorPicture}|{Effect}";
 
     /// <summary>The badge as it is drawn: trimmed, at most <see cref="MaxBadgeLength"/> characters (an emoji is one).</summary>
     public static string Badge(string? text)

@@ -18,7 +18,6 @@ using MasterHub.Core.Integrations.Teams;
 using MasterHub.Core.Integrations.Twitch;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Monitoring;
 using MasterHub.Core.Notices;
@@ -50,7 +49,7 @@ public sealed class NewKeyLookUiTests : IDisposable
         var canvas = new CanvasViewModel(device, F<IKeyRenderer>(), F<IAnimatedKeyRenderer>(), F<ISystemControlService>(),
             F<IAudioService>(), F<IRazerService>(), F<IWootingService>(), F<ISystemMonitorService>(), F<INowPlayingService>(),
             F<IObsService>(), F<IDiscordService>(), F<ITeamsService>(), F<ITwitchService>(), F<IKickService>(), F<IJetKvmService>(),
-            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IYouTubeService>(), F<IStreamlabsService>(), profiles)
+            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IStreamlabsService>(), profiles)
         {
             Notices = new NoticeCenter()
         };
@@ -76,6 +75,7 @@ public sealed class NewKeyLookUiTests : IDisposable
         model.TextColorHex = "#FFE08A";
         model.BackgroundStyleIndex = (int)KeyBackgroundStyle.Gradient;
         model.PatternIndex = (int)KeyPatternKind.Dots;
+        model.EffectIndex = (int)KeyEffectKind.Film;
         model.HasFrame = true;
         model.TitleIsItalic = true;
         model.BadgeText = "1";
@@ -93,6 +93,7 @@ public sealed class NewKeyLookUiTests : IDisposable
         Assert.Equal("#FFE08A", fresh.TextColorHex);
         Assert.Equal((int)KeyBackgroundStyle.Gradient, fresh.BackgroundStyleIndex);
         Assert.Equal((int)KeyPatternKind.Dots, fresh.PatternIndex);
+        Assert.Equal((int)KeyEffectKind.Film, fresh.EffectIndex);
         Assert.True(fresh.HasFrame);
         Assert.True(fresh.TitleIsItalic);
         Assert.False(fresh.HasBadge);                           // the badge belongs to one key

@@ -26,6 +26,9 @@ public interface IMasterHubDeviceService : IDisposable
     /// <summary>Modules that are plugged in but do not answer.</summary>
     IReadOnlyList<string> UnresponsiveModules { get; }
 
+    /// <summary>Lets Windows restart a module that does not answer; Windows asks for permission first. Only after a click of the user.</summary>
+    System.Threading.Tasks.Task<ModuleRestartResult> RestartModuleAsync(string displayName);
+
     DeckOrientation HardwareBaseOrientation { get; }
     DeckRotationAngle EffectiveRotationAngle { get; }
     DeckRotationMode RotationMode { get; set; }
@@ -53,6 +56,8 @@ public interface IMasterHubDeviceService : IDisposable
     /// <summary>Pauses or takes back the deck, off the calling thread (connecting takes a second or two).</summary>
     System.Threading.Tasks.Task SetPausedAsync(bool paused);
     void SetKeyImage(int keyIndex, byte[] jpegData);
+    /// <summary>Shows a colour on one key for a moment, then what was there before (T-34 #18).</summary>
+    void FlashKey(int keyIndex, byte r, byte g, byte b);
     void SetPanoramicWallpaper(byte[] jpegData);
     System.Threading.Tasks.Task<bool> SetPanoramicWallpaperAsync(byte[] imageBytes);
     void SetSliderLedColor(int sliderIndex, byte r, byte g, byte b);

@@ -19,7 +19,6 @@ using MasterHub.Core.Integrations.Spotify;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
 using MasterHub.Core.Integrations.Twitch;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Models;
 using MasterHub.Core.Monitoring;
@@ -78,6 +77,10 @@ public partial class CanvasViewModel
                 {
                     Track(key, _spotifyService.AddToQueueAsync(key.ActionParameter));
                 }
+                break;
+            case DeckActionType.SpotifyPlaylistAdd:
+            case DeckActionType.SpotifyPlaylistRemove:
+                Track(key, _spotifyService.ChangePlaylistAsync(key.ActionParameter, add: key.AssignedAction == DeckActionType.SpotifyPlaylistAdd));
                 break;
             case DeckActionType.SpotifyPlayUri:
                 Track(key, _spotifyService.PlayUriAsync(key.ActionParameter));
@@ -165,54 +168,35 @@ public partial class CanvasViewModel
         return true;
     }
 
+    private async Task<bool> SwitchHomeDeviceAsync(IHomeAssistantService home, KeyItemViewModel key, string entityId)
+    {
+        var (action, view, wasOn) = (key.AssignedAction, _pageRenderVersion, key.IsActiveToggleState);
+        bool done = action switch
+        {
+            DeckActionType.HomeAssistantTurnOn => await home.TurnOnAsync(entityId),
+            DeckActionType.HomeAssistantTurnOff => await home.TurnOffAsync(entityId),
+            _ => await home.ToggleAsync(entityId)
+        };
+        if (done) ShowAnswer(key, view, action == DeckActionType.HomeAssistantToggle ? home.GetEntity(entityId)?.IsOn ?? !wasOn : action == DeckActionType.HomeAssistantTurnOn);
+        return done;
+    }
+
     private bool TryExecuteHomeAssistantAction(KeyItemViewModel key)
     {
         switch (key.AssignedAction)
         {
             // Smart Home: Home Assistant
-            case DeckActionType.HomeAssistantToggle:
+            case DeckActionType.HomeAssistantToggle or DeckActionType.HomeAssistantTurnOn or DeckActionType.HomeAssistantTurnOff:
                 if (!string.IsNullOrWhiteSpace(key.ActionParameter) && _homeAssistantService != null)
-                {
-                    var (entityId, view, wasOn) = (key.ActionParameter, _pageRenderVersion, key.IsActiveToggleState);
-                    _ = Task.Run(async () =>
-                    {
-                        if (await _homeAssistantService.ToggleAsync(entityId))
-                            ShowAnswer(key, view, _homeAssistantService.GetEntity(entityId)?.IsOn ?? !wasOn);
-                    });
-                }
-                break;
-            case DeckActionType.HomeAssistantTurnOn:
-                if (!string.IsNullOrWhiteSpace(key.ActionParameter) && _homeAssistantService != null)
-                {
-                    var (entityId, view) = (key.ActionParameter, _pageRenderVersion);
-                    _ = Task.Run(async () =>
-                    {
-                        if (await _homeAssistantService.TurnOnAsync(entityId)) ShowAnswer(key, view, on: true);
-                    });
-                }
-                break;
-            case DeckActionType.HomeAssistantTurnOff:
-                if (!string.IsNullOrWhiteSpace(key.ActionParameter) && _homeAssistantService != null)
-                {
-                    var (entityId, view) = (key.ActionParameter, _pageRenderVersion);
-                    _ = Task.Run(async () =>
-                    {
-                        if (await _homeAssistantService.TurnOffAsync(entityId)) ShowAnswer(key, view, on: false);
-                    });
-                }
+                    Track(key, SwitchHomeDeviceAsync(_homeAssistantService, key, key.ActionParameter.Trim()));
                 break;
             case DeckActionType.HomeAssistantCallService:
                 if (!string.IsNullOrWhiteSpace(key.ActionParameter) && _homeAssistantService != null)
                 {
-                    string call = key.ActionParameter;
-                    _ = Task.Run(async () =>
-                    {
-                        var parts = call.Split('.', 2);
-                        if (parts.Length == 2)
-                        {
-                            await _homeAssistantService.CallServiceAsync(parts[0], parts[1]);
-                        }
-                    });
+                    if (HomeAssistantCall.Parse(key.ActionParameter) is { } call)
+                        Track(key, _homeAssistantService.CallServiceAsync(call.Domain, call.Service, null, call.Data));
+                    else
+                        ReportActionResult(key, ActionResult.Failed(ServiceText.Of("HomeCallForm")));
                 }
                 break;
             default:

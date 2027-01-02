@@ -63,13 +63,12 @@ public partial class CanvasViewModel
         _deviceService.SetKnobLedBrightness(knob.Index, brightness);
     }
 
-    /// <summary>The colour of the dial: a rule's, or its own. A dial that shows a picture keeps it (a rule is about colour).</summary>
+    /// <summary>The colour of the dial, or of the ring of its clock or value: a rule's, or its own. A dial that shows a picture keeps it (a rule is about colour).</summary>
     internal void PushDialColor(DialItemViewModel dial)
     {
-        if (!string.IsNullOrEmpty(dial.ImagePath) && System.IO.File.Exists(dial.ImagePath)) return;
+        if (dial.ShownWidget == DialWidgets.Image && !string.IsNullOrEmpty(dial.ImagePath) && System.IO.File.Exists(dial.ImagePath)) return;
 
-        if (global::Avalonia.Media.Color.TryParse(dial.Looks.AppliedColor ?? dial.ColorHex, out var col))
-            _deviceService.SetDialColor(col.R, col.G, col.B);
+        PushDial();
     }
 
     private void OnKnobLooksChanged(KnobItemViewModel knob)

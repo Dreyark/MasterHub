@@ -86,6 +86,7 @@ public class ObsIntegrationTests
                     "GetSceneItemEnabled" => new { sceneItemEnabled = true },
                     "GetInputVolume" => new { inputVolumeMul = requestData.Contains("Loud") ? 2.0 : 0.125, inputVolumeDb = -18.06 },
                     "GetSourceFilter" => new { filterEnabled = false },
+                    "GetInputMute" => new { inputMuted = true },
                     _ => new { }
                 };
                 await MockServer.SendJsonAsync(ws, new
@@ -172,6 +173,40 @@ public class ObsIntegrationTests
         Assert.Contains("obs-2026-01-02_03-04-05-000.png", Data("SaveSourceScreenshot"));
         Assert.Contains("\"sourceName\":\"Gameplay\"", Data("SaveSourceScreenshot"));
         Directory.Delete(folder);
+    }
+
+    [Fact]
+    public async Task APausedRecording_IsStillARecording_AndSourcesCanBeAskedFor()
+    {
+        var mock = new ObsMock();
+        await using var server = await Start(mock);
+        using var obs = new ObsService();
+        Assert.True(await obs.ConnectAsync(MockServer.Host, server.Port, "secret"), obs.LastError);
+        Assert.True(await WaitFor(() => { lock (mock.RequestTypes) return mock.RequestTypes.Contains("GetStudioModeEnabled"); }));   // the questions after connecting are over
+        await obs.RefreshRecordStatusAsync();
+
+        // obs-websocket reports outputActive = false for a pause (EventHandler_Outputs.cpp)
+        Task Tell(bool active, string state) => MockServer.SendJsonAsync(mock.Socket!, new
+        {
+            op = 5,
+            d = new { eventType = "RecordStateChanged", eventIntent = 64, eventData = new { outputActive = active, outputState = "OBS_WEBSOCKET_OUTPUT_" + state } }
+        });
+        await Tell(true, "STARTED");
+        Assert.True(await WaitFor(() => obs.IsRecording && !obs.IsRecordPaused));
+        await Tell(false, "PAUSED");
+        Assert.True(await WaitFor(() => obs.IsRecordPaused));
+        Assert.True(obs.IsRecording);
+        await Tell(true, "RESUMED");
+        Assert.True(await WaitFor(() => !obs.IsRecordPaused));
+        await Tell(false, "STOPPED");
+        Assert.True(await WaitFor(() => !obs.IsRecording));
+
+        Assert.True(await obs.GetSourceMutedAsync("Mic"));
+        Assert.True(await obs.GetSourceVisibleAsync("Camera"));
+        Assert.False(await obs.GetFilterEnabledAsync("Camera|Blur"));
+        Assert.Null(await obs.GetSourceMutedAsync("nope"));
+        Assert.Null(await obs.GetSourceVisibleAsync("nope"));
+        Assert.Null(await obs.GetFilterEnabledAsync("Camera"));
     }
 
     [Fact]

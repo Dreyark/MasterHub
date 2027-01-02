@@ -37,6 +37,9 @@ public class DiagnosticsTests
             Sent.Add($"{index}:{r},{g},{b}");
             return Sent.Count == FailAt ? 7 : 0;
         }
+        public int ShowTestPicture(int key, byte[] jpeg, bool? overlap = null) => 0;
+        public bool OverlapPictures { get; set; }
+        public TimeSpan MeasureModuleSearch() => TimeSpan.FromMilliseconds(3);
         public IReadOnlyList<ModuleRead> ReadModule(MasterHubModuleType module) => [];
         public DeckCounters Counters => default;
         public event Action<MasterHubModuleType, HardwareFaultKind, string>? HardwareFault { add { } remove { } }

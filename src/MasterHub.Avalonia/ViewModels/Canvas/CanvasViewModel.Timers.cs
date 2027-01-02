@@ -86,10 +86,12 @@ public partial class CanvasViewModel
         if (key.TimerKindOrNull is not { } kind) return;   // the key is no timer: the command has nothing to act on
 
         _lastTimerKeyIndex = key.Index;
+        _lastTimer = TimerKeyOf(key.Index);
         var snapshot = _timers.Apply(TimerKeyOf(key.Index), kind, key.TimerSettings, TimerCaption(key), command);
         UpdateTimerAttention();   // a press or a reset answers a ringing timer
         if (ApplyTimerSnapshot(key, snapshot)) RenderKeyVisual(key, sendToHardware: true);
 
+        RefreshDialTimer();
         EnsureTimerTick();
         ActiveTimers.Refresh();
     }
@@ -143,6 +145,7 @@ public partial class CanvasViewModel
         _timers.Stop(timer);
         UpdateTimerAttention();
         RefreshTimerKeys(render: true);
+        RefreshDialTimer();
         ActiveTimers.Refresh();
     }
 
@@ -155,13 +158,17 @@ public partial class CanvasViewModel
         string? title = TimerTitleFor(snapshot);
         string? background = TimerBackgroundFor(snapshot);
 
-        double? ring = key.TimerSettings.ShowRing && snapshot.State != TimerState.Finished ? snapshot.Fraction : null;
+        // a finished timer blinks with its title: no ring and no clock face then
+        double? left = snapshot.State != TimerState.Finished ? snapshot.Fraction : null;
+        double? ring = key.TimerSettings.ShowRing ? left : null;
+        double? clock = key.TimerSettings.ShowClock ? left : null;
 
-        bool changed = key.LiveValueText != text || key.TimerRing != ring || key.TimerTitle != title || key.TimerBackground != background;
+        bool changed = key.LiveValueText != text || key.TimerRing != ring || key.TimerClock != clock || key.TimerTitle != title || key.TimerBackground != background;
         key.LiveValueText = text;
         key.TimerTitle = title;
         key.TimerBackground = background;
         key.TimerRing = ring;
+        key.TimerClock = clock;
         return changed;
     }
 
@@ -218,11 +225,11 @@ public partial class CanvasViewModel
     {
         if (key.TimerKindOrNull is not { } kind)
         {
-            bool had = key.TimerTitle != null || key.TimerBackground != null || key.TimerRing != null;
-            key.TimerRing = null;
+            bool had = key.TimerTitle != null || key.TimerBackground != null || key.TimerClock != null;
+            key.TimerClock = null;
             key.TimerTitle = null;
             key.TimerBackground = null;
-            return had;
+            return ApplyCountdown(key) || had;   // a raid or an ad may have a ring too
         }
 
         var id = TimerKeyOf(key.Index);
@@ -236,7 +243,7 @@ public partial class CanvasViewModel
 
     private void EnsureTimerTick()
     {
-        if (_disposed || !_timers.NeedsTick) return;
+        if (_disposed || !NeedsTimerTick) return;
 
         _timerTick ??= CreateTimerTick();
         if (!_timerTick.IsEnabled) _timerTick.Start();
@@ -267,9 +274,11 @@ public partial class CanvasViewModel
             }
         }
 
+        TickCountdowns();
         UpdateTimerAttention();
+        RefreshDialTimer();
         ActiveTimers.Refresh();
-        if (!_timers.NeedsTick) _timerTick?.Stop();   // nothing runs or blinks: no more wake-ups
+        if (!NeedsTimerTick) _timerTick?.Stop();   // nothing runs or blinks: no more wake-ups
     }
 
     private void OnTimerExpired(TimerKey key, TimerExpiry expiry)
@@ -284,6 +293,14 @@ public partial class CanvasViewModel
     private void UpdateTimerAttention()
     {
         if (_statusLights != null) _statusLights.TimerRinging = _timers.IsRinging;
+    }
+
+    /// <summary>Lays the ring and the clock face of a timer key over its picture (T-13).</summary>
+    private static byte[] WithTimerMarks(byte[] picture, KeyItemViewModel key)
+    {
+        if (key.TimerClock is { } clock)
+            picture = MasterHub.Core.Rendering.ButtonImageRenderer.WithTimerClock(picture, clock, key.RenderTextColorHex, besideRing: key.TimerRing != null);
+        return key.TimerRing is { } ring ? MasterHub.Core.Rendering.ButtonImageRenderer.WithTimerRing(picture, ring, key.RenderTextColorHex) : picture;
     }
 
     private void DisposeTimers()

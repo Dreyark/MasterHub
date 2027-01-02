@@ -33,6 +33,10 @@ public class JetKvmService : IJetKvmService
     private RTCDataChannel? _rpcDataChannel;
     private ClientWebSocket? _signalingWs;
     private CancellationTokenSource? _signalingCts;
+
+    /// <summary>Tests keep the connection on this computer; null is every network card.</summary>
+    internal IPAddress? RtcBindAddress { get; set; }
+
     private readonly SemaphoreSlim _rtcLock = new(1, 1);
     private readonly ConcurrentDictionary<int, TaskCompletionSource<JsonElement>> _pendingRpc = new();
     private DateTime _nextJetKvmPollAllowedUtc = DateTime.MinValue;
@@ -395,7 +399,7 @@ public class JetKvmService : IJetKvmService
             TriggerFastStateRefresh();
             return true;
         }
-        Debug.WriteLine($"[JetKvmService] Błąd PowerShortPress: {err}");
+        Debug.WriteLine($"[JetKvmService] Failed: PowerShortPress: {err}");
         return false;
     }
 
@@ -407,7 +411,7 @@ public class JetKvmService : IJetKvmService
             TriggerFastStateRefresh();
             return true;
         }
-        Debug.WriteLine($"[JetKvmService] Błąd PowerLongPress: {err}");
+        Debug.WriteLine($"[JetKvmService] Failed: PowerLongPress: {err}");
         return false;
     }
 
@@ -419,7 +423,7 @@ public class JetKvmService : IJetKvmService
             TriggerFastStateRefresh();
             return true;
         }
-        Debug.WriteLine($"[JetKvmService] Błąd Reset: {err}");
+        Debug.WriteLine($"[JetKvmService] Failed: Reset: {err}");
         return false;
     }
 
@@ -463,7 +467,7 @@ public class JetKvmService : IJetKvmService
             return (true, p, h);
         }
 
-        Debug.WriteLine($"[JetKvmService] Błąd QueryAtxStateViaRpc: {err}");
+        Debug.WriteLine($"[JetKvmService] Failed: QueryAtxStateViaRpc: {err}");
         return (false, LastPowerState, LastHddState);
     }
 
@@ -525,7 +529,7 @@ public class JetKvmService : IJetKvmService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[JetKvmService] Błąd łączenia WebRTC: {ex.Message}");
+            Debug.WriteLine($"[JetKvmService] WebRTC connection failed: {ex.Message}");
             return false;
         }
         finally
@@ -565,7 +569,7 @@ public class JetKvmService : IJetKvmService
             connectCts.CancelAfter(3500);
             await ws.ConnectAsync(wsUri, connectCts.Token);
 
-            pc = new RTCPeerConnection(new RTCConfiguration());
+            pc = new RTCPeerConnection(new RTCConfiguration { X_BindAddress = RtcBindAddress });
             var openTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var answerTcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -678,7 +682,7 @@ public class JetKvmService : IJetKvmService
             var answerWait = await Task.WhenAny(answerTcs.Task, Task.Delay(4000));
             if (answerWait != answerTcs.Task)
             {
-                Debug.WriteLine("[JetKvmService] Timeout oczekiwania na odpowiedź SDP (answer) z JetKVM.");
+                Debug.WriteLine("[JetKvmService] No SDP answer from JetKVM in time.");
                 try { pc.close(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 try { ws.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                 try { cts.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
@@ -702,7 +706,7 @@ public class JetKvmService : IJetKvmService
                 return true;
             }
 
-            Debug.WriteLine("[JetKvmService] Timeout otwierania kanału danych RPC przez WebRTC.");
+            Debug.WriteLine("[JetKvmService] The RPC data channel did not open in time.");
             try { pc.close(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             try { ws.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             try { cts.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
@@ -710,7 +714,7 @@ public class JetKvmService : IJetKvmService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[JetKvmService] Błąd sygnalizacji WebSocket: {ex.Message}");
+            Debug.WriteLine($"[JetKvmService] WebSocket signaling failed: {ex.Message}");
             try { pc?.close(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             try { ws?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             try { cts?.Dispose(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
@@ -780,7 +784,7 @@ public class JetKvmService : IJetKvmService
                     }
                     catch (Exception ex)
                     {
-                        Debug.WriteLine($"[JetKvmService] Błąd parsowania wiadomości sygnalizacyjnej: {ex.Message}");
+                        Debug.WriteLine($"[JetKvmService] Could not read a signaling message: {ex.Message}");
                     }
                 }
             }
@@ -788,7 +792,7 @@ public class JetKvmService : IJetKvmService
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[JetKvmService] Wyjątek pętli WebSocket: {ex.Message}");
+            Debug.WriteLine($"[JetKvmService] Error in the WebSocket loop: {ex.Message}");
         }
         finally
         {
@@ -853,7 +857,7 @@ public class JetKvmService : IJetKvmService
         RTCPeerConnection? pc = null;
         try
         {
-            pc = new RTCPeerConnection(new RTCConfiguration());
+            pc = new RTCPeerConnection(new RTCConfiguration { X_BindAddress = RtcBindAddress });
             var dc = await pc.createDataChannel("rpc");
             var openTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -969,7 +973,7 @@ public class JetKvmService : IJetKvmService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[JetKvmService] Błąd fallbacku HTTP WebRTC: {ex.Message}");
+            Debug.WriteLine($"[JetKvmService] The HTTP fallback for WebRTC failed: {ex.Message}");
             try { pc?.close(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             return false;
         }

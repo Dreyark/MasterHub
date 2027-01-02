@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MasterHub.Avalonia.ViewModels"
+             xmlns:loc="using:MasterHub.Avalonia.Localization"
+             xmlns:ins="using:MasterHub.Avalonia.Views.Inspector"
+             x:Class="MasterHub.Avalonia.Views.Inspector.DialFaceView"
+             x:DataType="vm:DialItemViewModel">
+    <!-- What the screen shows: picture or colour, clock, or a live value with a ring -->
+    <StackPanel Spacing="8">
+        <TextBlock Text="{loc:Loc Dial_Shows}" Classes="caption" />
+        <ComboBox ItemsSource="{Binding Faces}" SelectedItem="{Binding SelectedFace, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+        <ContentControl IsVisible="{Binding ShowsLiveValue}">
+            <ins:LiveValueEditorView DataContext="{Binding LiveEditor}" />
+        </ContentControl>
+
+        <!-- T-19: the screens a turn goes through -->
+        <TextBlock Text="{loc:Loc Dial_MoreFaces}" Classes="caption" Margin="0,6,0,0" />
+        <ItemsControl ItemsSource="{Binding MoreFaces}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DialFaceItem">
+                    <Border Classes="statusBadgeCard" Padding="10,8" Margin="0,0,0,6">
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                                <Button Grid.Column="1" Classes="iconBtn" Command="{Binding RemoveCommand}" ToolTip.Tip="{loc:Loc Dial_RemoveFace}">
+                                    <PathIcon Data="{StaticResource IconTrash}" Width="12" Height="12" />
+                                </Button>
+                            </Grid>
+                            <ContentControl IsVisible="{Binding ShowsLiveValue}">
+                                <ins:LiveValueEditorView DataContext="{Binding LiveEditor}" />
+                            </ContentControl>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Classes="actionBtn" Content="{loc:Loc Dial_AddFace}" Command="{Binding AddFaceCommand}" IsVisible="{Binding CanAddFace}" HorizontalAlignment="Left" />
+        <TextBlock Text="{loc:Loc Dial_FacesNeedJob}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" IsVisible="{Binding NeedsTurnJob}" />
+        <Button Classes="actionBtn" Content="{loc:Loc Dial_TurnThroughFaces}" Command="{Binding TurnThroughFacesCommand}" IsVisible="{Binding NeedsTurnJob}" HorizontalAlignment="Left" />
+
+        <CheckBox Content="{loc:Loc Dial_ShowTimers}" IsChecked="{Binding ShowTimers, Mode=TwoWay}" />
+    </StackPanel>
+</UserControl>

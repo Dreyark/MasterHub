@@ -24,7 +24,7 @@
         <StackPanel Spacing="6" IsVisible="{Binding IsVoicemodVoiceAction}">
             <TextBlock Text="{loc:Loc Key_VoicemodVoiceSelect, FallbackValue='Wybierz głos Voicemod z listy:'}" Classes="caption" />
             <ComboBox ItemsSource="{Binding AvailableVoicemodVoices}"
-                      SelectedItem="{Binding SelectedVoicemodVoice, Mode=TwoWay}"
+                      SelectedItem="{Binding SelectedVoicemodVoice, Mode=TwoWay}" PlaceholderText="{Binding ActionParameter}"
                       HorizontalAlignment="Stretch">
                 <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="voicemod:VoicemodVoiceItem">
@@ -55,7 +55,7 @@
         <StackPanel Spacing="4" IsVisible="{Binding IsVoicemodSoundAction}">
             <TextBlock Text="{loc:Loc Key_VoicemodSoundSelect, FallbackValue='Wybierz mema / dźwięk z Soundboardu:'}" Classes="caption" />
             <ComboBox ItemsSource="{Binding AvailableVoicemodSounds}"
-                      SelectedItem="{Binding SelectedVoicemodSound, Mode=TwoWay}"
+                      SelectedItem="{Binding SelectedVoicemodSound, Mode=TwoWay}" PlaceholderText="{Binding ActionParameter}"
                       HorizontalAlignment="Stretch">
                 <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="voicemod:VoicemodSoundItem">

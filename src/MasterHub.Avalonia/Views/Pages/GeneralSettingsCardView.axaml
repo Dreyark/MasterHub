@@ -36,6 +36,17 @@
                            IsVisible="{Binding LanguageFileStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             </StackPanel>
 
+            <!-- T-34 #18: naciśnięty klawisz na chwilę jaśnieje -->
+            <Border Classes="statusBadgeCard" Padding="14,10">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="{loc:Loc Settings_KeyFlashTitle}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBlock Text="{loc:Loc Settings_KeyFlashDesc}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding FlashPressedKeys, Mode=TwoWay}" OnContent="" OffContent="" />
+                </Grid>
+            </Border>
+
             <!-- Opcja 2: Autostart ze startem systemu Windows -->
             <!-- T-17 g: suwak głównej głośności pokazuje też okienko głośności Windows -->
             <Border Classes="statusBadgeCard" Padding="14,10">

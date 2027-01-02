@@ -15,7 +15,6 @@ using MasterHub.Core.Integrations.Teams;
 using MasterHub.Core.Integrations.Twitch;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Looks;
 using MasterHub.Core.Media;
 using MasterHub.Core.Monitoring;
@@ -63,7 +62,7 @@ public sealed class ControlLookTests : IDisposable
         var canvas = new CanvasViewModel(device, F<IKeyRenderer>(), F<IAnimatedKeyRenderer>(), F<ISystemControlService>(),
             F<IAudioService>(), F<IRazerService>(), F<IWootingService>(), F<ISystemMonitorService>(), F<INowPlayingService>(),
             F<IObsService>(), F<IDiscordService>(), F<ITeamsService>(), F<ITwitchService>(), F<IKickService>(), F<IJetKvmService>(),
-            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IYouTubeService>(), F<IStreamlabsService>(), profiles);
+            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IStreamlabsService>(), profiles);
         var signals = new FixedSignals();
         canvas.LookSignalSource = signals;
         canvas.ApplyProfile(profiles.GetActiveProfile());

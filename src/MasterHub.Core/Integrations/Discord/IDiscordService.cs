@@ -31,6 +31,9 @@ public sealed record DiscordVoiceSettings(
 /// Kontrakt serwisu integracji z lokalną aplikacją Discord Desktop poprzez Named Pipe (discord-ipc-0 .. discord-ipc-9).
 /// Etap 5.1: Połączenie Local IPC, Handshake JSON-RPC oraz odczyt stanu wyciszenia mikrofonu (Mute) i odsłuchu (Deafen).
 /// </summary>
+/// <param name="Server">The server the channel belongs to.</param>
+public sealed record DiscordVoiceChannel(string Id, string Name, string Server);
+
 public interface IDiscordService : IDisposable
 {
     /// <summary>
@@ -164,6 +167,12 @@ public interface IDiscordService : IDisposable
     Task<DiscordVoiceSettings?> GetVoiceSettingsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Sets the volume in the voice settings of Discord: of the microphone (0–100) or of what the user hears (0–200, 100 = as it comes).
+    /// Discord goes back to its own volume when the connection ends.
+    /// </summary>
+    Task<bool> SetVoiceVolumeAsync(bool microphone, double percent, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Ustawia stan wyciszenia mikrofonu (SET_VOICE_SETTINGS mute) w kliencie Discord Desktop.
     /// </summary>
     Task<bool> SetMuteAsync(bool mute, CancellationToken cancellationToken = default);
@@ -218,4 +227,7 @@ public interface IDiscordService : IDisposable
     /// Opuszcza bieżący kanał głosowy w Discord Desktop (SELECT_VOICE_CHANNEL channel_id=null) (Etap 5.5).
     /// </summary>
     Task<bool> LeaveVoiceChannelAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The voice channels of all servers the user is on; <c>null</c> when Discord is not connected or refused.</summary>
+    Task<System.Collections.Generic.IReadOnlyList<DiscordVoiceChannel>?> GetVoiceChannelsAsync(CancellationToken cancellationToken = default);
 }

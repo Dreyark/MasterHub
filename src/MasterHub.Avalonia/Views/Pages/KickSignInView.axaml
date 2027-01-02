@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MasterHub.Avalonia.ViewModels.Pages"
+             xmlns:loc="using:MasterHub.Avalonia.Localization"
+             x:Class="MasterHub.Avalonia.Views.Pages.KickSignInView"
+             x:DataType="vm:KickSignInViewModel">
+
+    <StackPanel Spacing="8">
+        <TextBlock Text="{loc:Loc Kick_SignInHow}" Classes="dim" FontSize="11" TextWrapping="Wrap" />
+        <SelectableTextBlock Text="{Binding RedirectAddress}" FontSize="12" FontWeight="SemiBold" />
+        <Grid ColumnDefinitions="*,12,*">
+            <StackPanel Grid.Column="0" Spacing="4">
+                <TextBlock Text="{loc:Loc Kick_ClientId}" Classes="caption" />
+                <TextBox Text="{Binding ClientId, Mode=TwoWay}" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Spacing="4">
+                <TextBlock Text="{loc:Loc Kick_ClientSecret}" Classes="caption" />
+                <TextBox Text="{Binding ClientSecret, Mode=TwoWay}" PasswordChar="•" />
+            </StackPanel>
+        </Grid>
+        <WrapPanel>
+            <Button Classes="pillBtn" Content="{loc:Loc Kick_SignInBtn}" Command="{Binding SignInCommand}" IsVisible="{Binding !IsWaiting}" />
+            <Button Classes="pillBtn" Content="{loc:Loc Confirm_Cancel}" Command="{Binding CancelCommand}" IsVisible="{Binding IsWaiting}" />
+        </WrapPanel>
+        <TextBlock Text="{Binding Message}" Classes="dim" FontSize="11" TextWrapping="Wrap"
+                   IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    </StackPanel>
+</UserControl>

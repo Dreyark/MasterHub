@@ -3,6 +3,7 @@ using System.IO.Pipes;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using MasterHub.Core.Devices;
+using MasterHub.Core.Devices.Virtual;
 using MasterHub.Core.Models;
 using MasterHub.Core.Native;
 using MasterHub.Core.Profiles;
@@ -16,56 +17,25 @@ namespace MasterHub.Core.Tests;
 /// <summary>A module of the deck made of a pipe: the real driver code reads its reports and writes to it, no hardware is touched.</summary>
 internal sealed class PipeModule : IDisposable
 {
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "CreateFileW")]
-    private static extern SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
+    private readonly ModulePipe _pipe;
+    private int _received;
 
-    private readonly NamedPipeServerStream _server;
-    private readonly CancellationTokenSource _stop = new();
-
-    public MasterHubDeviceHandle Handle { get; }
+    public MasterHubDeviceHandle Handle => _pipe.Handle;
     public ConcurrentQueue<byte[]> Features { get; } = new();
     public ConcurrentQueue<byte[]> Writes { get; } = new();
-    private int _received;
 
     public PipeModule(ushort productId)
     {
-        string name = "mh_test_" + Guid.NewGuid().ToString("N");
-        _server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Message, PipeOptions.Asynchronous, 1 << 16, 1 << 20);
-        // like the driver opens a module: File.OpenHandle would tie the handle to .NET's own completion port
-        var client = CreateFile(@"\\.\pipe\" + name, 0xC0000000, 0, IntPtr.Zero, 3, 0x40000000, IntPtr.Zero);
-        Assert.False(client.IsInvalid, "the pipe did not open");
-        _server.WaitForConnection();
-
-        Handle = new MasterHubDeviceHandle(client, 0x2516, productId, "TEST", name)
-        {
-            FeatureSink = report => { Features.Enqueue(report.ToArray()); return 0; }
-        };
+        _pipe = new ModulePipe(productId, "TEST", Writes.Enqueue);
+        Handle.FeatureSink = report => { Features.Enqueue(report.ToArray()); return 0; };
         Handle.ReportReceived += _ => Interlocked.Increment(ref _received);
-        _ = Task.Run(ReadWritesAsync);
-    }
-
-    private async Task ReadWritesAsync()
-    {
-        var buffer = new byte[512];
-        try
-        {
-            while (!_stop.IsCancellationRequested)
-            {
-                int length = await _server.ReadAsync(buffer, _stop.Token);
-                if (length == 0) return;
-                Writes.Enqueue(buffer.AsSpan(0, length).ToArray());
-            }
-        }
-        catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException) { }
     }
 
     /// <summary>The module reports something; returns when the driver's reader has it.</summary>
     public void Report(params byte[] report)
     {
         int before = Volatile.Read(ref _received);
-        var full = new byte[64];
-        report.CopyTo(full, 0);
-        _server.Write(full);
+        Assert.True(_pipe.Report(report), "the pipe is closed");
         Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref _received) > before, 5000), "the reader never got the report");
     }
 
@@ -84,12 +54,7 @@ internal sealed class PipeModule : IDisposable
         Writes.Clear();
     }
 
-    public void Dispose()
-    {
-        _stop.Cancel();
-        Handle.Dispose();
-        _server.Dispose();
-    }
+    public void Dispose() => _pipe.Dispose();
 }
 
 /// <summary>The driver on modules made of pipes. It never looks for a real deck.</summary>

@@ -42,8 +42,7 @@ public sealed class MediaStore : IMediaStore
 
     public MediaStore(string? baseDirectory = null)
     {
-        string baseDir = baseDirectory ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub");
+        string baseDir = baseDirectory ?? AppFolder.Path;
         Directory = Path.Combine(baseDir, "media");
     }
 

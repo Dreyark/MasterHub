@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace MasterHub.Core.Profiles;
 
 /// <summary>
-/// The look a profile gives to keys that are new (T-21 f): colours, background style, pattern, frame and fonts. No picture, badge or
+/// The look a profile gives to keys that are new (T-21 f): colours, background style, pattern, effect, frame and fonts. No picture, badge or
 /// animation: those belong to one key.
 /// </summary>
 public sealed class NewKeyLookModel
@@ -17,6 +17,9 @@ public sealed class NewKeyLookModel
 
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public KeyPatternKind Pattern { get; set; }
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public KeyEffectKind Effect { get; set; }
 
     public string FrameColorHex { get; set; } = "";
 

@@ -43,7 +43,7 @@ public sealed class IconPackStore
     private readonly string _root;
 
     public IconPackStore(string? baseDirectory = null) => _root = Path.Combine(
-        baseDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub"), "iconpacks");
+        baseDirectory ?? AppFolder.Path, "iconpacks");
 
     /// <summary>The imported packs, by name. A damaged one is left out.</summary>
     public IReadOnlyList<IconPack> All()

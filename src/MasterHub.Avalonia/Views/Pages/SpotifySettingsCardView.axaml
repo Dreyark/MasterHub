@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MasterHub.Avalonia.ViewModels.Pages"
              xmlns:loc="using:MasterHub.Avalonia.Localization"
+             xmlns:sp="using:MasterHub.Core.Integrations.Spotify"
              x:Class="MasterHub.Avalonia.Views.Pages.SpotifySettingsCardView"
              x:DataType="vm:SettingsPageViewModel">
 
@@ -59,6 +60,16 @@
                     <Button Grid.Column="6" Classes="pillBtn" Command="{Binding LoadSpotifyPlaylistsCommand}"
                             IsEnabled="{Binding IsSpotifyConnected}" Content="{loc:Loc Spotify_LoadPlaylistsBtn}" />
                 </Grid>
+                <ComboBox ItemsSource="{Binding SpotifyPlaylists}" SelectedItem="{Binding SelectedSpotifyPlaylist, Mode=TwoWay}"
+                          IsVisible="{Binding !!SpotifyPlaylists.Count}" PlaceholderText="{loc:Loc Spotify_PickPlaylist}" HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="sp:SpotifyPlaylistItem">
+                            <TextBlock>
+                                <Run Text="{Binding Name}" /><Run Text="{Binding TrackCount, StringFormat=' ({0})'}" />
+                            </TextBlock>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
             </StackPanel>
 
             <!-- Przyciski akcji i testów sterowania -->

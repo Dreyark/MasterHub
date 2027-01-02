@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace MasterHub.Core.Integrations.HomeAssistant;
@@ -47,4 +49,12 @@ public class HomeAssistantAttributesModel
 
     [JsonPropertyName("unit_of_measurement")]
     public string? UnitOfMeasurement { get; set; }
+
+    /// <summary>What else the device reports; it depends on its kind.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? More { get; set; }
+
+    /// <summary>A number the device reports, or <c>null</c> when it is missing or empty.</summary>
+    public double? Number(string name) =>
+        More != null && More.TryGetValue(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out double number) ? number : null;
 }

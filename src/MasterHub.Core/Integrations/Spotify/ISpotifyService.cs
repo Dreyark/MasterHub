@@ -68,6 +68,17 @@ public interface ISpotifyService : IDisposable
 
     Task<bool> AddToQueueAsync(string trackUriOrUrl, CancellationToken ct = default);
     Task<bool> PlayUriAsync(string uriOrUrl, CancellationToken ct = default);
+    /// <summary>Sets the volume of the device Spotify plays on (0–100); needs Premium.</summary>
+    Task<Actions.ActionResult> SetVolumeAsync(int percent, CancellationToken ct = default);
+
+    /// <summary>Turns that volume up or down, starting where it is now.</summary>
+    /// <returns>The volume afterwards; it only counts when the result is a success.</returns>
+    Task<(Actions.ActionResult Result, int Percent)> StepVolumeAsync(int change, CancellationToken ct = default);
+
+    /// <summary>Puts the song that plays on a playlist of the user, or takes it off.</summary>
+    /// <param name="playlist">A link, a <c>spotify:playlist:</c> address, or the name of one of the user's playlists.</param>
+    Task<Actions.ActionResult> ChangePlaylistAsync(string playlist, bool add, CancellationToken ct = default);
+
     Task<IReadOnlyList<SpotifyPlaylistItem>> GetUserPlaylistsAsync(CancellationToken ct = default);
 
     Task<SpotifyPlaybackState?> RefreshPlaybackStateAsync(CancellationToken ct = default);

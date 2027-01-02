@@ -141,4 +141,63 @@ public sealed class KeyStyleTests : IDisposable
         Assert.Equal("A", to.Style!.BadgeText);
         Assert.NotSame(from.Style, to.Style);
     }
+
+    private static byte[] Labelled(KeyEffectKind effect, bool pressed = false, string frame = "") =>
+        ButtonImageRenderer.RenderCustomKeyJpeg(DeckActionType.Hotkey, 1, "Mic", "on", "#2050A0", "#FFFFFF", null, isPressed: pressed,
+            style: new KeyStyleModel { Effect = effect, FrameColorHex = frame });
+
+    [Fact]
+    public void EachEffect_ChangesTheKey_AndDrawsItTheSameWayTwice()
+    {
+        var kinds = Enum.GetValues<KeyEffectKind>();
+        Assert.Equal(kinds.Length, kinds.Select(k => Convert.ToBase64String(Labelled(k))).Distinct().Count());
+
+        foreach (var kind in kinds)
+        {
+            byte[] first = Labelled(kind);
+            ButtonImageRenderer.ClearCache();
+            Assert.Equal(first, Labelled(kind));   // a redrawn key must not flicker
+        }
+    }
+
+    [Theory]
+    [InlineData(KeyEffectKind.Film)]
+    [InlineData(KeyEffectKind.Glitch)]
+    [InlineData(KeyEffectKind.Neon)]
+    public void OnAWallpaper_TheEffectIsDrawn_AndTheWallpaperStaysVisible(KeyEffectKind effect)
+    {
+        using var plain = SKBitmap.Decode(ButtonImageRenderer.RenderOverlayPng(() => Labelled(KeyEffectKind.None)));
+        using var key = SKBitmap.Decode(ButtonImageRenderer.RenderOverlayPng(() => Labelled(effect)));
+
+        Assert.NotEqual(plain.Bytes, key.Bytes);
+        double alpha = 0;
+        for (int y = 0; y < 72; y++)
+            for (int x = 0; x < 72; x++) alpha += key.GetPixel(x, y).Alpha / 255.0;
+        Assert.InRange(alpha / (72 * 72), 0.05, 0.6);
+    }
+
+    [Fact]
+    public void TheNeonTube_TakesTheFrameColour_AndGivesWayToThePressedRing()
+    {
+        using var key = SKBitmap.Decode(Labelled(KeyEffectKind.Neon, frame: "#00FF00"));
+        var tube = key.GetPixel(4, 36);
+        Assert.True(tube.Green > tube.Red + 40 && tube.Green > tube.Blue + 40, tube.ToString());
+
+        using var pressed = SKBitmap.Decode(Labelled(KeyEffectKind.Neon, pressed: true, frame: "#00FF00"));
+        using var plain = SKBitmap.Decode(Labelled(KeyEffectKind.None, pressed: true));
+        Assert.Equal(plain.GetPixel(3, 36), pressed.GetPixel(3, 36));
+    }
+
+    [Fact]
+    public void AnEffect_IsSetByName_AndSavedByName()
+    {
+        var change = new MasterHub.Core.Api.ControlChange { Control = "keys.0", Style = new MasterHub.Core.Api.KeyStyleChange { Effect = "neon" } };
+        var profile = new ProfileModel();
+        Assert.True(MasterHub.Core.Api.ProfileValidator.Validate(new[] { change }).IsValid);
+        MasterHub.Core.Api.ProfileValidator.Apply(profile, new[] { change });
+        Assert.Contains("\"Effect\":\"Neon\"", JsonSerializer.Serialize(profile.Keys[0]));
+
+        change.Style.Effect = "sepia";
+        Assert.Contains("Glitch", string.Join(" ", MasterHub.Core.Api.ProfileValidator.Validate(new[] { change }).Errors));
+    }
 }

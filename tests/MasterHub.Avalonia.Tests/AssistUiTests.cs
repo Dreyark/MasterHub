@@ -19,7 +19,6 @@ using MasterHub.Core.Integrations.Teams;
 using MasterHub.Core.Integrations.Twitch;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Localization;
 using MasterHub.Core.Media;
 using MasterHub.Core.Monitoring;
@@ -101,7 +100,7 @@ public sealed class AssistUiTests : IDisposable
         rig.Canvas = new CanvasViewModel(F<IMasterHubDeviceService>(), F<IKeyRenderer>(), F<IAnimatedKeyRenderer>(), F<ISystemControlService>(),
             audio, F<IRazerService>(), F<IWootingService>(), F<ISystemMonitorService>(), F<INowPlayingService>(),
             F<IObsService>(), F<IDiscordService>(), F<ITeamsService>(), F<ITwitchService>(), F<IKickService>(), F<IJetKvmService>(),
-            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IYouTubeService>(), F<IStreamlabsService>(), rig.Profiles,
+            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IStreamlabsService>(), rig.Profiles,
             pressCounter: rig.Presses);
         rig.Canvas.ApplyProfile(rig.Profiles.GetActiveProfile());
 
@@ -191,7 +190,7 @@ public sealed class AssistUiTests : IDisposable
         Assert.False(rig.Assist.ShowOffer);
         Assert.NotNull(rig.Store.Read().SeenModules);   // what is connected now is "known", not new
 
-        WaitUntil(() => rig.Profiles.GetAllProfiles().Any(p => p.AutoMade));
+        WaitUntil(() => rig.Assist.UnseenCount == 1);   // set after the profile is saved
         Pump();
         Assert.Equal(1, rig.Assist.UnseenCount);
         Assert.True(rig.Assist.HasUnseen);
@@ -412,7 +411,7 @@ public sealed class AssistUiTests : IDisposable
     {
         var rig = CreateRig(Program("OBS Studio", "obs64"));
         rig.Assist.IsEnabled = true;
-        WaitUntil(() => rig.Profiles.GetAllProfiles().Any(p => p.AutoMade));
+        WaitUntil(() => rig.Assist.UnseenCount == 1);   // set after the profile is saved
         var page = PageFor(rig);
 
         var item = Assert.Single(page.Profiles, p => p.IsReady);

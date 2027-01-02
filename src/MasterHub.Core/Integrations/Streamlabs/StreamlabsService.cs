@@ -88,19 +88,19 @@ public sealed partial class StreamlabsService : IStreamlabsService
                     var authRes = await SendRpcRequestAsync("TcpServerService", "auth", new object?[] { trimmedToken }, cancellationToken).ConfigureAwait(false);
                     if (authRes.HasValue && authRes.Value.ValueKind == JsonValueKind.False)
                     {
-                        LogMessage?.Invoke("[Streamlabs] Błąd autoryzacji tokenu API Streamlabs Desktop.");
+                        LogMessage?.Invoke("[Streamlabs] Streamlabs Desktop did not accept the API token.");
                         return false;
                     }
                 }
 
                 SetConnectedState(true);
                 await RefreshScenesAndActiveStateAsync(cancellationToken).ConfigureAwait(false);
-                LogMessage?.Invoke($"[Streamlabs] Połączono ze Streamlabs Desktop ({_host}:{_port}). Aktywna scena: {_activeSceneName ?? "brak"}");
+                LogMessage?.Invoke($"[Streamlabs] Connected to Streamlabs Desktop ({_host}:{_port}). Active scene: {_activeSceneName ?? "none"}");
                 return true;
             }
             catch (Exception ex)
             {
-                LogMessage?.Invoke($"[Streamlabs] Błąd połączenia: {ex.Message}");
+                LogMessage?.Invoke($"[Streamlabs] Connection failed: {ex.Message}");
                 SetConnectedState(false);
                 return false;
             }
@@ -116,14 +116,14 @@ public sealed partial class StreamlabsService : IStreamlabsService
         {
             await RefreshScenesAndActiveStateAsync(cancellationToken).ConfigureAwait(false);
             await SubscribeToSceneEventsAsync(cancellationToken).ConfigureAwait(false);
-            LogMessage?.Invoke($"[Streamlabs] Połączono przez WebSocket ({_host}:{_port}). Sceny: {_scenes.Count}, Aktywna: {_activeSceneName ?? "-"}");
+            LogMessage?.Invoke($"[Streamlabs] Connected through WebSocket ({_host}:{_port}). Scenes: {_scenes.Count}, active: {_activeSceneName ?? "-"}");
             return true;
         }
 
         // 2. Fallback: Lokalne połączenie Named Pipe (\\.\pipe\slobs) na komputerze lokalnym
         if (!pipeFirst && IsLocalHost(_host) && await TryConnectLocalPipeAsync(trimmedToken, cancellationToken).ConfigureAwait(false)) return true;
 
-        LogMessage?.Invoke($"[Streamlabs] Nie udało się połączyć ze Streamlabs Desktop ({_host}:{_port}). Upewnij się, że aplikacja jest uruchomiona.");
+        LogMessage?.Invoke($"[Streamlabs] Could not connect to Streamlabs Desktop ({_host}:{_port}). Is the app running?");
         await DisconnectAsync().ConfigureAwait(false);
         return false;
     }
@@ -134,7 +134,7 @@ public sealed partial class StreamlabsService : IStreamlabsService
 
         await RefreshScenesAndActiveStateAsync(cancellationToken).ConfigureAwait(false);
         await SubscribeToSceneEventsAsync(cancellationToken).ConfigureAwait(false);
-        LogMessage?.Invoke($"[Streamlabs] Połączono przez lokalny potok Named Pipe (\\\\.\\pipe\\{_pipeName}). Sceny: {_scenes.Count}, Aktywna: {_activeSceneName ?? "-"}");
+        LogMessage?.Invoke($"[Streamlabs] Connected through the named pipe (\\\\.\\pipe\\{_pipeName}). Scenes: {_scenes.Count}, active: {_activeSceneName ?? "-"}");
         return true;
     }
 
@@ -159,7 +159,7 @@ public sealed partial class StreamlabsService : IStreamlabsService
                 var authRes = await SendRpcRequestAsync("TcpServerService", "auth", new object?[] { apiToken }, cancellationToken).ConfigureAwait(false);
                 if (authRes.HasValue && authRes.Value.ValueKind == JsonValueKind.False)
                 {
-                    LogMessage?.Invoke("[Streamlabs] Odrzucono token API w TcpServerService.auth.");
+                    LogMessage?.Invoke("[Streamlabs] TcpServerService.auth refused the API token.");
                     await DisconnectAsync().ConfigureAwait(false);
                     return false;
                 }
@@ -310,13 +310,13 @@ public sealed partial class StreamlabsService : IStreamlabsService
     {
         if (string.IsNullOrWhiteSpace(sceneNameOrId))
         {
-            LogMessage?.Invoke("[Streamlabs] Nie podano nazwy ani identyfikatora sceny.");
+            LogMessage?.Invoke("[Streamlabs] No scene name or id was given.");
             return false;
         }
 
         if (!_isConnected)
         {
-            LogMessage?.Invoke("[Streamlabs] Brak aktywnego połączenia ze Streamlabs Desktop.");
+            LogMessage?.Invoke("[Streamlabs] Not connected to Streamlabs Desktop.");
             return false;
         }
 
@@ -341,7 +341,7 @@ public sealed partial class StreamlabsService : IStreamlabsService
 
         if (!response.HasValue)
         {
-            LogMessage?.Invoke($"[Streamlabs] Brak odpowiedzi na żądanie zmiany sceny '{displaySceneName}'.");
+            LogMessage?.Invoke($"[Streamlabs] No answer to the switch to scene '{displaySceneName}'.");
             return false;
         }
 
@@ -356,11 +356,11 @@ public sealed partial class StreamlabsService : IStreamlabsService
         if (switched)
         {
             UpdateActiveSceneInternal(sceneIdToActivate, displaySceneName);
-            LogMessage?.Invoke($"[Streamlabs] Przełączono aktywną scenę na: {displaySceneName}");
+            LogMessage?.Invoke($"[Streamlabs] Active scene: {displaySceneName}");
             return true;
         }
 
-        LogMessage?.Invoke($"[Streamlabs] Streamlabs Desktop odrzucił zmianę sceny na '{displaySceneName}' (ID: {sceneIdToActivate}).");
+        LogMessage?.Invoke($"[Streamlabs] Streamlabs Desktop refused the switch to scene '{displaySceneName}' (ID: {sceneIdToActivate}).");
         return false;
     }
 

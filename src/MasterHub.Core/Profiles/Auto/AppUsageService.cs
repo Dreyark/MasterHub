@@ -86,7 +86,7 @@ public sealed class AppUsageService : IAppUsageService
 
     public AppUsageService(string? path = null, Func<string?>? foreground = null, Func<DateTime>? now = null, bool useTimer = true)
     {
-        _path = path ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub", "usage.json");
+        _path = path ?? AppFolder.At("usage.json");
         _foreground = foreground ?? ForegroundProbe.CurrentProcessName;
         _now = now ?? (() => DateTime.Now);
         _useTimer = useTimer;

@@ -54,6 +54,7 @@ public sealed class ObsService : IObsService
     private bool _isRecording;
     private bool _isVirtualCamActive;
     private bool _isReplayBufferActive;
+    private bool _isRecordPaused;
 
     public bool IsConnected => _isConnected && _webSocket?.State == WebSocketState.Open;
     public string Host { get; private set; } = "localhost";
@@ -100,6 +101,18 @@ public sealed class ObsService : IObsService
         }
     }
 
+    public bool IsRecordPaused
+    {
+        get => _isRecordPaused;
+        private set
+        {
+            if (_isRecordPaused == value) return;
+            _isRecordPaused = value;
+            RecordPauseChanged?.Invoke(value);
+        }
+    }
+
+    /// <inheritdoc />
     public bool IsReplayBufferActive
     {
         get => _isReplayBufferActive;
@@ -148,6 +161,7 @@ public sealed class ObsService : IObsService
     public event Action<bool>? StreamStateChanged;
     public event Action<bool>? RecordStateChanged;
     public event Action<bool>? VirtualCamStateChanged;
+    public event Action<bool>? RecordPauseChanged;
     public event Action<bool>? ReplayBufferStateChanged;
     public event Action<string>? ReplayBufferSaved;
     public event Action<string>? CurrentProgramSceneChanged;
@@ -324,6 +338,7 @@ public sealed class ObsService : IObsService
 
         IsStreaming = false;
         IsRecording = false;
+        IsRecordPaused = false;
         IsVirtualCamActive = false;
         IsReplayBufferActive = false;
         CurrentProgramSceneName = null;
@@ -536,6 +551,7 @@ public sealed class ObsService : IObsService
         if (response != null && response.Value.TryGetProperty("outputActive", out var activeProp))
         {
             IsRecording = activeProp.GetBoolean();
+            IsRecordPaused = IsRecording && response.Value.TryGetProperty("outputPaused", out var pausedProp) && pausedProp.GetBoolean();
             return true;
         }
         return false;
@@ -814,7 +830,10 @@ public sealed class ObsService : IObsService
                                 {
                                     if (eventDataProp.TryGetProperty("outputActive", out var activeProp))
                                     {
-                                        IsRecording = activeProp.GetBoolean();
+                                        // OBS calls a paused recording not active, but it goes on after the pause
+                                        bool paused = eventDataProp.TryGetProperty("outputState", out var stateProp) && stateProp.GetString() == "OBS_WEBSOCKET_OUTPUT_PAUSED";
+                                        IsRecording = activeProp.GetBoolean() || paused;
+                                        IsRecordPaused = paused;
                                     }
                                 }
                                 else if (string.Equals(eventType, "VirtualCamStateChanged", StringComparison.OrdinalIgnoreCase) ||
@@ -904,6 +923,7 @@ public sealed class ObsService : IObsService
 
             IsStreaming = false;
             IsRecording = false;
+            IsRecordPaused = false;
             IsVirtualCamActive = false;
             IsReplayBufferActive = false;
             CurrentProgramSceneName = null;

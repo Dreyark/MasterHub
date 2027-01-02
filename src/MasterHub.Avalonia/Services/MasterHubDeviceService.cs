@@ -24,6 +24,7 @@ public class MasterHubDeviceService : IMasterHubDeviceService
     public byte CurrentBrightness => _manager.CurrentBrightness;
     public bool IsPaused => _manager.IsPaused;
     public IReadOnlyList<string> UnresponsiveModules => _manager.UnresponsiveModules;
+    public System.Threading.Tasks.Task<ModuleRestartResult> RestartModuleAsync(string displayName) => _manager.RestartModuleAsync(displayName);
 
     public DeckOrientation HardwareBaseOrientation => _manager.HardwareBaseOrientation;
     public DeckRotationAngle EffectiveRotationAngle => _manager.EffectiveRotationAngle;
@@ -176,6 +177,8 @@ public class MasterHubDeviceService : IMasterHubDeviceService
     {
         _manager.SetKeyImage(keyIndex, jpegData);
     }
+
+    public void FlashKey(int keyIndex, byte r, byte g, byte b) => _manager.FlashKey(keyIndex, r, g, b);
 
     public void SetPanoramicWallpaper(byte[] jpegData)
     {

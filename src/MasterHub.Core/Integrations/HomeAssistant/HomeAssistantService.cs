@@ -293,26 +293,6 @@ public class HomeAssistantService : IHomeAssistantService
         return await TurnOnAsync(entityId, brightness, ct).ConfigureAwait(false);
     }
 
-    public async Task<bool> AdjustLightBrightnessAsync(string? entityId, int deltaBrightness, CancellationToken ct = default)
-    {
-        string? targetId = entityId;
-        if (string.IsNullOrWhiteSpace(targetId))
-        {
-            targetId = _entities.Values.FirstOrDefault(e => e.Domain.Equals("light", StringComparison.OrdinalIgnoreCase))?.EntityId;
-        }
-
-        if (string.IsNullOrWhiteSpace(targetId)) return false;
-
-        var current = await GetEntityStateAsync(targetId, ct).ConfigureAwait(false);
-        int currentBrightness = current?.Brightness ?? (current?.IsOn == true ? 255 : 0);
-        int newBrightness = Math.Clamp(currentBrightness + deltaBrightness, 0, 255);
-        if (newBrightness == 0)
-        {
-            return await TurnOffAsync(targetId, ct).ConfigureAwait(false);
-        }
-        return await SetLightBrightnessAsync(targetId, newBrightness, ct).ConfigureAwait(false);
-    }
-
     public async Task<bool> CallServiceAsync(string domain, string service, string? entityId = null, object? serviceData = null, CancellationToken ct = default)
     {
         if (!IsConnected || string.IsNullOrWhiteSpace(_accessToken) || string.IsNullOrWhiteSpace(_serverUrl))

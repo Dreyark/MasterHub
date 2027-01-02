@@ -20,7 +20,7 @@ public sealed record TwitchTokens(string AccessToken, string RefreshToken);
 public sealed class TwitchDeviceAuth
 {
     /// <summary>What the keys and the settings card need: chat, clips, markers, ads, raids and the moderation switches.</summary>
-    public const string Scopes = "chat:read chat:edit clips:edit channel:manage:broadcast channel:manage:raids channel:edit:commercial " +
+    public const string Scopes = "chat:read chat:edit clips:edit channel:manage:broadcast channel:manage:raids channel:edit:commercial channel:manage:ads " +
                                  "moderator:manage:chat_settings moderator:manage:chat_messages moderator:manage:shield_mode";
 
     private const string DeviceUrl = "https://id.twitch.tv/oauth2/device";

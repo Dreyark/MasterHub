@@ -8,7 +8,7 @@ using MasterHub.Core.Notices;
 namespace MasterHub.Avalonia.ViewModels;
 
 /// <summary>One banner as the window shows it.</summary>
-public sealed class NoticeItem
+public sealed partial class NoticeItem
 {
     public NoticeItem(Notice notice)
     {
@@ -17,6 +17,7 @@ public sealed class NoticeItem
         IsError = notice.Level == NoticeLevel.Error;
         IsWarning = notice.Level == NoticeLevel.Warning;
         IsInfo = notice.Level == NoticeLevel.Info;
+        Button = notice.Button;
     }
 
     public long Id { get; }
@@ -24,6 +25,14 @@ public sealed class NoticeItem
     public bool IsError { get; }
     public bool IsWarning { get; }
     public bool IsInfo { get; }
+
+    /// <summary>What the user can do about it right here; <c>null</c> = nothing but close it.</summary>
+    public NoticeButton? Button { get; }
+
+    public bool HasButton => Button != null;
+
+    [RelayCommand]
+    private void Press() => Button?.Run();
 }
 
 /// <summary>

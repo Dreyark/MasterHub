@@ -3,7 +3,9 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using MasterHub.Core.Actions;
+using MasterHub.Core.Looks;
 using MasterHub.Core.Api;
+using MasterHub.Core.LiveValues;
 using MasterHub.Core.Profiles;
 using MasterHub.Core.Security;
 
@@ -324,6 +326,258 @@ public sealed class LocalApiTests : IDisposable
     }
 
     [Fact]
+    public async Task TheScreenOfTheDial_CanShowAClock_OrAValue()
+    {
+        var before = _profiles.GetAllProfiles().Single();
+        before.Dial = new DialAssignmentModel { RotateAction = RollerActionType.MasterVolume, ColorHex = "#445566" };
+        _profiles.SaveProfile(before);
+
+        var (status, body) = await Send(Request(HttpMethod.Post, "/api/profiles/default/controls",
+            ControlsJson("""{"control":"dial","face":"clock","showTimers":true}""")));
+        Assert.True(status == HttpStatusCode.OK, body.ToString());
+        var dial = _profiles.GetAllProfiles().Single().Dial;
+        Assert.Equal((DialWidgets.Clock, true, RollerActionType.MasterVolume, "#445566"), (dial.DisplayWidget, dial.ShowTimers, dial.RotateAction, dial.ColorHex));
+
+        (status, body) = await Send(Request(HttpMethod.Post, "/api/profiles/default/controls", ControlsJson(
+            """{"control":"dial","liveValue":{"source":"webAddress","url":"https://example.com/p.json","jsonPath":"a.b","after":" zł","maximum":50,"warnAt":30,"worse":"lower","refreshSeconds":30}}""")));
+        Assert.True(status == HttpStatusCode.OK, body.ToString());
+        dial = _profiles.GetAllProfiles().Single().Dial;
+        var live = dial.LiveValue!;
+        Assert.Equal((DialWidgets.LiveValue, true), (dial.DisplayWidget, dial.ShowTimers));
+        Assert.Equal((LiveValueSourceKind.WebAddress, "https://example.com/p.json", "a.b", " zł", 50d, 30d, WorseWhen.Lower, 30, -1),
+            (live.Kind, live.Url, live.JsonPath, live.After, live.Maximum, live.WarnAt, live.Worse, live.RefreshSeconds, live.Decimals));
+
+        var (_, read) = await Send(Request(HttpMethod.Get, "/api/profiles/default"));
+        Assert.Contains("example.com/p.json", read.ToString());
+    }
+
+    [Fact]
+    public void AStoredToken_IsOnlyUsedForTheSameAddress()
+    {
+        var profile = new ProfileModel { Dial = new() { LiveValue = new() { Kind = LiveValueSourceKind.WebAddress, Url = "https://mine.example/a", TokenName = "secret", PressOpens = "x" } } };
+        ControlChange To(string url) => new() { Control = "dial", LiveValue = new() { Source = "webAddress", Url = url, Decimals = 1 } };
+
+        ProfileValidator.Apply(profile, new[] { To("https://mine.example/a") });
+        Assert.Equal(("secret", 1), (profile.Dial.LiveValue!.TokenName, profile.Dial.LiveValue.Decimals));
+        ProfileValidator.Apply(profile, new[] { To("https://other.example/a") });
+        Assert.Equal("", profile.Dial.LiveValue!.TokenName);
+    }
+
+    private Task<(HttpStatusCode, JsonElement)> Change(string change) => Send(Request(HttpMethod.Post, "/api/profiles/default/controls", ControlsJson(change)));
+
+    [Fact]
+    public async Task Rules_AreSet_Replaced_AndTakenOff()
+    {
+        var (status, body) = await Change("""{"control":"keys.4","rules":[{"when":"cpuAbove","above":90,"backgroundColorHex":"#B3261E"},{"when":"appInFront","app":"obs64","title":"LIVE"}]}""");
+        Assert.True(status == HttpStatusCode.OK, body.ToString());
+        var profile = _profiles.GetAllProfiles().Single();
+        foreach (var key in new[] { profile.Keys.Single(k => k.Index == 4), profile.Pages[0].Keys.Single(k => k.Index == 4) })
+        {
+            Assert.Equal((LookConditionKind.CpuAbove, 90d, "#B3261E", null), (key.LookRules![0].When.Kind, key.LookRules[0].When.Threshold, key.LookRules[0].BackgroundColorHex, key.LookRules[0].Title));
+            Assert.Equal((LookConditionKind.AppInFront, "obs64", "LIVE"), (key.LookRules[1].When.Kind, key.LookRules[1].When.Text, key.LookRules[1].Title));
+        }
+
+        await Change("""{"control":"keys.4","title":"CPU"}""");
+        Assert.Equal(2, _profiles.GetAllProfiles().Single().Keys.Single(k => k.Index == 4).LookRules!.Count);
+        await Change("""{"control":"keys.4","rules":[{"when":"timeBetween","time":"22:00-06:00","textColorHex":"#777777"}]}""");
+        Assert.Equal("22:00-06:00", _profiles.GetAllProfiles().Single().Keys.Single(k => k.Index == 4).LookRules!.Single().When.Text);
+        await Change("""{"control":"keys.4","rules":[]}""");
+        Assert.Null(_profiles.GetAllProfiles().Single().Keys.Single(k => k.Index == 4).LookRules);
+
+        await Change("""{"control":"knobs.1","rules":[{"when":"micMuted","backgroundColorHex":"#FF0000"}]}""");
+        await Change("""{"control":"dial","rules":[{"when":"statusWaiting","backgroundColorHex":"#FF8800"}]}""");
+        profile = _profiles.GetAllProfiles().Single();
+        Assert.Equal(LookConditionKind.MicMuted, profile.Knobs.Single(k => k.Index == 1).LookRules!.Single().When.Kind);
+        Assert.Equal(LookConditionKind.StatusWaiting, profile.Dial.LookRules!.Single().When.Kind);
+    }
+
+    [Fact]
+    public async Task ATimer_IsSetUp_AndKeepsWhatIsNotNamed()
+    {
+        var (status, body) = await Change("""{"control":"keys.2","action":"TimerCountdown","title":"Tea","timer":{"seconds":240,"ring":true}}""");
+        Assert.True(status == HttpStatusCode.OK, body.ToString());
+        KeyAssignmentModel Key() => _profiles.GetAllProfiles().Single().Keys.Single(k => k.Index == 2);
+        Assert.Equal((240, true, true, false), (Key().Timer!.TotalSeconds, Key().Timer!.ShowRing, Key().Timer!.BlinkOnExpiry, Key().Timer!.ShowClock));
+
+        var profile = _profiles.GetAllProfiles().Single();
+        foreach (var key in profile.Keys.Concat(profile.Pages[0].Keys).Where(k => k.Index == 2)) key.Timer!.EndSoundPath = "bell.wav";
+        _profiles.SaveProfile(profile);
+        await Change("""{"control":"keys.2","action":"TimerPomodoro","timer":{"workMinutes":50,"rounds":2,"autoStart":true,"blink":false}}""");
+        Assert.Equal((50, 5, 2, true, false, true, "bell.wav"), (Key().Timer!.WorkMinutes, Key().Timer!.BreakMinutes, Key().Timer!.RoundsBeforeLongBreak,
+            Key().Timer!.AutoStartNextPhase, Key().Timer!.BlinkOnExpiry, Key().Timer!.ShowRing, Key().Timer!.EndSoundPath));
+
+        await Change("""{"control":"keys.2","rules":[{"when":"micMuted","title":"x"}]}""");
+        await Change("""{"control":"keys.2","clear":true}""");
+        Assert.Null(Key().Timer);
+        Assert.Null(Key().LookRules);
+    }
+
+    [Theory]
+    [InlineData("""{"control":"keys.0","rules":[{"when":"cpuAbove","title":"x"}]}""", "above")]
+    [InlineData("""{"control":"keys.0","rules":[{"when":"cpuAbove","above":900,"title":"x"}]}""", "above")]
+    [InlineData("""{"control":"keys.0","rules":[{"when":"micMuted","above":5,"title":"x"}]}""", "above")]
+    [InlineData("""{"control":"keys.0","rules":[{"when":"none","title":"x"}]}""", "cpuAbove")]
+    [InlineData("""{"control":"keys.0","rules":[{"title":"x"}]}""", "cpuAbove")]
+    [InlineData("""{"control":"keys.0","rules":[null]}""", "cpuAbove")]
+    [InlineData("""{"control":"keys.0","rules":[{"when":"appInFront","title":"x"}]}""", "app")]
+    [InlineData("""{"control":"keys.0","rules":[{"when":"micMuted","app":"obs64","title":"x"}]}""", "app")]
+    [InlineData("""{"control":"keys.0","rules":[{"when":"timeBetween","time":"22-6","title":"x"}]}""", "HH:MM")]
+    [InlineData("""{"control":"keys.0","rules":[{"when":"micMuted"}]}""", "changes nothing")]
+    [InlineData("""{"control":"keys.0","rules":[{"when":"micMuted","backgroundColorHex":"red"}]}""", "#rrggbb")]
+    [InlineData("""{"control":"keys.0:hold","action":"MediaNext","rules":[]}""", "keys.N")]
+    [InlineData("""{"control":"faders.0","rules":[]}""", "faders.0")]
+    [InlineData("""{"control":"knobs.0:press","action":"MediaNext","rules":[]}""", "knobs.0:press")]
+    [InlineData("""{"control":"knobs.0","rules":[{"when":"micMuted","title":"x"}]}""", "nothing else")]
+    [InlineData("""{"control":"keys.0","clear":true,"rules":[]}""", "clear")]
+    [InlineData("""{"control":"keys.0","timer":{"seconds":5}}""", "TimerCountdown")]
+    [InlineData("""{"control":"keys.0","action":"MediaNext","timer":{"seconds":5}}""", "TimerCountdown")]
+    [InlineData("""{"control":"keys.0:hold","action":"TimerCountdown","timer":{"seconds":5}}""", "keys.N")]
+    [InlineData("""{"control":"keys.0","action":"TimerCountdown","timer":{"seconds":0}}""", "seconds")]
+    [InlineData("""{"control":"keys.0","action":"TimerCountdown","timer":{"workMinutes":5}}""", "TimerPomodoro")]
+    [InlineData("""{"control":"keys.0","action":"TimerPomodoro","timer":{"workMinutes":0}}""", "workMinutes")]
+    [InlineData("""{"control":"keys.0","action":"TimerPomodoro","timer":{"rounds":21}}""", "rounds")]
+    [InlineData("""{"control":"keys.0","action":"TimerStopwatch","timer":{"blink":true}}""", "stopwatch")]
+    public async Task ARuleOrTimerThatMakesNoSense_IsRefusedWithAReason(string change, string reason)
+    {
+        var (status, body) = await Change(change);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, status);
+        Assert.Contains(reason, string.Join("\n", body.GetProperty("errors").EnumerateArray().Select(e => e.GetString())));
+    }
+
+    [Fact]
+    public async Task AKey_CanShowALiveValue_WithoutNamingTheAction()
+    {
+        var (status, body) = await Send(Request(HttpMethod.Post, "/api/profiles/default/controls", ControlsJson(
+            """{"control":"keys.4","title":"Salon","liveValue":{"source":"homeAssistant","entityId":"sensor.salon","after":"°","warnAt":25}}""")));
+        Assert.True(status == HttpStatusCode.OK, body.ToString());
+        var profile = _profiles.GetAllProfiles().Single();
+        foreach (var key in new[] { profile.Keys.Single(k => k.Index == 4), profile.Pages[0].Keys.Single(k => k.Index == 4) })
+            Assert.Equal((DeckActionType.LiveValue, "Salon", "sensor.salon", 25d), (key.Action, key.CustomTitle, key.LiveValue!.EntityId, key.LiveValue.WarnAt));
+
+        // a new label keeps the source, and so does the same action named again
+        await Send(Request(HttpMethod.Post, "/api/profiles/default/controls", ControlsJson("""{"control":"keys.4","title":"Dom"}""")));
+        await Send(Request(HttpMethod.Post, "/api/profiles/default/controls", ControlsJson("""{"control":"keys.4","action":"LiveValue"}""")));
+        Assert.Equal("sensor.salon", _profiles.GetAllProfiles().Single().Keys.Single(k => k.Index == 4).LiveValue!.EntityId);
+
+        await Send(Request(HttpMethod.Post, "/api/profiles/default/controls", ControlsJson("""{"control":"keys.4","clear":true}""")));
+        Assert.Null(_profiles.GetAllProfiles().Single().Keys.Single(k => k.Index == 4).LiveValue);
+    }
+
+    [Fact]
+    public void ANewSourceOfAKey_KeepsWhatAPressOpens_ButNotTheToken()
+    {
+        var key = new KeyAssignmentModel { Index = 0, Action = DeckActionType.LiveValue,
+            LiveValue = new() { Kind = LiveValueSourceKind.WebAddress, Url = "https://mine.example/a", TokenName = "secret", PressOpens = "https://mine.example" } };
+        var profile = new ProfileModel { Keys = [key] };
+
+        ProfileValidator.Apply(profile, new[] { new ControlChange { Control = "keys.0", LiveValue = new() { Source = "webAddress", Url = "https://other.example" } } });
+
+        var live = profile.Keys.Single().LiveValue!;
+        Assert.Equal(("https://other.example", "", "https://mine.example"), (live.Url, live.TokenName, live.PressOpens));
+    }
+
+    [Fact]
+    public async Task TheDial_CanGetMoreScreens_AndLoseThemAgain()
+    {
+        var (status, body) = await Send(Request(HttpMethod.Post, "/api/profiles/default/controls", ControlsJson(
+            """{"control":"dial","face":"clock","moreFaces":[{"face":"image"},{"liveValue":{"source":"weather","city":"Gdynia","caption":"Gdynia"}}]}""")));
+        Assert.True(status == HttpStatusCode.OK, body.ToString());
+        var dial = _profiles.GetAllProfiles().Single().Dial;
+        Assert.Equal(new[] { DialWidgets.Image, DialWidgets.LiveValue }, dial.MoreFaces!.Select(f => f.Widget));
+        Assert.Equal((DialWidgets.Clock, "Gdynia", RollerActionType.DialFaces), (dial.DisplayWidget, dial.MoreFaces![1].LiveValue!.Caption, dial.RotateAction));
+
+        await Send(Request(HttpMethod.Post, "/api/profiles/default/controls", ControlsJson("""{"control":"dial","color":"#112233"}""")));
+        Assert.Equal(2, _profiles.GetAllProfiles().Single().Dial.MoreFaces!.Count);   // what is not named stays
+        (_, body) = await Send(Request(HttpMethod.Post, "/api/profiles/default/controls", ControlsJson("""{"control":"dial","action":"MasterVolume","moreFaces":[{"face":"clock"}]}""")));
+        Assert.Contains("DialFaces", body.ToString());   // the caller hears that a turn does not reach the screens
+        await Send(Request(HttpMethod.Post, "/api/profiles/default/controls", ControlsJson("""{"control":"dial","action":"MasterVolume","moreFaces":[]}""")));
+        dial = _profiles.GetAllProfiles().Single().Dial;
+        Assert.Null(dial.MoreFaces);
+        Assert.Equal(RollerActionType.MasterVolume, dial.RotateAction);
+    }
+
+    [Theory]
+    [InlineData("""{"control":"keys.0:hold","liveValue":{"source":"mouseBattery"}}""")]
+    [InlineData("""{"control":"keys.0","action":"MediaNext","liveValue":{"source":"mouseBattery"}}""")]
+    [InlineData("""{"control":"keys.0","clear":true,"liveValue":{"source":"mouseBattery"}}""")]
+    [InlineData("""{"control":"keys.0","liveValue":{"source":"mouseBattery","caption":"Mouse"}}""")]
+    [InlineData("""{"control":"keys.0","liveValue":{"source":"command"}}""")]
+    [InlineData("""{"control":"keys.0","liveValue":{"source":"twitchViewers","channel":"https://a.example/x"}}""")]
+    [InlineData("""{"control":"keys.0","liveValue":{"source":"mouseBattery","channel":"ann"}}""")]
+    [InlineData("""{"control":"keys.0","liveValue":{"source":"obs"}}""")]
+    [InlineData("""{"control":"keys.0","liveValue":{"source":"computer"}}""")]
+    [InlineData("""{"control":"keys.0","liveValue":{"source":"computer","pcStat":"3"}}""")]
+    [InlineData("""{"control":"keys.0","liveValue":{"source":"obs","obsStat":"fps","pcStat":"fps"}}""")]
+    [InlineData("""{"control":"keys.0","liveValue":{"source":"computer","pcStat":"driveUsed","drive":"\\\\server\\share"}}""")]
+    [InlineData("""{"control":"keys.0","liveValue":{"source":"computer","pcStat":"driveUsed","refreshSeconds":2}}""")]
+    [InlineData("""{"control":"keys.0","liveValue":{"source":"computer","pcStat":"cpuLoad","refreshSeconds":0}}""")]
+    [InlineData("""{"control":"keys.0","liveValue":{"source":"obs","obsStat":"2"}}""")]
+    [InlineData("""{"control":"keys.0","liveValue":{"source":"mouseBattery","obsStat":"fps"}}""")]
+    [InlineData("""{"control":"keys.0","title":"x","moreFaces":[]}""")]
+    [InlineData("""{"control":"faders.0","liveValue":{"source":"mouseBattery"}}""")]
+    [InlineData("""{"control":"dial","moreFaces":[{}]}""")]
+    [InlineData("""{"control":"dial","moreFaces":[null]}""")]
+    [InlineData("""{"control":"dial","moreFaces":[{"face":"liveValue"}]}""")]
+    [InlineData("""{"control":"dial","moreFaces":[{"face":"clock"},{"face":"clock"},{"face":"clock"},{"face":"clock"},{"face":"clock"},{"face":"clock"}]}""")]
+    public async Task ALiveValueInTheWrongPlace_IsRefused(string change)
+    {
+        var (status, _) = await Send(Request(HttpMethod.Post, "/api/profiles/default/controls", ControlsJson(change)));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, status);
+    }
+
+    [Fact]
+    public void AnAssistantsLimits_AlsoHoldOnKeys_AndBehindTheFirstScreen()
+    {
+        var web = new LiveValueChange { Source = "webAddress", Url = "https://a.example" };
+        foreach (var change in new[] { new ControlChange { Control = "keys.0", LiveValue = web }, new ControlChange { Control = "dial", MoreFaces = [new() { LiveValue = web }] } })
+        {
+            Assert.Contains("more power", Assert.Single(ProfileValidator.Validate(new[] { change }, limits: new AssistantLimits()).Errors));
+            Assert.True(ProfileValidator.Validate(new[] { change }, limits: new AssistantLimits(MorePower: true)).IsValid);
+        }
+    }
+
+    [Theory]
+    [InlineData("""{"control":"dial","face":"picture"}""")]
+    [InlineData("""{"control":"dial","face":"liveValue"}""")]
+    [InlineData("""{"control":"dial","face":"clock","liveValue":{"source":"mouseBattery"}}""")]
+    [InlineData("""{"control":"dial","clear":true,"face":"clock"}""")]
+    [InlineData("""{"control":"dial:press","face":"clock"}""")]
+    [InlineData("""{"control":"knobs.0","showTimers":true}""")]
+    [InlineData("""{"control":"keys.0","action":"MediaNext","face":"clock"}""")]
+    [InlineData("""{"control":"dial","liveValue":{}}""")]
+    [InlineData("""{"control":"dial","liveValue":{"source":"command","url":"https://a.example"}}""")]
+    [InlineData("""{"control":"dial","liveValue":{"source":"5"}}""")]
+    [InlineData("""{"control":"dial","liveValue":{"source":"webAddress","url":"file:///c:/a.txt"}}""")]
+    [InlineData("""{"control":"dial","liveValue":{"source":"webAddress","url":"webcal://a.example"}}""")]
+    [InlineData("""{"control":"dial","liveValue":{"source":"weather"}}""")]
+    [InlineData("""{"control":"dial","liveValue":{"source":"weather","city":"Gdynia","url":"https://a.example"}}""")]
+    [InlineData("""{"control":"dial","liveValue":{"source":"homeAssistant","entityId":"../api"}}""")]
+    [InlineData("""{"control":"dial","liveValue":{"source":"mouseBattery","refreshSeconds":1}}""")]
+    [InlineData("""{"control":"dial","liveValue":{"source":"mouseBattery","maximum":0}}""")]
+    [InlineData("""{"control":"dial","liveValue":{"source":"mouseBattery","worse":"sideways"}}""")]
+    public async Task AFaceTheDialCannotHave_IsRefused(string change)
+    {
+        var (status, _) = await Send(Request(HttpMethod.Post, "/api/profiles/default/controls", ControlsJson(change)));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, status);
+        Assert.Equal(DialWidgets.Image, _profiles.GetAllProfiles().Single().Dial?.DisplayWidget ?? DialWidgets.Image);
+    }
+
+    [Fact]
+    public void AnAssistant_NeedsMorePower_ToLetTheDialCallAnAddress()
+    {
+        ControlChange Live(string source, string? url = null, string? city = null) =>
+            new() { Control = "dial", LiveValue = new() { Source = source, Url = url, City = city } };
+        ValidationResult Check(ControlChange change, AssistantLimits limits) => ProfileValidator.Validate(new[] { change }, limits: limits);
+
+        foreach (var web in new[] { Live("webAddress", "https://a.example"), Live("calendarNext", "webcal://a.example/c.ics") })
+        {
+            Assert.Contains("more power", Assert.Single(Check(web, new AssistantLimits()).Errors));
+            Assert.True(Check(web, new AssistantLimits(MorePower: true)).IsValid);
+        }
+        Assert.True(Check(Live("weather", city: "Gdynia"), new AssistantLimits()).IsValid);
+    }
+
+    [Fact]
     public void AnAssistant_PutsShutDownOnlyOnAHold_AlsoOnKnobs()
     {
         var press = ProfileValidator.Validate(new List<ControlChange> { new() { Control = "knobs.1:press", Action = "SystemShutdown" } }, limits: new AssistantLimits());
@@ -430,6 +684,14 @@ public sealed class LocalApiTests : IDisposable
     }
 
     [Fact]
+    public void ThePreviewOfALiveValue_ShowsWhereTheValueStands()
+    {
+        var bare = KeyPreview.Render(new ControlChange { Title = "Salon", Action = "LiveValue" }).Png;
+        var live = KeyPreview.Render(new ControlChange { Title = "Salon", LiveValue = new() { Source = "mouseBattery", After = "%" } }).Png;
+        Assert.NotEqual(bare, live);
+    }
+
+    [Fact]
     public void ThePreview_DrawsTheStyle()
     {
         var plain = KeyPreview.Render(new ControlChange { Action = "MediaNext", BackgroundColorHex = "#2050a0" }).Png;
@@ -453,6 +715,48 @@ public sealed class LocalApiTests : IDisposable
 
         ProfileValidator.Apply(profile, new[] { new ControlChange { Control = "rollers.0", Action = "MasterVolume" } });
         Assert.Equal("", profile.Rollers.Single(r => r.Index == 0).Parameter);
+    }
+
+    [Fact]
+    public void TheVolumesOfDiscordAndSpotify_TakeNoName_AndCanBeModes()
+    {
+        var changes = new[]
+        {
+            new ControlChange { Control = "faders.2", Action = "DiscordMicVolume" },
+            new ControlChange { Control = "rollers.1", Action = "DiscordVolume" },
+            new ControlChange { Control = "dial", Action = "SpotifyVolume" },
+            new ControlChange { Control = "knobs.0", Action = "Modes", Parameter = "DiscordVolume, DiscordMicVolume, SpotifyVolume" }
+        };
+        Assert.Empty(ProfileValidator.Validate(changes).Errors);
+        var profile = new ProfileModel();
+        ProfileValidator.Apply(profile, changes);
+        var fader = profile.Sliders.Single(s => s.Index == 2);
+        Assert.Equal((MasterHub.Core.Audio.AudioTargetType.DiscordMicVolume, ""), (fader.TargetType, fader.TargetProcessName));
+        Assert.StartsWith("Discord", fader.DisplayTarget);
+        Assert.NotEmpty(ProfileValidator.Validate(new[] { new ControlChange { Control = "faders.2", Action = "DiscordVolume", Parameter = "x" } }).Errors);
+    }
+
+    [Fact]
+    public void ADeviceOfHomeAssistant_IsNamedByItsId_AndMustHaveALevel()
+    {
+        var changes = new[]
+        {
+            new ControlChange { Control = "faders.0", Action = "HomeAssistantLight", Parameter = "media_player.tv" },
+            new ControlChange { Control = "rollers.0", Action = "HomeAssistantLightBrightness", Parameter = "cover.blind" },
+            new ControlChange { Control = "knobs.0", Action = "HomeAssistantLightBrightness", Parameter = "climate.room" },
+            new ControlChange { Control = "dial", Action = "HomeAssistantLightBrightness" }
+        };
+        Assert.Empty(ProfileValidator.Validate(changes).Errors);
+        var profile = new ProfileModel();
+        ProfileValidator.Apply(profile, changes);
+        Assert.Equal(("media_player.tv", "cover.blind", "climate.room", ""), (profile.Sliders.Single(s => s.Index == 0).TargetProcessName,
+            profile.Rollers.Single(r => r.Index == 0).Parameter, profile.Knobs.Single(k => k.Index == 0).RotateModes, profile.Dial.RotateModes));
+
+        foreach (string control in new[] { "faders.0", "knobs.0" })
+        {
+            string action = control[0] == 'f' ? "HomeAssistantLight" : "HomeAssistantLightBrightness";
+            Assert.Contains("switch.pump", Assert.Single(ProfileValidator.Validate(new[] { new ControlChange { Control = control, Action = action, Parameter = "switch.pump" } }).Errors));
+        }
     }
 
     [Fact]

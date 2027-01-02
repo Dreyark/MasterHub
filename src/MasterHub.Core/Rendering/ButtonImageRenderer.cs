@@ -20,8 +20,6 @@ public static partial class ButtonImageRenderer
 
     public const int PanelWidth = 480;
     public const int PanelHeight = 272;
-    public const int KeyPitchX = 102;
-    public const int KeyPitchY = 100;
     public const int KeyWindowWidth = 79;
     public const int KeyWindowHeight = 75;
 

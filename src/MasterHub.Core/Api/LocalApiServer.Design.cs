@@ -5,6 +5,7 @@ using System.Text.Json;
 using MasterHub.Core.Actions;
 using MasterHub.Core.Apps;
 using MasterHub.Core.Profiles;
+using MasterHub.Core.Localization;
 
 namespace MasterHub.Core.Api;
 
@@ -47,7 +48,7 @@ public sealed partial class LocalApiServer
         Host?.FlushActiveProfile();
         profile = _profiles.GetAllProfiles().FirstOrDefault(p => p.Id == profile.Id) ?? profile;
         if (profile.Pages == null || profile.Pages.Count == 0)
-            profile.Pages = new List<KeyPageModel> { new() { PageIndex = 0, Name = "Strona 1", Keys = new List<KeyAssignmentModel>(profile.Keys) } };
+            profile.Pages = new List<KeyPageModel> { new() { PageIndex = 0, Name = DefaultNames.Page(1), Keys = new List<KeyAssignmentModel>(profile.Keys) } };
         return profile;
     }
 
@@ -83,7 +84,7 @@ public sealed partial class LocalApiServer
         for (int i = 0; i < profile.Pages.Count; i++)
         {
             profile.Pages[i].PageIndex = i;
-            if (profile.Pages[i].Name.StartsWith("Strona ", StringComparison.Ordinal)) profile.Pages[i].Name = $"Strona {i + 1}";
+            profile.Pages[i].Name = DefaultNames.Renumbered(profile.Pages[i].Name, i + 1);
         }
         _profiles.SaveProfile(profile);
         Host?.ProfileChanged(profile.Id);

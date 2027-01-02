@@ -32,6 +32,13 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="FontSize" Value="12.5" />
     </Style>
+    <!-- Panels that open from a button (icons, names to choose from): the default is a plain grey -->
+    <Style Selector="FlyoutPresenter">
+        <Setter Property="Background" Value="{StaticResource PanelBgBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+    </Style>
     <Style Selector="MenuItem">
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="Padding" Value="10,7" />

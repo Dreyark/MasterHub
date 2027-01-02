@@ -15,7 +15,6 @@ using MasterHub.Core.Integrations.Teams;
 using MasterHub.Core.Integrations.Twitch;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Monitoring;
 using MasterHub.Core.Notices;
@@ -96,9 +95,15 @@ public sealed class DeckRig : IDisposable
     public LiveProxy<IKickService> Kick { get; }
     public LiveProxy<ISpotifyService> Spotify { get; }
     public LiveProxy<IStreamDeckPluginHost> Plugins { get; }
+    public LiveProxy<ISystemMonitorService> Monitor { get; }
+    public LiveProxy<IRazerService> Razer { get; }
+    public LiveProxy<IWootingService> Wooting { get; }
+    public LiveProxy<IAlbumCoverColorService> Cover { get; }
     public LiveProxy<MasterHub.Core.Integrations.HomeAssistant.IHomeAssistantService> Home { get; }
 
-    public DeckRig(IKeyInteractionEngine? engine = null, MasterHub.Core.Timers.ITimerService? timers = null)
+    public DeckRig(IKeyInteractionEngine? engine = null, MasterHub.Core.Timers.ITimerService? timers = null,
+        MasterHub.Core.LiveValues.ILiveValueService? liveValues = null, MasterHub.Core.Devices.IMasterHubManager? driver = null,
+        MasterHub.Core.Audio.IAudioDeviceService? audioDevices = null)
     {
         static T F<T>() where T : class => EmptyProxy<T>.Create();
         Profiles = new ProfileService(_dir, new SecretProtectionService());
@@ -114,14 +119,21 @@ public sealed class DeckRig : IDisposable
         (var kick, Kick) = LiveProxy<IKickService>.Create();
         (var spotify, Spotify) = LiveProxy<ISpotifyService>.Create();
         (var plugins, Plugins) = LiveProxy<IStreamDeckPluginHost>.Create();
+        (var monitor, Monitor) = LiveProxy<ISystemMonitorService>.Create();
+        (var razer, Razer) = LiveProxy<IRazerService>.Create();
+        (var wooting, Wooting) = LiveProxy<IWootingService>.Create();
+        (var cover, Cover) = LiveProxy<IAlbumCoverColorService>.Create();
         (var home, Home) = LiveProxy<MasterHub.Core.Integrations.HomeAssistant.IHomeAssistantService>.Create();
         Spotify.Values["CurrentState"] = new SpotifyPlaybackState(false, false, SpotifyRepeatMode.Off, false, null, null, null, null, null, 0, false);
 
-        Canvas = new CanvasViewModel(deck, F<IKeyRenderer>(), F<IAnimatedKeyRenderer>(), system,
-            audio, F<IRazerService>(), F<IWootingService>(), F<ISystemMonitorService>(), F<INowPlayingService>(),
+        // with a driver the canvas works on it the way it does in the app, instead of on a made-up deck
+        if (driver != null) deck = new MasterHubDeviceService(driver);
+        IKeyRenderer keys = driver == null ? F<IKeyRenderer>() : new KeyRenderer(driver);
+        Canvas = new CanvasViewModel(deck, keys, driver == null ? F<IAnimatedKeyRenderer>() : new AnimatedKeyRenderer(keys), system,
+            audio, razer, wooting, monitor, F<INowPlayingService>(),
             obs, discord, F<ITeamsService>(), twitch, kick, F<IJetKvmService>(),
-            spotify, F<IVlcService>(), F<IVoicemodService>(), F<IYouTubeService>(), F<IStreamlabsService>(), Profiles,
-            homeAssistantService: home, keyInteractionEngine: engine, streamDeckPluginHost: plugins, timers: timers)
+            spotify, F<IVlcService>(), F<IVoicemodService>(), F<IStreamlabsService>(), Profiles,
+            homeAssistantService: home, keyInteractionEngine: engine, streamDeckPluginHost: plugins, timers: timers, albumCover: cover, liveValues: liveValues, audioDevices: audioDevices)
         {
             SuppressAudioOnStartup = false,
             Notices = new NoticeCenter()
@@ -132,6 +144,7 @@ public sealed class DeckRig : IDisposable
 
     public void Dispose()
     {
+        Pump();   // what is still waiting for the UI thread must not run after the folder is gone
         try { Directory.Delete(_dir, true); } catch { }
     }
 

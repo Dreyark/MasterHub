@@ -186,12 +186,20 @@ public static class KeyLookEvaluator
     /// <summary><c>HH:MM-HH:MM</c>; when the start is later than the end the range runs over midnight (22:00-06:00).</summary>
     public static bool InTimeRange(DateTime now, string range)
     {
-        var parts = (range ?? "").Split('-');
-        if (parts.Length != 2 || !TimeSpan.TryParseExact(parts[0].Trim(), "h\\:mm", CultureInfo.InvariantCulture, out var from) ||
-            !TimeSpan.TryParseExact(parts[1].Trim(), "h\\:mm", CultureInfo.InvariantCulture, out var to)) return false;
+        if (!TryRange(range, out var from, out var to)) return false;
 
         var t = now.TimeOfDay;
         return from <= to ? t >= from && t < to : t >= from || t < to;
+    }
+
+    public static bool IsTimeRange(string? range) => TryRange(range, out var from, out var to) && from != to;
+
+    private static bool TryRange(string? range, out TimeSpan from, out TimeSpan to)
+    {
+        from = to = default;
+        var parts = (range ?? "").Split('-');
+        return parts.Length == 2 && TimeSpan.TryParseExact(parts[0].Trim(), "h\\:mm", CultureInfo.InvariantCulture, out from) &&
+               TimeSpan.TryParseExact(parts[1].Trim(), "h\\:mm", CultureInfo.InvariantCulture, out to);
     }
 }
 

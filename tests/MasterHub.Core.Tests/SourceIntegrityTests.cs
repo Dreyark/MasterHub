@@ -62,6 +62,30 @@ public class SourceIntegrityTests
             string.Join(",", Regex.Matches(s, @"\{\d+\}").Select(m => m.Value).OrderBy(x => x));
     }
 
+    /// <summary>
+    /// A text that is the same as in en.json is either listed in SameAsEnglish.txt (a name, a term, a shared word) or nobody has translated it.
+    /// The list must match both ways, so it does not hide a text that goes back to English later.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void Locale_LeavesNoTextInEnglish_ExceptTheListedOnes(string lang)
+    {
+        if (lang == "en") return;
+        var en = LoadLocale("en");
+        var other = LoadLocale(lang);
+        var listed = File.ReadAllLines(Path.Combine(Root, "tests", "MasterHub.Core.Tests", "SameAsEnglish.txt"))
+            .Where(l => l.Length > 0 && l[0] != '#')
+            .Select(l => l.Split(':', 2))
+            .Where(p => p[1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(lang))
+            .Select(p => p[0]).ToHashSet();
+        var same = en.Where(kv => Regex.IsMatch(kv.Value, "[A-Za-z]{2}") && other[kv.Key] == kv.Value).Select(kv => kv.Key).ToHashSet();
+
+        var untranslated = same.Except(listed).ToList();
+        Assert.True(untranslated.Count == 0, $"{lang}.json: still in English (translate, or add to SameAsEnglish.txt): {string.Join(", ", untranslated.Take(10))}");
+        var outdated = listed.Except(same).ToList();
+        Assert.True(outdated.Count == 0, $"SameAsEnglish.txt: no longer the same as English in {lang}: {string.Join(", ", outdated.Take(10))}");
+    }
+
     [Fact]
     public void AllLocalizationKeysUsedInCodeAndXaml_ExistInEnglish()
     {
@@ -136,6 +160,20 @@ public class SourceIntegrityTests
                     missing.Add($"{m.Groups[1].Value} ({Path.GetFileName(f)})");
         }
         Assert.True(missing.Count == 0, "Odwołania do nieistniejących assetów: " + string.Join(", ", missing));
+    }
+
+    /// <summary>Restarting a device runs elevated: one class does it, and only the window can ask for it, never the API, the CLI or an MCP tool.</summary>
+    [Fact]
+    public void RestartingADevice_IsOnlyForTheButtonInTheWindow()
+    {
+        string src = Path.Combine(Root, "src");
+        string Below(string file) => Path.GetRelativePath(src, file).Replace('\\', '/');
+        var files = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories).Where(f => !Regex.IsMatch(Below(f), "/(bin|obj)/"))
+            .Select(f => (Name: Below(f), Text: File.ReadAllText(f))).ToList();
+
+        Assert.Equal(new[] { "MasterHub.Core/Devices/DeviceRestart.cs" }, files.Where(f => f.Text.Contains("pnputil.exe")).Select(f => f.Name));
+        Assert.DoesNotContain(files.Where(f => f.Text.Contains("RestartModuleAsync")).Select(f => f.Name),
+            name => name.StartsWith("MasterHub.Cli/") || name.Contains("/Api/") || name.Contains("Mcp"));
     }
 
     [Fact]

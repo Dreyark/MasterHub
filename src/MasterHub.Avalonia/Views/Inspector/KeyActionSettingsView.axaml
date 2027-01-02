@@ -134,7 +134,8 @@
         <!-- Parametr ogólny -->
         <StackPanel Spacing="4" IsVisible="{Binding IsGenericParameterAction}">
             <TextBlock Text="{Binding ActionParameterLabel, FallbackValue='Parametr akcji:'}" Classes="caption" />
-            <TextBox Text="{Binding ActionParameter}" PlaceholderText="{Binding ActionParameterWatermark, FallbackValue='Wprowadź parametr...'}" />
+            <ctl:NameFieldView Text="{Binding ActionParameter}" Hint="{Binding ActionParameterWatermark}" Chosen="OnNameChosen"
+                               Kind="{Binding AssignedAction, Converter={x:Static ctl:NameFieldView.KindOf}}" />
             <TextBlock Text="{loc:Loc Key_DiscordTip}"
                        Classes="caption" TextWrapping="Wrap" Foreground="{StaticResource AccentPrimaryBrush}" IsVisible="{Binding IsDiscordJoinAction}" Margin="0,2,0,0" />
         </StackPanel>

@@ -41,7 +41,7 @@ public sealed class ApiException : Exception
 public sealed record ApiConnection(int Port, string Token)
 {
     /// <summary>The data folder the app writes its port and token to.</summary>
-    public static string DefaultDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub");
+    public static string DefaultDirectory => AppFolder.Path;
 
     /// <summary>
     /// Reads the connection fresh (never cached: the app picks a new token at every start). Throws <see cref="MasterHubNotRunningException"/>
@@ -91,6 +91,9 @@ public interface ILocalApiClient : IDisposable
     Task<ControlsResult> SetControlsAsync(string profileId, IReadOnlyList<ControlChange> changes, CancellationToken ct = default);
     Task SetLightsAsync(string mode, string? color, CancellationToken ct = default);
 
+    /// <summary>Sets, changes or takes off the living deck of a profile or one of its pages (T-23).</summary>
+    Task<SceneResult> SetSceneAsync(string profileId, SceneRequest scene, CancellationToken ct = default);
+
     /// <summary>Draws a key the way the deck would show it, without saving anything (T-04 <c>/api/preview</c>).</summary>
     Task<KeyPreviewResult> PreviewKeyAsync(ControlChange change, CancellationToken ct = default);
 
@@ -119,6 +122,15 @@ public interface ILocalApiClient : IDisposable
     Task<AskResult> AskAsync(AskRequest question, CancellationToken ct = default);
 
     Task<AskResult> GetAskAsync(string id, CancellationToken ct = default);
+
+    // the virtual deck: only the test copy answers these
+    Task<VirtualDeckInfo> GetVirtualDeckAsync(CancellationToken ct = default);
+    Task<VirtualScreen> GetVirtualScreenAsync(CancellationToken ct = default);
+    Task<VirtualDone> PressVirtualAsync(VirtualPressRequest request, CancellationToken ct = default);
+    Task<VirtualDone> TurnVirtualAsync(VirtualTurnRequest request, CancellationToken ct = default);
+    Task<VirtualDone> SlideVirtualAsync(VirtualSlideRequest request, CancellationToken ct = default);
+    Task<VirtualDone> AttachVirtualAsync(VirtualAttachRequest request, CancellationToken ct = default);
+    Task<VirtualDone> TiltVirtualAsync(VirtualTiltRequest request, CancellationToken ct = default);
 }
 
 /// <inheritdoc cref="ILocalApiClient"/>
@@ -166,6 +178,9 @@ public sealed class LocalApiClient : ILocalApiClient
     public Task SetLightsAsync(string mode, string? color, CancellationToken ct = default) =>
         SendAsync<JsonElement>(HttpMethod.Post, "api/lights", new LightsRequest { Mode = mode, Color = color }, ct);
 
+    public Task<SceneResult> SetSceneAsync(string profileId, SceneRequest scene, CancellationToken ct = default) =>
+        SendAsync<SceneResult>(HttpMethod.Post, $"api/profiles/{Uri.EscapeDataString(profileId)}/scene", scene, ct);
+
     public Task<KeyPreviewResult> PreviewKeyAsync(ControlChange change, CancellationToken ct = default) =>
         SendAsync<KeyPreviewResult>(HttpMethod.Post, "api/preview", change, ct);
 
@@ -194,6 +209,17 @@ public sealed class LocalApiClient : ILocalApiClient
 
     public Task<JsonElement> GetProfileAsync(string profileId, CancellationToken ct = default) =>
         SendAsync<JsonElement>(HttpMethod.Get, $"api/profiles/{Uri.EscapeDataString(profileId)}", null, ct);
+
+    public Task<VirtualDeckInfo> GetVirtualDeckAsync(CancellationToken ct = default) => SendAsync<VirtualDeckInfo>(HttpMethod.Get, "api/virtual", null, ct);
+    public Task<VirtualScreen> GetVirtualScreenAsync(CancellationToken ct = default) => SendAsync<VirtualScreen>(HttpMethod.Get, "api/virtual/screen", null, ct);
+    public Task<VirtualDone> PressVirtualAsync(VirtualPressRequest request, CancellationToken ct = default) => VirtualAsync("press", request, ct);
+    public Task<VirtualDone> TurnVirtualAsync(VirtualTurnRequest request, CancellationToken ct = default) => VirtualAsync("turn", request, ct);
+    public Task<VirtualDone> SlideVirtualAsync(VirtualSlideRequest request, CancellationToken ct = default) => VirtualAsync("slide", request, ct);
+    public Task<VirtualDone> AttachVirtualAsync(VirtualAttachRequest request, CancellationToken ct = default) => VirtualAsync("attach", request, ct);
+    public Task<VirtualDone> TiltVirtualAsync(VirtualTiltRequest request, CancellationToken ct = default) => VirtualAsync("tilt", request, ct);
+
+    private Task<VirtualDone> VirtualAsync(string what, object request, CancellationToken ct) =>
+        SendAsync<VirtualDone>(HttpMethod.Post, "api/virtual/" + what, request, ct);
 
     public void Dispose() => _http.Dispose();
 

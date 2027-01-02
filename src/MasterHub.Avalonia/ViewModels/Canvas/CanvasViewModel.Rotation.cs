@@ -19,7 +19,6 @@ using MasterHub.Core.Integrations.Spotify;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
 using MasterHub.Core.Integrations.Twitch;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Models;
 using MasterHub.Core.Monitoring;
@@ -128,7 +127,11 @@ public partial class CanvasViewModel
     private void OnStandbyStateChanged(bool isStandby)
     {
         // Ekrany decka wygaszone (blokada Windows): nikt nie ogląda metryk - monitor stoi do wybudzenia.
-        if (isStandby) _systemMonitorService.IsEnabled = false;
+        if (isStandby)
+        {
+            _systemMonitorService.IsEnabled = false;
+            if (_albumCover != null) _albumCover.IsEnabled = false;
+        }
         else UpdateMonitoringDemand();
         _animatedKeyRenderer.SetPaused(isStandby);
         if (_liveValues != null) _liveValues.Paused = isStandby;
@@ -199,20 +202,12 @@ public partial class CanvasViewModel
             if (Dial != null)
             {
                 _deviceService.SetDialBrightness(Dial.Brightness);
-                if (!string.IsNullOrEmpty(Dial.ImagePath) && System.IO.File.Exists(Dial.ImagePath))
-                {
-                    byte[] dialJpeg = ButtonImageRenderer.RenderDialImage(Dial.ImagePath, "Cover");
-                    _ = _deviceService.SetDialImageAsync(dialJpeg);
-                }
-                else if (global::Avalonia.Media.Color.TryParse(Dial.Looks.AppliedColor ?? Dial.ColorHex, out var dialCol))
-                {
-                    _deviceService.SetDialColor(dialCol.R, dialCol.G, dialCol.B);
-                }
+                PushDial();
             }
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Błąd wysyłania stanu do modułów: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"Sending the state to the modules failed: {ex.Message}");
         }
     }
 }

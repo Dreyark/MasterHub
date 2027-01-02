@@ -139,9 +139,27 @@ public interface IKickService : IAsyncDisposable, IDisposable
     /// Tworzy klip z aktualnej transmisji Kick.
     /// </summary>
     Task<KickClipResult?> CreateClipAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>How many people watch a channel; <c>null</c> when Kick did not say.</summary>
+    /// <param name="channel">The name of the channel; empty = the connected one, or else the one of the signed-in account.</param>
+    Task<StreamAudience?> GetAudienceAsync(string channel, CancellationToken cancellationToken = default);
+
+    /// <summary>Sets the stream title of the signed-in account.</summary>
+    Task<MasterHub.Core.Actions.ActionResult> SetStreamTitleAsync(string title, CancellationToken cancellationToken = default);
+
+    /// <summary>Sets the category of the signed-in account's stream by its name.</summary>
+    Task<MasterHub.Core.Actions.ActionResult> SetStreamCategoryAsync(string category, CancellationToken cancellationToken = default);
+
+    /// <summary>Runs an ad break of 7 to 90 seconds on the signed-in account's stream.</summary>
+    Task<MasterHub.Core.Actions.ActionResult> RunAdBreakAsync(int seconds = 30, CancellationToken cancellationToken = default);
+
+    /// <summary>The ad break started from here, while it runs; <c>null</c> otherwise.</summary>
+    StreamCountdown? Ad { get; }
+
+    event Action? AdStarted;
 }
 
 /// <summary>
 /// Wynik operacji tworzenia klipu na platformie Kick.
 /// </summary>
-public record KickClipResult(bool Success, string? ClipId, string? ClipUrl, string? ErrorMessage);
+public record KickClipResult(bool Success, string? ClipId, string? ClipUrl, string? ErrorMessage) : MasterHub.Core.Actions.IActionAnswer;

@@ -35,6 +35,9 @@ public partial class KeyActionSettingsView : UserControl
         InitializeComponent();
     }
 
+    private void OnNameChosen(MasterHub.Core.Integrations.NameChoice choice) =>
+        (DataContext as MasterHub.Avalonia.ViewModels.KeyItemViewModel)?.NameAfter(choice);
+
     private async void OnBrowseFileClick(object? sender, global::Avalonia.Interactivity.RoutedEventArgs e)
     {
         try

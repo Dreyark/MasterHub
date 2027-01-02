@@ -78,7 +78,7 @@ public static partial class ButtonImageRenderer
 
     /// <summary>
     /// Wycina fragment 72x72 z pełnopanelowego obrazu 480x272 dla zadanego klawisza (0..14).
-    /// Układ siatki: krok 102 px w poziomie, krok 100 px w pionie.
+    /// Pozycje klawiszy: <see cref="KeyLayout"/>.
     /// </summary>
     public static byte[] SlicePanoramicKeyJpeg(byte[] panoramicJpeg480x272, int keyIndex)
     {
@@ -92,11 +92,9 @@ public static partial class ButtonImageRenderer
             using var source = SKBitmap.Decode(panoramicJpeg480x272);
             if (source == null) return GetBlankJpeg();
 
-            int col = Math.Clamp(keyIndex % 5, 0, 4);
-            int row = Math.Clamp(keyIndex / 5, 0, 2);
-
-            int x = Math.Clamp(col * KeyPitchX, 0, Math.Max(0, source.Width - ButtonWidth));
-            int y = Math.Clamp(row * KeyPitchY, 0, Math.Max(0, source.Height - ButtonHeight));
+            var (keyX, keyY) = KeyLayout.Current.Origin(keyIndex);
+            int x = Math.Min(keyX, Math.Max(0, source.Width - ButtonWidth));
+            int y = Math.Min(keyY, Math.Max(0, source.Height - ButtonHeight));
 
             using var sliceBmp = new SKBitmap(ButtonWidth, ButtonHeight);
             using (var sliceCanvas = new SKCanvas(sliceBmp))
@@ -143,11 +141,9 @@ public static partial class ButtonImageRenderer
 
             for (int keyIndex = 0; keyIndex < 15; keyIndex++)
             {
-                int col = Math.Clamp(keyIndex % 5, 0, 4);
-                int row = Math.Clamp(keyIndex / 5, 0, 2);
-
-                int x = Math.Clamp(col * KeyPitchX, 0, Math.Max(0, source.Width - ButtonWidth));
-                int y = Math.Clamp(row * KeyPitchY, 0, Math.Max(0, source.Height - ButtonHeight));
+                var (keyX, keyY) = KeyLayout.Current.Origin(keyIndex);
+                int x = Math.Min(keyX, Math.Max(0, source.Width - ButtonWidth));
+                int y = Math.Min(keyY, Math.Max(0, source.Height - ButtonHeight));
 
                 using var sliceBmp = new SKBitmap(ButtonWidth, ButtonHeight);
                 using (var sliceCanvas = new SKCanvas(sliceBmp))

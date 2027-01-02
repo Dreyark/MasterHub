@@ -24,7 +24,8 @@ public sealed class DeckMessageShotTests
         surface.Canvas.Clear(new SKColor(0x30, 0x30, 0x34));
         for (int key = 0; key < 15; key++)
         {
-            float x = margin + key % 5 * ButtonImageRenderer.KeyPitchX, y = margin + key / 5 * ButtonImageRenderer.KeyPitchY;
+            var (keyX, keyY) = KeyLayout.Current.Origin(key);
+            float x = margin + keyX, y = margin + keyY;
             using var picture = SKImage.FromEncodedData(keys.TryGetValue(key, out var jpeg) ? jpeg : ButtonImageRenderer.GetBlankJpeg());
             surface.Canvas.DrawImage(picture, x, y, SKSamplingOptions.Default);
         }

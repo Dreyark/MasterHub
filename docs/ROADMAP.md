@@ -2,7 +2,7 @@
 
 > **Target Framework**: .NET 10.0 (C# 13, Windows x64, Avalonia 12, SkiaSharp)  
 > **Build Command**: `dotnet build MasterHub.slnx --nologo` (0 Warnings, 0 Errors)  
-> **Test Command**: `dotnet test MasterHub.slnx --nologo` (1119 core/integration/integrity tests + 331 headless UI tests passing)  
+> **Test Command**: `dotnet test MasterHub.slnx --nologo` (1711 core/integration/integrity tests + 520 headless UI tests passing on 2026-12-24)  
 > **Last audit**: 2026-11-12 (see [§4](#4-code-audit-2026-11-12--results))  
 > **Feature backlog**: [§3.1](#31-feature-backlog) — 37 tasks (`T-01`…`T-37`) with priority, size and status. The OPP-xx items below map to tasks in [§3](#status-of-the-opportunities-audit-2026-11-12); open defects are in [§5.1](#51-defects--risks) (B-14 … B-20) and performance ideas in [§5.1a](#51a-performance-backlog-measure-first) (P-07 … P-09).
 
@@ -67,12 +67,12 @@ Items marked ✅/🧪 were verified **statically** (code review + build + unit t
 - [x] **Home Assistant**: REST API + live bidirectional WebSocket state updates (`homeassistant.toggle`, `light.turn_on`, brightness via dials).
 - [x] **OBS Studio**: obs-websocket v5 client (scenes, streaming, recording, virtual cam, replay buffer, studio mode).
 - [x] **Streamlabs Desktop**: JSON-RPC 2.0 via WebSocket port 59650 and Named Pipe `\\.\pipe\slobs` for scene switching.
-- [x] **Twitch**: Helix API & chat client (Emote-Only, Slow Mode, Sub-Only, Clear Chat, Send Message, Clips, Markers, Raids, Commercials).
-- [x] **Kick**: Pusher WebSocket & Kick API (Chat modes, clear chat, send message, create clip).
+- [x] **Twitch**: Helix API & chat client (Emote-Only, Slow Mode, Sub-Only, Followers-Only, Clear Chat, Send Message, Clips, Markers, Raids, Commercials, snoozing the next ad).
+- [x] **Kick**: Pusher WebSocket & Kick API (sign-in, send message, title, category, ad break). No public API for chat modes, clear chat and clips.
 - [x] **YouTube Live**: Official YouTube Data API v3 + keyless public scraping fallback for live status and concurrent viewer count.
 - [x] **Discord**: Local IPC RPC (Mute, Deafen, Camera, Go Live screen share, Push-To-Talk, Join Voice Channel).
 - [x] **Microsoft Teams**: Desktop meeting shortcuts (Mute, Camera, Raise Hand, Leave Meeting) with active window focus restoration.
-- [x] **Spotify**: Web API with PKCE authentication (Playback, Shuffle, Repeat, Like Track, Add to Queue, Play URI).
+- [x] **Spotify**: Web API with PKCE authentication (Playback, Shuffle, Repeat, Like Track, Add to Queue, Add to / Remove from Playlist, Play URI).
 - [x] **Voicemod**: Official Control API 1.0.0 (voice changer, soundboard, mic mute, background FX).
 - [x] **JetKVM & VLC**: Remote KVM ATX power switching and VLC HTTP playback control.
 - [x] **Windows Media (GSMTC)**: Global System Media Transport Controls extracting title, artist, album, and artwork from Spotify, YouTube, and media players.
@@ -98,25 +98,25 @@ Items marked ✅/🧪 were verified **statically** (code review + build + unit t
 
 ## 3. Upcoming Roadmap & Execution Blueprints
 
-Below are the remaining technical opportunities identified for future implementation phases:
+The four opportunities below are **built** (2026-11-13 to 2026-12-24). They stay here as the original idea; what is still missing is in the status table and in [§3.1](#31-feature-backlog).
 
-### [OPP-02] Built-in Soundboard Engine (NAudio)
+### [OPP-02] Built-in Soundboard Engine (NAudio) — built
 - **Concept**: Local audio playback engine for WAV, MP3, OGG, and FLAC sound effects triggered by LCD keys.
 - **Playback Modes**: `Play/Stop`, `Restart`, `Overlap`.
 - **Output Device**: Output selection targeting default playback device or virtual audio cable (e.g. for Discord/OBS).
 
-### [OPP-03] Dynamic Timer, Pomodoro & Stopwatch Key Tiles
+### [OPP-03] Dynamic Timer, Pomodoro & Stopwatch Key Tiles — built
 - **Concept**: Real-time animated LCD tiles counting down intervals or tracking elapsed time.
 - **Tiles**: Countdown Timer (with flashing/audio notification), Pomodoro (25m focus / 5m break with visual color shifts), Stopwatch (start/pause/split/reset).
 
-### [OPP-05] Model Context Protocol (MCP) Deck Server (`--mcp-deck`)
+### [OPP-05] Model Context Protocol (MCP) Deck Server (`--mcp-deck`) — built
 - **Concept**: Embedded Model Context Protocol (MCP) server over standard I/O (JSON-RPC), allowing AI agents (such as Antigravity, Claude, Cursor) to interact with the physical desk hardware.
 - **Tools**:
   - `notify(status, message)`: Lights up Base Station LED strip and shows alert.
   - `ask_physical(question, options[])`: Prompts user with choices displayed on LCD keys.
   - `read_controls()`: Reads current physical slider and knob positions.
 
-### [OPP-07] Automatic Profile Snapshots & Versioned Backups
+### [OPP-07] Automatic Profile Snapshots & Versioned Backups — built
 - **Concept**: Automated daily or pre-modification snapshots stored in `%APPDATA%\MasterHub\backups\`, enabling one-click profile recovery.
 
 ### Status of the opportunities (audit 2026-11-12)
@@ -124,12 +124,12 @@ Below are the remaining technical opportunities identified for future implementa
 | ID | Status | Notes from the audit | Suggested priority |
 | :--- | :--- | :--- | :--- |
 | OPP-02 Soundboard | ⚠️ built 2026-11-14 (T-14) | `ISoundboardService` + `SoundPlay` / `SoundStopAll` actions; Media Foundation decoding, one WASAPI mixer per device closed after 30 s of silence. Decoding is tested on generated files; **playback on a real device / virtual cable needs a manual test**. OGG (Vorbis) through NVorbis since 2026-12-23. | Medium |
-| OPP-03 Timer/Pomodoro/Stopwatch tiles | ⚠️ built 2026-11-14 (T-13) | `ITimerService` (monotonic clock, per profile + page + key), 500 ms tick only while something runs or blinks; end sound through T-14, optional progress ring since 2026-12-23. | Medium |
+| OPP-03 Timer/Pomodoro/Stopwatch tiles | ⚠️ built 2026-11-14 (T-13) | `ITimerService` (monotonic clock, per profile + page + key), 500 ms tick only while something runs or blinks; end sound through T-14, optional progress ring since 2026-12-23, clock face on the key and time left on the dial since 2026-12-24. | Medium |
 | OPP-05 MCP deck server | ⚠️ built 2026-12-19 (T-26, T-19) | `masterhub-cli --mcp-deck` with `notify`, `show_status`, `ask_physical`, `read_controls`; not tried on a real dial. | Low |
 | OPP-07 Profile snapshots | ✅ done 2026-11-13 (T-02) | Daily + before-delete/import/restore/migration snapshots (newest 30), restore with confirmation, corrupt files quarantined as `*.corrupt-<time>`, `SchemaVersion` + migration chain, optional mirror folder, Settings → Backups card. | – |
 
 **Mapping to tasks** ([§3.1](#31-feature-backlog)): OPP-02 → **T-14** · OPP-03 → **T-13** · OPP-05 → **T-26** (needs **T-04**, T-19, T-24) · OPP-07 → **T-02** (+ **T-03** confirmations, schema version).
-Recommended order *(replaces §5.4's list)*: **T-35, T-02, T-03, T-36, T-01, T-04, T-05, T-06, T-16, T-11, T-18** (all P1), then the P2 tasks. Rationale: T-02/T-03/T-35 protect user data and hardware; T-01 makes a README claim true; T-04 unblocks CLI/MCP/app contract; T-05/T-06 are the biggest editing-UX gaps.
+Order in which they were built *(history)*: **T-35, T-02, T-03, T-36, T-01, T-04, T-05, T-06, T-16, T-11, T-18** (all P1), then the P2 tasks. Rationale: T-02/T-03/T-35 protect user data and hardware; T-01 makes a README claim true; T-04 unblocks CLI/MCP/app contract; T-05/T-06 are the biggest editing-UX gaps.
 
 ### 3.1. Feature backlog
 
@@ -137,38 +137,38 @@ Priority: **P1** high value / unblocks others, **P2** good value, **P3** nice to
 
 | ID | Feature | Priority | Size | Needs hardware test | Status |
 | :-- | :-- | :-: | :-: | :-: | :-- |
-| T-35 | Firmware-wedge guard, init handshake, hand-back ordering | P1 | S | yes | Partly done |
+| T-35 | Firmware-wedge guard, init handshake, hand-back ordering | P1 | S | yes | Built, with a button that restarts a stuck module. Not checked on a deck |
 | T-02 | Profile backups, corrupt-file quarantine, schema version | P1 | M | – | Done |
 | T-03 | In-app confirmations & hold-to-confirm | P1 | S | – | Done |
 | T-36 | Installed apps & games catalog (Start menu, Store, Steam/Epic/GOG) | P2 | M | – | Done |
-| T-01 | Wire Smart Profiles (auto-switch per app) | P1 | M | – | Partly done |
-| T-04 | Local deck API (loopback HTTP + token) | P1 | M | – | Partly done |
-| T-05 | Press / Hold / Double-press as separate bindings per control | P1 | M | – | Partly done |
+| T-01 | Wire Smart Profiles (auto-switch per app) | P1 | M | – | Done |
+| T-04 | Local deck API (loopback HTTP + token) | P1 | M | – | Done |
+| T-05 | Press / Hold / Double-press as separate bindings per control | P1 | M | – | Done |
 | T-06 | Key editing ergonomics (drag/swap, copy/paste, undo, paste look) | P1 | M | – | Done |
 | T-16 | Audio output device switching ("Switch with") | P1 | S | – | Done |
-| T-11 | Live Value action / status board | P1 | M | – | Partly done |
-| T-18 | LED effect modes, profile edge light, status lights, LED rate limiter | P1 | M | yes | Partly done |
+| T-11 | Live Value action / status board | P1 | M | – | Built; the value and the clock on the dial were not checked on a real dial |
+| T-18 | LED effect modes, profile edge light, status lights, LED rate limiter | P1 | M | yes | Built, not checked on a deck |
 | T-07 | Action-result feedback (red corner on failed press) | P2 | S | – | Done |
 | T-09 | Shareable profile package (`.mhdeck`) with images | P2 | M | – | Done |
-| T-10 | Ready-made profiles, game presets, "For games" send mode | P2 | M | – | Partly done |
-| T-08 | Guided first-run tour + draft/trial mechanism | P2 | M | – | Partly done |
-| T-37 | Auto-made profiles for installed apps/games + nudges (opt-in) | P3 | M | – | Partly done |
-| T-12 | Conditional looks ("When" rules) + label tokens | P2 | M | – | Partly done |
-| T-13 | Timer / Pomodoro / Stopwatch keys (OPP-03) | P2 | M | – | Partly done |
-| T-14 | Built-in soundboard (OPP-02) | P2 | M | – | Partly done |
-| T-19 | Dial notification / status / question layer | P2 | M | yes | Partly done |
-| T-24 | CLI client | P2 | S | – | Partly done |
-| T-25 | Custom-app status contract + Claude Code status keys | P2 | M | – | Partly done |
-| T-26 | MCP servers (`--mcp`, `--mcp-deck`) (OPP-05) | P2 | M | – | Partly done |
-| T-29 | Diagnostics page, module test, redacted report | P2 | M | yes | Partly done |
-| T-30 | Send-pipeline performance (dedupe, coalescing, LED scheduler) | P2 | M | yes | Partly done |
-| T-21 | Key look editor upgrade (icon library, styles, badges, motion) | P2 | L | – | Partly done |
+| T-10 | Ready-made profiles, game presets, "For games" send mode | P2 | M | – | Partly done. Missing: shortcut sets for Photoshop, Premiere, Lightroom and Blender |
+| T-08 | Guided first-run tour + draft/trial mechanism | P2 | M | – | Built. Missing: suggestions for creative programs without a shortcut set (see T-10) |
+| T-37 | Auto-made profiles for installed apps/games + nudges (opt-in) | P3 | M | – | Built. Missing: the same shortcut sets as in T-10 |
+| T-12 | Conditional looks ("When" rules) + label tokens | P2 | M | – | Done |
+| T-13 | Timer / Pomodoro / Stopwatch keys (OPP-03) | P2 | M | – | Built; the clock face on the dial was not checked on a real dial |
+| T-14 | Built-in soundboard (OPP-02) | P2 | M | – | Built, not checked with a real sound device or a virtual cable |
+| T-19 | Dial notification / status / question layer | P2 | M | yes | Built, not checked on a deck |
+| T-24 | CLI client | P2 | S | – | Done |
+| T-25 | Custom-app status contract + Claude Code status keys | P2 | M | – | Done (apps push their state; MasterHub does not ask them) |
+| T-26 | MCP servers (`--mcp`, `--mcp-deck`) (OPP-05) | P2 | M | – | Done |
+| T-29 | Diagnostics page, module test, redacted report | P2 | M | yes | Built, not checked on a deck. Missing: reading the firmware version and other device data |
+| T-30 | Send-pipeline performance (dedupe, coalescing, LED scheduler) | P2 | M | yes | Overlapping picture writes are built and off by default (P-07); they wait for a measurement on a deck (Diagnostics → Sending pictures). The search for modules no longer uses WMI (P-08). Missing: device-change events, only if that measurement shows they are worth it |
+| T-21 | Key look editor upgrade (icon library, styles, badges, motion) | P2 | L | – | Partly done. Missing: a second icon set (games) |
 | T-33 | Repo hygiene (CHANGELOG, PRIVACY, SECURITY, NOTICE, CI) | P2 | S | – | Done |
-| T-17 | Small actions (deck brightness, seek, type-text, app-in-front volume) | P3 | S | – | Partly done |
+| T-17 | Small actions (deck brightness, seek, type-text, app-in-front volume) | P3 | S | – | Done, except seeking through the Windows media session (not planned) |
 | T-31 | Stream Deck host extras | P3 | M | – | Done |
-| T-32 | Update checker + What's new | P3 | S | – | Partly done |
-| T-23 | Living deck (animated scene behind the keys) | P3 | L | yes | Partly done |
-| T-34 | Small-improvements grab-bag (independent items) | P3 | S | – | Partly done |
+| T-32 | Update checker + What's new | P3 | S | – | Built, with a way back to an earlier version (a backup and the list of releases). Installing updates needs signed releases |
+| T-23 | Living deck (animated scene behind the keys) | P3 | L | yes | Built, not checked on a deck: 7 scenes, speed by CPU load, colour of the album cover, own presets, a 20-second trial |
+| T-34 | Small-improvements grab-bag (independent items) | P3 | S | – | Partly done. Missing: releasing the window in the tray. The colour flash on a key press is built (off by default) and not checked on a deck |
 
 ---
 
@@ -242,15 +242,15 @@ How each integration was checked: **mock** = the real client class talks to a lo
 | Home Assistant | ✅ works (fixed F-33) | mock REST + WebSocket: auth, entities, `state_changed`, service calls, reconnect | HTTPS/`wss` and sub-path installs untested |
 | VLC | ✅ works | mock HTTP: Basic auth with empty user, status JSON, `pl_*`/`fullscreen` commands | Fallback hotkeys (`F`, media keys) act on whatever window has focus |
 | Streamlabs Desktop | ✅ works over WebSocket | mock JSON-RPC: auth, scenes, `makeSceneActive`, `sceneSwitched` event | Named-pipe path not tested |
-| Twitch | ⚠️ fixed (F-28/F-29) | fake HTTP (Helix: chat settings, clear, clips, channel resolution), IRC parsing | IRC login/chat and Helix scopes need a **live** run. Token needs: `chat:read chat:edit clips:edit channel:manage:broadcast channel:manage:raids channel:edit:commercial moderator:manage:chat_settings moderator:manage:chat_messages moderator:manage:shield_mode` |
-| Kick | ⚠️ limited (F-30) | fake HTTP | No public API for chat modes / clear chat / clips → those keys now report failure. Pusher chat feed relies on the unofficial `kick.com/api/v2/channels/{slug}` (Cloudflare may block it) |
-| YouTube | ✅ works (fixed F-32) | fake HTTP: discovery, caching, end of stream, API errors | Keyless HTML scraping fallback is inherently fragile |
-| Discord | ⚠️ partly (F-31) | IPC framing tests; code review of mute/deafen/voice-channel RPC (`SET_VOICE_SETTINGS`, `SELECT_VOICE_CHANNEL`, `AUTHORIZE`/`AUTHENTICATE`) | RPC flow not run against a real client (a test would touch the user's Discord); PTT is emulated with mute |
+| Twitch | ⚠️ fixed (F-28/F-29) | fake HTTP (Helix: chat settings, clear, clips, channel resolution), mock chat server (login, refused login, room state, messages, ping) | IRC login/chat and Helix scopes need a **live** run. Token needs: `chat:read chat:edit clips:edit channel:manage:broadcast channel:manage:raids channel:edit:commercial channel:manage:ads moderator:manage:chat_settings moderator:manage:chat_messages moderator:manage:shield_mode` |
+| Kick | ⚠️ limited (F-30) | fake HTTP (title, category, ads, sign-in with a real page on localhost, renewal) | Sign-in, title, category and ads need a **live** run. No public API for chat modes / clear chat / clips → those keys now report failure. Pusher chat feed relies on the unofficial `kick.com/api/v2/channels/{slug}` (Cloudflare may block it) |
+| YouTube | ✅ works (fixed F-32) | fake HTTP: discovery, caching, end of stream, API errors | Read live without a key on 2026-12-25; the page can change at any time. The API key way was not tried with a real key |
+| Discord | ⚠️ partly (F-31) | mock pipe: handshake, `AUTHENTICATE`, mute, push-to-talk, voice channels, refusals, events, ping, close; code review of `AUTHORIZE` | RPC flow not run against a real client; PTT is emulated with mute |
 | Microsoft Teams | ✅ by review | hotkey set matches Teams defaults (Ctrl+Shift+M/O/K/H) | Needs the meeting window; **live** |
-| Spotify | ⚠️ review | PKCE flow, endpoints/scopes reviewed; added `state` (F-06) and 429/401 handling | Not run against Spotify; Developer-mode app + Premium required for playback control |
-| Voicemod | ⚠️ review | action names and port list match Control API 1.0.0 | Hard-coded fallback voice list may not match real voice ids |
-| JetKVM | ⚠️ review | `/auth/login-local`, `/webrtc/signaling/client`, `setATXPowerAction`/`getATXState` match the device API | Needs a device; TLS validation disabled (B-01) |
-| Razer / Wooting | ⚠️ review | Razer 90-byte report layout, XOR CRC and DPI/battery commands match openrazer; Wooting report magic/usage pages match | Needs hardware |
+| Spotify | ⚠️ partly | fake HTTP: playback state, token renewal, 401/429, media-key fallback, links; the sign-in itself by review | Not run against Spotify; Developer-mode app + Premium required for playback control |
+| Voicemod | ⚠️ fixed | mock WebSocket: registration, refusal, voices, sounds, state events, reconnect; names and ports match Control API 1.0.0 | Hard-coded fallback voice list may not match real voice ids |
+| JetKVM | ⚠️ partly | mock device with a real WebRTC channel on loopback: sign-in, both ways of signaling, power state, power buttons, refusals | Needs a device |
+| Razer / Wooting | 🧪 | Razer 90-byte report layout, XOR CRC and DPI/battery commands match openrazer; Wooting report magic/usage pages match. Rewritten on `IHidDevices` on 2026-12-25 and tested on made-up devices (`PeripheralTests`) | Needs hardware |
 | Windows Media (GSMTC) | ❔ not verified | – | WinRT session API; **live** |
 | Stream Deck host | ⚠️ partly | install (zip-slip), Origin filter, manifest handling tested | Plugins in headless Edge/Node need a **live** run (verify the Origin filter) |
 
@@ -268,22 +268,22 @@ How each integration was checked: **mock** = the real client class talks to a lo
 - **B-07 Conditional action "simple format"** (`target?ifTrue:ifFalse`) breaks when a parameter contains `:` or `?` (e.g. URLs). The JSON format is unaffected; deprecate the simple format or escape it. — ✅ fixed 2026-12-19.
 - **B-08 `PasteText` overwrites the user's clipboard** without restoring it. — ✅ fixed 2026-12-19.
 - **B-09 ✅ fixed 2026-11-13 (T-02)** – unreadable files are quarantined, never overwritten; backups exist. Was: unreadable files are skipped or overwritten silently (see OPP-07).
-- **B-10 Un-disposed resources**: `CancellationTokenSource` fields (`HomeAssistantService._wsCts`, `YouTubeService._pollingCts`, `StreamDeckWebSocketServer._cts`), `Process` objects in `StreamDeckPluginHost`, `EventWaitHandle` in `HardwareWatchdog`; a per-call `HttpClient` in `DiscordService` (use a shared instance). — ✅ partly fixed 2026-12-19 (the Discord HttpClient).
+- **B-10 Un-disposed resources**: `CancellationTokenSource` fields (`HomeAssistantService._wsCts`, `YouTubeService._pollingCts`, `StreamDeckWebSocketServer._cts`), `Process` objects in `StreamDeckPluginHost`, `EventWaitHandle` in `HardwareWatchdog`; a per-call `HttpClient` in `DiscordService` (use a shared instance). — ✅ mostly fixed: the Discord `HttpClient`, the token sources of Home Assistant and YouTube. Left: `StreamDeckWebSocketServer._cts` and `LocalApiServer._cts` are cancelled but not disposed (one small object per start).
 - **B-11 Sync-over-async / blocking I/O in async paths** (analyzer CA1849: plugin install, catalog item download, `StreamDeckPluginHost` runner start). — ✅ fixed 2026-12-20.
 - **B-12 Shutdown path uses `GetAwaiter().GetResult()` on the UI thread** (`App.ShutdownHardware`): fine today, fragile if a plugin-host `await` ever captures the UI context. — ✅ fixed 2026-12-20 (runs on the pool, five second limit).
 
-- **B-13 ✅ fixed 2026-11-13 (T-01)** – rules are fed to the service, `SetWinEventHook` + 250 ms safety net (no hook without enabled rules), Auto-switch toggle (page + tray), Link-app picker; open: "call profile", recently-seen apps. Was: register rules in the profile model, call `UpdateRules`, handle `AutoSwitchProfileRequested`, add a Profiles-page UI. The service polls every 500 ms with `Process.GetProcessById`; when wiring it, prefer `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)` (event-driven, zero idle cost) and stop polling when there are no enabled rules. the hook alone misses some activations (Chrome), so add a cheap 250 ms `GetForegroundWindow()` comparison. **README currently advertises this feature as working** (§"Smart Profiles") — fix the README or finish the feature. → **T-01**.
+- **B-13 ✅ fixed 2026-11-13 (T-01)** – rules are fed to the service, `SetWinEventHook` + 250 ms safety net (no hook without enabled rules), Auto-switch toggle (page + tray), Link-app picker; the profile for calls and the recently seen apps were added later. Was: register rules in the profile model, call `UpdateRules`, handle `AutoSwitchProfileRequested`, add a Profiles-page UI. The service polls every 500 ms with `Process.GetProcessById`; when wiring it, prefer `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)` (event-driven, zero idle cost) and stop polling when there are no enabled rules. the hook alone misses some activations (Chrome), so add a cheap 250 ms `GetForegroundWindow()` comparison. (At that time the README already advertised the feature.) → **T-01**.
 
 *The items below came from a source review (2026-11-13). They are hypotheses about **our** code until checked: each names what to verify. Hardware numbers were measured on a single deck.*
 - **B-14 ✅ guard + handshake done 2026-11-13 (T-35)** – `ModuleSoftwareState` refuses feature reads on keys/dial outside software mode; handshake 600/200 ms, 3 attempts, `ModuleUnresponsive` event; hand-back under the picture lock (`Release`). Exit-behaviour setting added 2026-12-23. Open: `pnputil` module restart, hardware smoke test. Original finding: *reading any feature report on keys or dial in hardware mode wedges the module until power-cycled* (firmware bug, verified 2026-10-09). **Not exposed today** (we read features only from the Faders module: `GetSliderValues`), but `MasterHubDeviceHandle.GetFeatureReport` has no software-mode guard, so serial/diagnostic reads (T-29) would expose us. Also adopt an init handshake (software mode twice, 600 ms settle, confirm by firmware read, 3 attempts) and an "unresponsive module" state. → **T-35**.
 - **B-15 Unclean exit.** The firmware has no watchdog: after a crash keys/dial show the last picture forever (seen frozen overnight). `HardwareWatchdog` extinguishes, but there is no automatic restart (capped, e.g. 3 in 10 min), no in-app crash report, no shutdown-in-progress check, and no verification that hand-back never races an in-flight picture write (a picture sent during hand-back left the dial refusing commands at the next start). → **T-35**.
 - **B-16 ✅ rate limiter built 2026-11-13 (T-18)** – `LedCommandScheduler` (own thread, coalescing, diffs, ≥ 40 ms per knobs/faders module, base exempt, stale music commands dropped); all live LED setters of `MasterHubManager` go through it; **needs the hardware smoke test** (see HARDWARE_PROTOCOL.md). Original finding: the faders **dropped off the USB bus at 50 LED updates/s**; the safe approach is to space knob/fader sends ≥ 40 ms, send LED batches as diffs on a thread of their own, and never pass the `persist/save` byte for live updates (ours passes `false` everywhere — keep it). Check every high-frequency LED caller (fader LED colour follows, rainbow, future music lights). → **T-18**.
-- **B-17 Panoramic key slicing may be misaligned.** We cut 72×72 tiles with a uniform pitch of 102×100 px from 0 (`ButtonImageRenderer.Panoramic.cs`); the deck's real windows, measured with a camera, are at x = 5/104/203/303/402, y = 1/101/199. Up to ~6 px difference. Verify on hardware (whole-panel `0x02 0x35` vs. 15 tiles) before building more on slicing. → **T-23 / T-34 #17**.
+- **B-17 Panoramic key slicing may be misaligned.** We cut 72×72 tiles with a uniform pitch of 102×100 px from 0 (`ButtonImageRenderer.Panoramic.cs`); the deck's real windows, measured with a camera, are at x = 5/104/203/303/402, y = 1/101/199. Up to ~6 px difference. Verify on hardware before building more on slicing: Diagnostics → Keys → Check key positions shows both (whole-panel `0x02 0x35` vs. 15 tiles). The numbers are in `KeyLayout` only. → **T-23 / T-34 #17**.
 - **B-18 User pictures are stored as picked file paths** (`ImagePath`, `ActiveImagePath`, `CustomIconPath`, panoramic path): a moved/deleted file blanks a key and exported profiles lose their pictures. Copying every picked file into app data under a content-hash name fixes this. → **T-09**.
 - **B-19 ✅ verified 2026-11-13 (T-16)** – `WindowsAudioService` resolves the default endpoint on every call (a test guards that nobody adds a cache). Original finding: a volume knob kept controlling the speakers after switching to headphones because only the *old* endpoint was checked. Verify `WindowsAudioService` re-resolves by *device id*. → **T-16**.
 - **B-21 ✅ fixed 2026-11-14 – switching profiles overwrote the new profile's keys.** `CanvasViewModel.ApplyProfile` saved the canvas into `GetActiveProfile()`, which after `SetActiveProfile` is already the *new* profile: B's keys on disk were replaced by A's (a later edit healed it; closing the app first lost B's keys). The canvas now remembers which profile it shows (`_loadedProfileId`) and saves there. Found while building T-08; regression tests in `PageNavigationTests`.
 - **B-22 ✅ fixed 2026-11-14 – "add page" right after an edit dropped the edit.** `AddNewPage` read the profile before saving the canvas, and `GetAllProfiles()` returns a fresh copy from disk, so the stale copy overwrote the just-saved keys (only the 300 ms auto-save delay hid it).
-- **B-20 No change detection / pipelining in the picture send path.** `MasterHubManager.SetKeyImage` writes every call; `WriteOutputReport` waits for each 320-byte report. See P-07/P-09. → **T-30**. — ✅ change detection done (keys 2026-11-14, dial 2026-12-20); pipelined writes (P-07) still open, they need a measurement on the device.
+- **B-20 No change detection / pipelining in the picture send path.** `MasterHubManager.SetKeyImage` writes every call; `WriteOutputReport` waits for each 320-byte report. See P-07/P-09. → **T-30**. — ✅ change detection done (keys 2026-11-14, dial 2026-12-20); pipelined writes (P-07) are built, off by default, and need a measurement on the device.
 
 ### 5.1a. Performance backlog (measure first)
 - **P-01 Software rendering for the main window**: `Win32PlatformOptions.RenderingMode = Software` normally saves tens of MB (no ANGLE/D3D context) for a mostly static UI. Not applied because it needs a before/after check on a real GUI run (the guardrail forbids launching the exe in agent sessions) – try with a `--software-rendering` switch and compare Task Manager *private bytes*.
@@ -292,15 +292,15 @@ How each integration was checked: **mock** = the real client class talks to a lo
 - **P-04 Per-key animation timers** (≤ 15 timers at up to 60 Hz) could share one scheduler thread.
 - **P-05 EcoQoS in tray** (`PROCESS_POWER_THROTTLING`): deliberately **not** done – tray mode is exactly when the user presses deck keys, and E-core scheduling would add latency.
 - **P-06 ReadyToRun / trimming** for release publishing (lower start-up JIT CPU); startup-only gain.
-- **P-07 Pipelined picture writes** *(measured on one deck)*: 8 overlapped writes in flight on a separate `FILE_FLAG_OVERLAPPED` handle took a 40 KB picture from **33.6–109.6 ms / 4.2–6.2 ms CPU** to **21.7–28.2 ms / 2.2–2.5 ms CPU**; chunks of one picture must also go back-to-back under one lock (releasing it between chunks made a 33 KB panel take 3.3 s). Needs a before/after on our hardware; keep a switch to disable it. → T-30.
-- **P-08 Device-change notification instead of a timer.** One HID enumeration cost ≈ 150 ms CPU, so rescan only after a `CM_Register_Notification` event for `GUID_DEVINTERFACE_HID` (then 1 s for 10 s, 15 s safety net). We rescan every 2 s (`MasterHubManager.HotPlugBackgroundLoop`, via SetupAPI — **measure `SyncConnectedDevices` first**, our cost may be far lower). → T-30.
+- **P-07 Pipelined picture writes** *(measured on one deck)*: 8 overlapped writes in flight on a separate `FILE_FLAG_OVERLAPPED` handle took a 40 KB picture from **33.6–109.6 ms / 4.2–6.2 ms CPU** to **21.7–28.2 ms / 2.2–2.5 ms CPU**; chunks of one picture must also go back-to-back under one lock (releasing it between chunks made a 33 KB panel take 3.3 s). **Built 2026-12-25, off by default:** `OverlappedWrites` (8 in flight, same handle, both locks held for the whole picture), switch and measurement on the Diagnostics page (`PictureSpeedTest`). Before / after on our deck: **not measured yet**. → T-30.
+- **P-08 Device-change notification instead of a timer.** One HID enumeration cost ≈ 150 ms CPU, so rescan only after a `CM_Register_Notification` event for `GUID_DEVINTERFACE_HID` (then 1 s for 10 s, 15 s safety net). We rescan every 2 s (`MasterHubManager.HotPlugBackgroundLoop`). **Measured 2026-12-25 without a deck:** the WMI question for the screen module took 113–124 ms (median, 30 runs), the same question to the device manager (`UsbInstances`, `CM_Get_Device_ID_List`) 0.3–0.4 ms and names the same 28 USB devices; WMI is gone from the search. What is left (HID through SetupAPI, opens every module for its serial) is shown by Diagnostics → Sending pictures; only if that is high is the notification worth building. → T-30.
 - **P-09 Send only what changed.** Keep the panel pixels per module and re-send only differing keys, pace moving panels ≥ 50 ms and the dial ≥ 36 ms (≈ 32 pictures/s measured), and log a 10-s perf line (`keys X/s sent of Y drawn, ms to draw/send, KB each, LEDs/s, engine busy %`). → T-30 / T-29.
 
 ### 5.2. Maintainability / tooling
-- **M-01 God classes** — *partly done (2026-11-12)*: the three ~4k-line files were split into `partial` classes by concern with no behaviour change (`ButtonImageRenderer` → 12 files, `CanvasViewModel` → 20 files incl. `ExecuteKeyAction` split into 20 per-category `TryExecute…Action` handlers, `KeyItemViewModel` → 11 files; largest part is now ~800 lines). **Still open**: `SystemMonitorService` (2.0k), `SettingsPageViewModel` (1.9k), `MasterHubManager` (1.8k), `StreamDeckPluginHost` (1.7k), `DiscordService` (1.3k); and the single 500-line method `ButtonImageRenderer.CreateCustomKeyJpeg` (`.KeyCompositor.cs`) should become a pipeline of small draw steps. `partial` only reorganises files — real decoupling (e.g. one `IKeyActionHandler` per category, one renderer class per tile family) is the next step.
-- **M-05 Remaining visual/i18n debt** (found in the UI audit, not fixed): (a) many `StatusMessage`/log strings in ViewModels are hard-coded Polish; (b) the type scale is fragmented (`FontSize` 8.5/9/9.5/10/10.5/11/11.5/12/13 …) – define 4–5 text classes and migrate views; (c) corner radii vary (1–34) – introduce `Radius*` tokens; (d) `Button` has no global default style (guard test only); (e) key inspector delete glyph renders monochrome (no `emoji` class); (f) no app icon (`/Assets` does not exist) for windows/taskbar; (g) inspectors/pages were rendered headless **without live data** – tile content, real keypad grid and overflow with long localised strings (de/fr/ja) still need a visual pass in the running app.
-- **M-02 Test coverage**: integration clients are covered against mocks (see §4.3; missing: Voicemod, Twitch IRC, Spotify, Discord pipe, JetKVM); pure `MasterHub.Core` logic and static UI integrity are covered, plus `tests/MasterHub.Avalonia.Tests` (headless Skia: every view creates/renders, button normal-vs-hover, control gallery; PNGs go to `%TEMP%\mh_shots` or `MH_SHOTS`). Missing: `MasterHubManager` with a fake HID transport, integration clients against local mock servers (OBS/Home Assistant/Spotify), ViewModel tests (Avalonia headless).
-- **M-03 CI**: add a GitHub Actions workflow (`build` + `test` on `windows-latest`).
+- **M-01 God classes** — *partly done (2026-11-12)*: the three ~4k-line files were split into `partial` classes by concern with no behaviour change (`ButtonImageRenderer` → 12 files, `CanvasViewModel` → 20 files incl. `ExecuteKeyAction` split into 20 per-category `TryExecute…Action` handlers, `KeyItemViewModel` → 11 files; largest part is now ~800 lines). **Still open**: `SystemMonitorService` (2.1k), `SettingsPageViewModel` (1.9k), `MasterHubManager` (1.9k), `StreamDeckPluginHost` (1.8k), `DiscordService` (1.3k). `ButtonImageRenderer.CreateCustomKeyJpeg` was split on 2026-12-24. `partial` only reorganises files — real decoupling (e.g. one `IKeyActionHandler` per category, one renderer class per tile family) is the next step.
+- **M-05 Remaining visual/i18n debt** (found in the UI audit, not fixed): (a) ✅ done 2026-12-24 – no Polish text outside the locale files, guarded by `PolishTextTests`; log lines are English; (b) the type scale is mostly 10.5 / 11 / 12 now, but still has 11 different values – define 4–5 text classes and migrate views; (c) 16 different corner radii – introduce `Radius*` tokens; (d) `Button` has no global default style (guard test only); (e) ✅ gone – the inspector no longer uses that glyph; (f) ✅ done 2026-12-24 – the app has its own icon (`AppIcon`); (g) inspectors/pages were rendered headless **without live data** – tile content, real keypad grid and overflow with long localised strings (de/fr/ja) still need a visual pass in the running app.
+- **M-02 Test coverage**: integration clients are covered against mocks (see §4.3); pure `MasterHub.Core` logic and static UI integrity are covered, plus `tests/MasterHub.Avalonia.Tests` (headless Skia: every view creates/renders, button normal-vs-hover, control gallery; PNGs go to `%TEMP%\mh_shots` or `MH_SHOTS`). The driver runs on fake modules made of pipes (`DeckConnectionTests`, `DeckStandbyTests`): connecting, hot-plug, a silent module, standby, pause, sleep of Windows, hand-back. Missing: `RazerService` and `WootingService` (they look for the device in the constructor).
+- **M-03 CI** — ✅ done: `.github/workflows/ci.yml` builds and tests on `windows-latest`, `release.yml` makes the release.
 - **M-04 Hot-path allocation**: `WriteOutputReport` zeroes the OVERLAPPED struct byte-by-byte on every write (use `Span.Clear`). — ✅ done 2026-12-19.
 
 ### 5.3. Needs a hardware / GUI smoke test (not verifiable in the audit)
@@ -308,4 +308,4 @@ How each integration was checked: **mock** = the real client class talks to a lo
 USB HID read/write on every module, panoramic stream timing (~11 ms), dock orientation switch, standby on lock/unlock, Stream Deck plugins in headless Edge/Chrome and Node (verify that the new `Origin` filter accepts the runner's origin), the Spotify login flow (new `state` parameter), plugin install from the catalog (HTTPS-only), and the memory/CPU figures from §1.
 
 ### 5.4. Planned features
-OPP-02, OPP-03, OPP-05 and OPP-07 above **plus 28 further tasks** (editing UX, live values, local API/CLI/MCP, LED effects, diagnostics, …) — all listed with priority, size and status in [§3.1](#31-feature-backlog). Use that order (see §3); the earlier order *OPP-07, OPP-02, OPP-03, OPP-05* still holds *within* the OPP items.
+What each task still lacks is in the Status column of [§3.1](#31-feature-backlog).

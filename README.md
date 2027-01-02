@@ -57,7 +57,7 @@ All modules connect magnetically to the MasterHub Base Dock and communicate via 
 - **Key Gestures**: Distinct triggers for Single Tap, Double Tap, Long Press, and Hold.
 
 ### 🎧 Windows Audio Mixer Subsystem (WASAPI / CoreAudio)
-- **Assign Any Fader**: Bind each of the 5 hardware sliders to **Master Volume**, **Microphone Input Level**, any running process/game (e.g., Spotify, Discord, Chrome, CS2), or one source in the mixer of OBS or Streamlabs Desktop. Knobs, rollers and the dial can turn such a source too.
+- **Assign Any Fader**: Bind each of the 5 hardware sliders to **Master Volume**, **Microphone Input Level**, any running process/game (e.g., Spotify, Discord, Chrome, CS2), one source in the mixer of OBS or Streamlabs Desktop, the microphone and output volume inside Discord, or the device Spotify plays on (Premium). Knobs, rollers and the dial can turn these too.
 - **Auto-Discovery of Audio Sessions**: Dynamic scanning of Windows audio endpoints to automatically populate active apps into dropdown selectors.
 - **Instant Mute Toggles**: Dedicated deck keys toggle system or app mute states instantly.
 
@@ -76,28 +76,30 @@ All modules connect magnetically to the MasterHub Base Dock and communicate via 
 - **Plugin Store & Browser**: Search, inspect, install, configure, and remove plugins directly within MasterHub Studio.
 
 ### 🔌 Third-Party Integrations & Streaming Suite
-- **Home Assistant**: Direct REST and live bidirectional WebSocket event-stream integration (Toggle lights, switches, triggers, sensors, and dial/roller light brightness).
-- **OBS Studio**: Direct WebSocket v5 integration (Record, Stream, Scene Switch, Source Mute, Replay Buffer, Studio Mode Toggle & Transitions), plus record pause, screenshot, source mute and visibility, scene collection, profile and filters.
+- **Names to choose from**: scenes, sources, filters, devices, playlists and voice channels come from the connected program, in a list with a search, wherever a key, a fader, a knob or the dial asks for one.
+- **Home Assistant**: Direct REST and live bidirectional WebSocket event-stream integration (Toggle lights, switches, triggers, sensors, and brightness, volume, blinds, fans, thermostats and numbers on faders, knobs, rollers and the dial).
+- **OBS Studio**: Direct WebSocket v5 integration (Record, Stream, Scene Switch, Source Mute, Replay Buffer, Studio Mode Toggle & Transitions), plus record pause, screenshot, source mute and visibility, scene collection, profile and filters. The keys show what OBS reports. Dropped frames, bitrate, time on air, recording time, FPS, processor load and free disk space can be live values with limits and colours, on a key or on the dial.
 - **Streamlabs Desktop**: JSON-RPC 2.0 via WebSocket port 59650 and Named Pipe `\\.\pipe\slobs`: scenes, stream, recording, replay buffer, studio mode, sources, mute and source volume on a fader or a knob.
-- **Twitch**: Helix API & chat client (Emote-Only, Slow Mode, Sub-Only, Clear Chat, Send Message, Clips, Markers, Raids, Commercials, Shield Mode, stream title and category). Sign in with a code (your own Client ID) or paste a token.
-- **Kick**: Pusher WebSocket & Kick API (Chat modes, clear chat, send messages, create clips).
-- **YouTube Live**: Official YouTube Data API v3 and keyless public scraping fallback for live status and concurrent viewer counter.
-- **Discord**: Discord Local IPC RPC integration for microphone mute, deafen, camera toggle, screen share (Go Live), Push-To-Talk, and voice channel join.
+- **Twitch**: Helix API & chat client (Emote-Only, Slow Mode, Sub-Only, Clear Chat, Send Message, Clips, Markers, Raids (with a countdown; a second press takes one back), Commercials (with a countdown), pushing the next ad back, Followers-Only, Shield Mode, stream title and category). Sign in with a code (your own Client ID) or paste a token.
+- **Kick**: chat over Pusher WebSocket and the public Kick API (send messages, stream title and category, ad breaks). Sign in with your own Kick app. Kick has no public API for chat modes, clearing the chat or clips, so those keys only say so.
+- **YouTube Live**: Official YouTube Data API v3 and keyless public scraping fallback for live status and concurrent viewer counter. The viewers of a Twitch, Kick or YouTube channel can also be a live value with limits and colours, on a key or on the dial.
+- **Discord**: Discord Local IPC RPC integration for microphone mute, deafen, camera toggle, screen share (Go Live), Push-To-Talk, and joining and leaving a voice channel.
 - **Microsoft Teams**: Desktop meeting controls (Mute, Camera, Raise Hand, Leave Meeting) with automatic window focus restoration.
-- **Spotify**: Web API playback control (Play/Pause, Next/Prev, Volume, Shuffle, Repeat, Like Track, Add to Queue, Play URI).
+- **Spotify**: Web API playback control (Play/Pause, Next/Prev, Volume, Shuffle, Repeat, Like Track, Add to Queue, Add to / Remove from Playlist, Play URI).
 - **Voicemod**: Official Control API 1.0.0 (WebSocket + REST) with real-time voice changer toggle, "Hear Myself" feedback, live voice switching with soundboard, background voice FX toggle, and microphone mute.
 - **JetKVM**: Remote KVM switching, mouse/keyboard forwarding, HDMI video toggle, ATX power short/long press, and hardware reset.
 - **VLC Media Player**: HTTP remote control (Play, Pause, Stop, Volume, Next/Prev, Fullscreen).
-- **Windows Media (GSMTC)**: Universal Now Playing engine extracting track title, artist, album, and artwork from Spotify, YouTube, VLC, and system media players without requiring API keys.
+- **Now playing**: title and artist from the windows of Spotify, VLC and YouTube in a browser, without API keys. The living deck can take the colour of the cover from the media controls of Windows.
 
 ### 🖥️ Multi-Engine Hardware Telemetry & System Utilities
 - **Direct GPU Telemetry**: DXGI (`dxgi.dll`) enumerates all physical GPUs; NVML (`nvml.dll`) extracts NVIDIA GeForce/RTX core temp and GPU load; AMD ADL2 (`atiadlxx.dll`) queries AMD Radeon and AMD Ryzen SoC/CPU metrics.
 - **Real-Time Gaming FPS Counter**: RTSS Shared Memory (`RTSSSharedMemoryV2`) coupled with 3D foreground process detection for accurate gaming FPS (strictly 0 FPS on desktop).
 - **System Counters**: Win32 PDH (`pdh.dll`) for CPU utility, PhysicalDisk read/write MB/s, and GPU 3D engine load; `GlobalMemoryStatusEx` for RAM and `NetworkInterface` for network speed.
+- **On keys and on the dial**: load, temperatures, memory, network, disks and FPS can be live values with a ring, limits and colours.
 - **LibreHardwareMonitor Fallback**: HTTP JSON reader (`http://127.0.0.1:8085/data.json`) for local hardware monitor servers.
 - **Windows High-Res Icon Extractor**: Direct Win32 extraction (`SHDefExtractIconW`) pulling crisp, native 256×256 app icons for shortcuts without blurry scaling.
 - **Cooler Master Profile Importer**: Seamless import and parsing of official MasterHub `.mhz` profiles, buttons, faders, knobs, and media assets.
-- **Living Deck**: a moving scene behind the keys (aurora, rain, snow, fireflies, embers, waves, stars) with your colour, speed and density; a press sends a ripple over it, and the lights can follow its colour.
+- **Living Deck**: a moving scene behind the keys (aurora, rain, snow, fireflies, embers, waves, stars) with your colour, speed and density; a press sends a ripple over it, and the lights can follow its colour. It can speed up with the processor load, take the colour of the album cover, be tried for 20 seconds and be saved as your own preset.
 - **Panoramic Wallpaper Engine**: Seamless 480×272 panoramic imagery sliced and streamed across Key Deck 15 LCDs via hardware command `0x02 0x35`.
 
 ### 🗔 Windows Desktop & Workflow Productivity
@@ -107,23 +109,23 @@ All modules connect magnetically to the MasterHub Base Dock and communicate via 
 - **Multi-Actions & Conditionals**: Execute complex sequential macro chains with delays or evaluate runtime conditional rules (IF process running THEN action ELSE action).
 
 ### 🐍 Direct Hardware Device Drivers
-- **Universal Razer Mouse HID**: Direct sensor control via 90-byte Feature Reports. Change DPI stages (400–30,000 DPI), Polling Rate (125–8000 Hz), active onboard profiles (1..5), and read real-time battery status.
+- **Universal Razer Mouse HID**: Direct sensor control via 90-byte Feature Reports. Change DPI stages (400–30,000 DPI), Polling Rate (125–8000 Hz), and show the battery of a wireless mouse on a key or the dial.
 - **Wooting Analog Keyboard Driver**: Direct ARM V3 HID control (`UsagePage = 0x1337 / 0xFF55, Usage = 0x0001`). Switch between Digital Mode and Analog Profiles 1–3 (Rapid Trigger, Tachyon Mode, custom actuation).
 
 ### 🎯 Smart Profiles & Workspace Management
 - **App-Aware Auto-Switching**: MasterHub detects the active foreground application and automatically activates matching profiles (e.g., automatically switches to Premiere profile when video editing, CS2 profile when gaming, or OBS profile when streaming).
 - **Call Profile**: choose a profile the deck shows while a call app or a browser is using the microphone.
 - **Unlimited Custom Profiles**: Create, clone, rename, and export profiles with ease.
-- **Automatic Backups & Safe Loading**: daily snapshots plus one before every delete, import or restore (Settings → Backups, newest 30 kept, optional OneDrive/Dropbox mirror folder). Unreadable profile files are set aside as `*.corrupt-<time>` instead of being overwritten.
-- **Command line (`masterhub-cli.exe`)**: built next to `MasterHub.exe`; talks to the *running* app over the local API (never to the deck directly). `status`, `profiles` (`*` active, `^` Home), `profile <name or id>` (a name that fits two profiles is refused, never guessed), `key <1-15> --label … --color #rrggbb [--action NAME --param …] [--clear] [--page N] [--profile NAME]` (a key without `--action` keeps what it does; keys are numbered left to right, top to bottom), `lights <rainbow | color #rrggbb | profile | off>` (until another profile is applied), `doctor`, `notify` / `status-set` (a message on the dial), `ask "Deploy?" Yes No` (a question answered on the keys; prints the answer), and `--json` for `status` / `profiles`. Exit code 0 = done, 1 = not done with the reason printed; "MasterHub is not running" is exit 1 too. Example: a scheduled task that runs `masterhub-cli profile "Focus"`, or a build script that ends with `masterhub-cli key 15 --label "Build OK" --color #00aa00`.
-- **AI assistants (MCP)**: `masterhub-cli --mcp` is a Model Context Protocol server: an assistant can read profiles, change keys, set the lights, show a message on the dial and ask you a question on the keys (`--mcp-deck` offers only these last tools). The limits (no arbitrary service calls, no scripts, closing things only on a hold) are enforced by the app, not by a prompt. See [docs/MCP.md](docs/MCP.md).
+- **Automatic Backups & Safe Loading**: daily snapshots plus one before every delete, import or restore (Settings → Backups, newest 30 kept, plus the last state of the three versions used before, optional OneDrive/Dropbox mirror folder). Unreadable profile files are set aside as `*.corrupt-<time>` instead of being overwritten.
+- **Command line (`masterhub-cli.exe`)**: built next to `MasterHub.exe`; talks to the *running* app over the local API (never to the deck directly). `status`, `profiles` (`*` active, `^` Home), `profile <name or id>` (a name that fits two profiles is refused, never guessed), `key <1-15> --label … --color #rrggbb [--icon lucide:NAME|emoji:X] [--action NAME --param …] [--clear] [--page N] [--profile NAME]` (a key without `--action` keeps what it does; keys are numbered left to right, top to bottom), `live <1-15> <weather CITY | web URL | calendar URL | ha ENTITY | mouse-battery | twitch-viewers | kick-viewers | youtube-viewers | obs WHAT>` (a value that keeps itself up to date), `timer <1-15> <countdown LENGTH | pomodoro | stopwatch>`, `when <1-15> <condition> --color #rrggbb` (how the key looks while something holds), `lights <rainbow | color #rrggbb | profile | off>` (until another profile is applied), `scene <aurora | rain | … | off> [--color --speed --density --ripples --lights --page N]` (the living deck, saved in the profile), `doctor`, `notify` / `status-set` (a message on the dial), `ask "Deploy?" Yes No` (a question answered on the keys; prints the answer), and `--json` for `status` / `profiles`. Exit code 0 = done, 1 = not done with the reason printed; "MasterHub is not running" is exit 1 too. Example: a scheduled task that runs `masterhub-cli profile "Focus"`, or a build script that ends with `masterhub-cli key 15 --label "Build OK" --color #00aa00`.
+- **AI assistants (MCP)**: `masterhub-cli --mcp` is a Model Context Protocol server: an assistant can read profiles, change keys and their icons, set the lights and the living deck, show a message on the dial and ask you a question on the keys (`--mcp-deck` offers only these last tools). The limits (no arbitrary service calls, no scripts, closing things only on a hold) are enforced by the app, not by a prompt. See [docs/MCP.md](docs/MCP.md).
 - **Claude Code on the deck**: `masterhub-cli --claude-hook` (called by Claude Code hooks) shows whether a session is working, waiting for you or done: a key can change colour/label with a "When" rule or the `{status}` token, and the edge light pulses orange when something waits for you. Only the session id, the project folder name, the event and the tool name of a permission are sent, never prompts or paths. Other apps can push the same six states with `POST /api/state`. See [docs/CLAUDE_CODE_HOOKS.md](docs/CLAUDE_CODE_HOOKS.md).
-- **Diagnostics**: a module test (colours only, nothing stored in the modules), self-checks of the PC (also in `masterhub-cli doctor`), the hardware events of the last hour, and a problem report without serial numbers, names or secrets that you read before you copy it.
+- **Diagnostics**: a module test (colours and test pictures only, nothing stored in the modules), a restart of a module that does not answer (Windows asks first), self-checks of the PC (also in `masterhub-cli doctor`), the hardware events of the last hour, and a problem report without serial numbers, names or secrets that you read before you copy it.
 - **Local API**: a loopback-only HTTP API (`127.0.0.1`, per-install bearer token) lets scripts read state, activate profiles and edit keys, faders, rollers, knobs and the dial; every write is validated all-or-nothing and snapshotted first.
 - **Setup Tour & Safe Previews**: on a new install the app offers a one-minute guided setup (one question, a look at your programs, a deck built from a ready-made profile). The result is a *draft*: it is shown on the deck and in the window without being saved, **the keys run nothing** (a press only says what it would do), and your own profile is never touched. Keep or drop each key, then *Keep* it as a profile or *Throw away*. A ready-made profile can also be tried for 20 seconds. A draft left by a crash is offered back at the next start. The tour can be run again from Settings.
 - **Assistant (opt-in)**: asked once, and **off until you say yes** (one switch in Settings turns all of it off). It makes *switched-off* profiles for programs it finds on this PC (OBS, Discord, Teams…) and for a game the first time it comes to the front, listed under "Ready for your apps" with a *Switch on* button; a profile you delete is never made again. It also counts how long each program is in front (one stretch counts at most 15 minutes) to suggest a profile for a program you use a lot, suggests a sketch when a new kind of module is connected for the first time and – only if you turn on press counting – points out a key that is never pressed. A suggestion only opens a preview you can keep or throw away, and each one is shown once. The numbers are kept in `usage.json` / `presses.json` next to your profiles, never sent anywhere, and can be deleted in Settings.
 - **Soundboard Keys**: a key plays a WAV, MP3, M4A, AAC, WMA, FLAC or OGG (Vorbis) file on the Windows default device or on any playback device, including a virtual audio cable that feeds Discord or OBS. Choose per key how a second press behaves (play/stop, restart, overlap) and the volume (up to 200 %). The audio output is opened by the first sound and closed again after 30 s of silence. Sound file paths are never exported with a profile.
-- **Timer, Pomodoro & Stopwatch Keys**: a key can count down, run Pomodoro work/break phases with colour shifts, or time with splits. Press starts or pauses, hold resets, double-press adds a minute (a split on a stopwatch). A knob, roller or the dial can set the minutes of a countdown. A line around the key can show the time left. A finished timer blinks red, timers keep running on other pages and profiles, and a small panel lists them with a Stop button.
+- **Timer, Pomodoro & Stopwatch Keys**: a key can count down, run Pomodoro work/break phases with colour shifts, or time with splits. Press starts or pauses, hold resets, double-press adds a minute (a split on a stopwatch). A knob, roller or the dial can set the minutes of a countdown. A line around the key can show the time left. A finished timer blinks red, timers keep running on other pages and profiles, and a small panel lists them with a Stop button. A ring or a clock face on the key, and the dial, can show the time left.
 - **Conditional Looks**: a key can change colours or label while a condition holds (CPU/RAM/GPU load or temperature, music playing, microphone or speakers muted, a program in front, time of day). Rules are layers, metric rules do not flicker around their limit, and labels accept tokens such as `{cpu}`, `{time}` or `{song}`. Nothing is sampled unless a key on screen uses it.
 - **Icon Library**: 2 359 searchable [Lucide](https://lucide.dev) icons in any colour become the key picture; pictures fill the whole LCD key.
 - **Several Keys at Once**: Ctrl + click, Shift + click or Ctrl+A, then copy, paste, clear or restyle them together (one undo step).
@@ -133,7 +135,7 @@ All modules connect magnetically to the MasterHub Base Dock and communicate via 
 
 ### 🔒 Security, Privacy & DPAPI Encryption
 - **100% Local & Private**: Zero cloud telemetry, zero remote tracking, zero analytics beacons.
-- **Windows DPAPI Encryption**: All sensitive tokens, passwords, and API keys (OBS, Twitch, Spotify, Discord, JetKVM, Voicemod, Streamlabs, YouTube) are encrypted on disk using **Windows DPAPI** (`ProtectedData.Protect` with app-level entropy) and stored with the `enc:v1:` prefix.
+- **Windows DPAPI Encryption**: All sensitive tokens, passwords, and API keys (OBS, Twitch, Kick, Spotify, Discord, JetKVM, Voicemod, Streamlabs, YouTube) are encrypted on disk using **Windows DPAPI** (`ProtectedData.Protect` with app-level entropy) and stored with the `enc:v1:` prefix.
 - **Hardware Safety Filter (`IsForbiddenReport`)**: Blocks hazardous opcodes (firmware updates, factory resets, tilt sensor decalibration `0x02 0x2F`, SPI flash writes).
 - **Safe Profile Export**: Exporting profiles automatically strips passwords and credentials to ensure safe sharing with the community.
 - **Clean Repository**: Profiles and settings reside in `%APPDATA%\MasterHub` and are strictly excluded from git tracking.
@@ -176,7 +178,7 @@ flowchart TD
         
         IMGR -->|72x72 Graphics Cache| RND["KeyRenderer & ButtonImageRenderer (SkiaSharp)"]
         IMGR -->|Dedicated ~15ms Thread| POLL["PollLoop (~66Hz Hardware Polling)"]
-        IMGR -->|Background PnP Loop| HOTPLUG["HotPlugBackgroundLoop (SetupDi / WMI)"]
+        IMGR -->|Background PnP Loop| HOTPLUG["HotPlugBackgroundLoop (SetupDi / CfgMgr)"]
         POLL -->|Direct Win32 HID Transport| NAT["MasterHubUsbTransport (Pure C#)"]
     end
 
@@ -223,6 +225,20 @@ Get the installer (`MasterHub-Setup-<version>.exe`, no administrator rights need
    dotnet run --project src/MasterHub.Avalonia
    ```
 
+5. Or try things out without a deck. The **test copy** runs next to the MasterHub you use, with a virtual deck (all six modules, the dial included) and its own data folder (`%APPDATA%\MasterHub Test`). It never opens a real module and leaves your profiles, the tray and autostart alone. What a key does (start a program, change the volume) still happens on your PC.
+   ```bash
+   dotnet run --project src/MasterHub.Avalonia -- --test-copy
+   ```
+   From a second terminal, with `masterhub-cli` (built from `src/MasterHub.Cli`):
+   ```bash
+   masterhub-cli virtual press 3            # also knob1-knob3 and dial; --ms 800 holds it
+   masterhub-cli virtual turn dial -4       # knob1-knob3, roller1, roller2 or dial
+   masterhub-cli virtual slide 2 75
+   masterhub-cli virtual screen deck.png    # what the keys and the dial show
+   masterhub-cli virtual off knobs          # take a module off; "on" puts it back
+   masterhub-cli --test-copy key 1 --label Hi   # any other command, for the test copy
+   ```
+
 ---
 
 ## 📖 Technical Documentation
@@ -259,7 +275,7 @@ Get the installer (`MasterHub-Setup-<version>.exe`, no administrator rights need
 - [x] Windows Virtual Desktops (Next, Prev, Create, Close) & Desktop Tools (Win+Tab, Win+D, Win+V)
 - [x] Mouse & keyboard macros (record, edit, bind to mouse side buttons / keys / deck keys; Synapse-style software macros)
 - [x] Rotational dial control for Volume, Wheel scroll, and Track skip
-- [x] Universal Razer mouse hardware driver (DPI stages, Polling Rate, Profiles, Battery)
+- [x] Universal Razer mouse hardware driver (DPI stages, Polling Rate, Battery)
 - [x] Native Wooting analog keyboard driver (ARM V3 HID, Profiles 0..3 switching)
 - [x] OBS Studio WebSocket v5 integration (Record, Stream, Scenes, Virtual Cam, Studio Mode)
 - [x] Streamlabs Desktop integration (JSON-RPC 2.0 via WebSocket 59650 and Named Pipe `slobs`)

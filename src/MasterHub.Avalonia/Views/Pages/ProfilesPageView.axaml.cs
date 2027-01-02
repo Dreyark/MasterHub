@@ -28,15 +28,15 @@ public partial class ProfilesPageView : UserControl
                 AllowMultiple = false,
                 FileTypeFilter = new[]
                 {
-                    new FilePickerFileType("Wszystkie profile (*.mhdeck, *.json, *.mhz)")
+                    new FilePickerFileType(LocalizationService.Instance.GetString("Pick_ProfileFiles"))
                     {
                         Patterns = new[] { "*.mhdeck", "*.json", "*.mhz" }
                     },
-                    new FilePickerFileType("Pakiety Cooler Master (*.mhz)")
+                    new FilePickerFileType(LocalizationService.Instance.GetString("Pick_ProfileMhz"))
                     {
                         Patterns = new[] { "*.mhz" }
                     },
-                    new FilePickerFileType("Profile MasterHub (*.json)")
+                    new FilePickerFileType(LocalizationService.Instance.GetString("Pick_ProfileJson"))
                     {
                         Patterns = new[] { "*.json" }
                     }

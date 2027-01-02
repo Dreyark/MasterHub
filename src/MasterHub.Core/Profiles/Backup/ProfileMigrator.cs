@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using MasterHub.Core.Localization;
 
 namespace MasterHub.Core.Profiles.Backup;
 
@@ -17,6 +19,9 @@ public interface IProfileMigration
 
     void Migrate(JsonObject profile);
 }
+
+/// <summary>A profile was made by a newer version of MasterHub. The message is for the user.</summary>
+public sealed class NewerProfileException() : InvalidOperationException(ServiceText.Of("ProfileFromNewerVersion"));
 
 /// <summary>Applies the <see cref="IProfileMigration"/> chain to a profile file read from disk.</summary>
 public sealed class ProfileMigrator
@@ -46,6 +51,29 @@ public sealed class ProfileMigrator
         if (profile.TryGetPropertyValue(VersionProperty, out var node) && node is JsonValue value && value.TryGetValue<int>(out int v) && v >= 1)
             return v;
         return 1;
+    }
+
+    /// <summary>The file was written by a newer version of the app, in a format this one does not know: parts of it would be lost.</summary>
+    public bool IsFromNewerApp(JsonObject profile) => ReadVersion(profile) > _targetVersion;
+
+    /// <summary>
+    /// Reads a profile that comes from outside (a file, a package): an old format is upgraded, a newer one is refused with a message for the
+    /// user instead of losing what this version does not know.
+    /// </summary>
+    /// <exception cref="JsonException">The text is not JSON, or its values have the wrong kind.</exception>
+    public ProfileModel? ReadImport(string json, JsonSerializerOptions options)
+    {
+        if (JsonNode.Parse(json) is not JsonObject profile) return null;
+        try
+        {
+            if (IsFromNewerApp(profile)) throw new NewerProfileException();
+            Apply(profile);
+        }
+        catch (ArgumentException ex)   // the same field twice: JsonObject only notices when it is asked
+        {
+            throw new JsonException(ex.Message, ex);
+        }
+        return profile.Deserialize<ProfileModel>(options);
     }
 
     public bool NeedsMigration(JsonObject profile) => ReadVersion(profile) < _targetVersion;

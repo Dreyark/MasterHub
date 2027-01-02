@@ -26,6 +26,8 @@ public interface IMasterHubManager : IDisposable
     bool IsPaused { get; }
     IReadOnlyList<string> UnresponsiveModules { get; }
     bool HandBackOnExit { get; set; }
+    /// <summary>Lets Windows restart one of <see cref="UnresponsiveModules"/>; only when the user asked for it (T-35 #7).</summary>
+    System.Threading.Tasks.Task<ModuleRestartResult> RestartModuleAsync(string displayName);
     void PauseDeck();
     void ResumeDeck();
 
@@ -85,6 +87,8 @@ public interface IMasterHubManager : IDisposable
     System.Threading.Tasks.Task<bool> SetDialImageAsync(byte[] imageBytes);
     void UpdateKeyDisplay(int keyIndex, bool isPressed);
     void SetKeyImage(int keyIndex, byte[] jpeg);
+    /// <summary>Shows a colour on one key for a moment, then what was there before (T-34 #18).</summary>
+    void FlashKey(int keyIndex, byte r, byte g, byte b);
     void SetPanoramicWallpaper(byte[] jpeg);
     System.Threading.Tasks.Task<bool> SetPanoramicWallpaperAsync(byte[] imageBytes);
     void InitializeKeypadDisplay();

@@ -19,6 +19,7 @@ public sealed partial class McpServer
             ["badge"] = Str("Up to 3 characters in the corner; \"\" takes it off."),
             ["badge_color"] = Str("#rrggbb"),
             ["motion"] = Choice("Slow animation of the key (not shown by preview_key). Four keys a page at most.", "none", "pulse", "shine", "glow"),
+            ["effect"] = Choice("Effect on the whole key. The tube of neon takes the colour of the frame, else of the text.", "none", "film", "glitch", "neon"),
             ["mirror"] = new JsonObject { ["type"] = "boolean", ["description"] = "Show the picture left-to-right reversed." }
         }
     };
@@ -52,6 +53,7 @@ public sealed partial class McpServer
             Badge = given["badge"]?.ToString(),   // a number is a badge too
             BadgeColor = given["badge_color"]?.ToString(),
             Motion = given["motion"]?.ToString(),
+            Effect = given["effect"]?.ToString(),
             Mirror = mirror
         };
     }

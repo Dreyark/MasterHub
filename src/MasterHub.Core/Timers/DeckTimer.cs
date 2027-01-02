@@ -67,6 +67,9 @@ public class TimerSettings
     /// <summary>A line around the key shows how much time is left (a stopwatch: the seconds of the current minute).</summary>
     public bool ShowRing { get; set; }
 
+    /// <summary>A clock face with the time left stands on the key in place of its title.</summary>
+    public bool ShowClock { get; set; }
+
     /// <summary>Brings every value into its allowed range (a profile edited by hand must not break a timer).</summary>
     public TimerSettings Normalize()
     {

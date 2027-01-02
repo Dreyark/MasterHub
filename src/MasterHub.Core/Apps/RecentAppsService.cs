@@ -53,7 +53,7 @@ public sealed class RecentAppsService : IRecentAppsService
     /// <param name="findExe">Looks the path of a running program up by its process name (tests give a fake).</param>
     public RecentAppsService(string? path = null, Func<DateTime>? now = null, Func<string, string?>? findExe = null)
     {
-        _path = path ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub", "apps.json");
+        _path = path ?? AppFolder.At("apps.json");
         _now = now ?? (() => DateTime.UtcNow);
         _findExe = findExe ?? FindRunningExe;
         _items = Load();

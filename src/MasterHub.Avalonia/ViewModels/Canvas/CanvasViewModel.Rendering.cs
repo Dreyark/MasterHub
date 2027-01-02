@@ -19,7 +19,6 @@ using MasterHub.Core.Integrations.Spotify;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
 using MasterHub.Core.Integrations.Twitch;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Models;
 using MasterHub.Core.Monitoring;
@@ -144,11 +143,14 @@ public partial class CanvasViewModel
                 : KeyItemViewModel.NotEmpty(FillTokens(state.Title)) ?? KeyItemViewModel.NotEmpty(FillTokens(key.CustomTitle))
                   ?? (state.Action == DeckActionType.None && statePicture == null ? (key.StateIndex % key.MultiState.States.Count + 1).ToString() : null);
             string? baseTitle = key.AppliedLook.Title ?? key.AppStatusTitle ?? key.TimerTitleOverride ?? (state == null ? FillTokens(key.LabelTitle) : stateTitle);
+            if (key.TimerClock != null) baseTitle = "";   // the clock face stands there
             string? baseSubtitle = key.AppliedLook.Subtitle ?? key.AppStatusSubtitle ?? KeyItemViewModel.NotEmpty(FillTokens(state?.Subtitle)) ?? FillTokens(key.GetEffectiveSubtitle());
             // a state without its own label looks like its action (icon and name)
             var drawnAction = state is { Action: not DeckActionType.None } ? state.Action : key.AssignedAction;
             string? activeTitle = FillTokens(key.ActiveCustomTitle);
             string? activeSubtitle = FillTokens(key.ActiveCustomSubtitle);
+            // nothing was set for the switched-on state: the key keeps its label (with a picture of its own, no text is meant)
+            if (string.IsNullOrEmpty(activeTitle) && string.IsNullOrEmpty(activeSubtitle) && !key.HasActiveImage) activeTitle = activeSubtitle = null;
 
             string? effectiveTitle = isStateActive
                 ? (!string.IsNullOrEmpty(activeTitle) ? activeTitle : baseTitle)
@@ -235,7 +237,7 @@ public partial class CanvasViewModel
             {
                 jpeg = RenderCustom();
             }
-            if (key.TimerRing is { } ring) jpeg = ButtonImageRenderer.WithTimerRing(jpeg, ring, key.RenderTextColorHex);   // T-13
+            jpeg = WithTimerMarks(jpeg, key);   // T-13
 
             if (IsPanelComposed && _panorama != null)
             {

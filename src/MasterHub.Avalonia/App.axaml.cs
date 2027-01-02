@@ -39,6 +39,7 @@ public partial class App : Application
     {
         var services = new ServiceCollection();
         ConfigureServices(services);
+        if (TestCopy.IsOn) ConfigureTestCopy(services);
         Services = services.BuildServiceProvider();
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)

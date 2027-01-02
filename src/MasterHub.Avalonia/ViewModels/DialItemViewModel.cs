@@ -20,13 +20,12 @@ public partial class DialItemViewModel : ObservableObject, IDisposable
     private bool _isSelected;
     private bool _isActivityActive;
     private bool _isPressed;
-    private RollerActionType _rotateAction = RollerActionType.MasterVolume;
-    private DeckActionType _pressAction = DeckActionType.MasterMute;
+    private RollerActionType _rotateAction = RollerActionType.None;
+    private DeckActionType _pressAction = DeckActionType.None;
     private string _pressActionParameter = "";
     private byte _brightness = 100;
     private string _colorHex = "#00E5A3";
     private string? _imagePath;
-    private string _displayWidget = "Image";
     private readonly Action<string> _onLanguageChanged;
 
     public string Name => LocalizationService.Instance.GetString("Dial_Title", "Pokrętło Dial IPS");
@@ -114,6 +113,7 @@ public partial class DialItemViewModel : ObservableObject, IDisposable
             if (SetField(ref _rotateModes, value ?? ""))
             {
                 ModeIndex = 0;
+                OnPropertyChanged(nameof(NeedsTurnJob));
                 ActionChangedCallback?.Invoke(this);
             }
         }
@@ -122,8 +122,11 @@ public partial class DialItemViewModel : ObservableObject, IDisposable
     /// <summary>T-17 i: the inspector shows the modes field only for a "Modes" control.</summary>
     public bool IsModesAction => RotateAction == RollerActionType.Modes;
 
-    /// <summary>The turn moves a source of a mixer: the inspector asks for its name (kept in <see cref="RotateModes"/>).</summary>
-    public bool IsSourceAction => RotateAction.NeedsSource();
+    /// <summary>The turn moves a source of a mixer or a device of Home Assistant: the inspector asks for its name (kept in <see cref="RotateModes"/>).</summary>
+    public bool IsSourceAction => RotateAction.TakesName();
+
+    public string SourceNameLabel => RollerNames.NameLabel(RotateAction);
+    public string SourceNameHint => RollerNames.NameHint(RotateAction);
 
     /// <summary>The mode in use (not saved: a restart begins with the first mode).</summary>
     public int ModeIndex { get; set; }
@@ -133,7 +136,7 @@ public partial class DialItemViewModel : ObservableObject, IDisposable
         get => _rotateAction;
         set
         {
-            bool otherParameter = value.NeedsSource() != _rotateAction.NeedsSource();
+            bool otherParameter = value.HasOtherParameter(_rotateAction);
             if (SetField(ref _rotateAction, value))
             {
                 if (otherParameter)   // a list of modes is no name of a source, and the other way round
@@ -143,9 +146,12 @@ public partial class DialItemViewModel : ObservableObject, IDisposable
                     OnPropertyChanged(nameof(RotateModes));
                 }
                 OnPropertyChanged(nameof(IsSourceAction));
+                OnPropertyChanged(nameof(SourceNameLabel));
+                OnPropertyChanged(nameof(SourceNameHint));
                 OnPropertyChanged(nameof(RotateActionDisplayName));
                 OnPropertyChanged(nameof(HasAction));
                 OnPropertyChanged(nameof(IsModesAction));
+                OnPropertyChanged(nameof(NeedsTurnJob));
                 ActionChangedCallback?.Invoke(this);
             }
         }
@@ -255,11 +261,16 @@ public partial class DialItemViewModel : ObservableObject, IDisposable
 
     public bool HasCustomImage => !string.IsNullOrWhiteSpace(_imagePath);
 
-    public string DisplayWidget
+    public Action? ShowTimersChangedCallback { get; set; }
+
+    /// <summary>While a timer runs the dial shows the time left (T-13).</summary>
+    public bool ShowTimers
     {
-        get => _displayWidget;
-        set => SetField(ref _displayWidget, value);
+        get => _showTimers;
+        set { if (SetField(ref _showTimers, value)) ShowTimersChangedCallback?.Invoke(); }
     }
+
+    private bool _showTimers;
 
     public bool HasAction => _rotateAction != RollerActionType.None || _pressAction != DeckActionType.None;
 
@@ -289,6 +300,8 @@ public partial class DialItemViewModel : ObservableObject, IDisposable
         RotateAction = RollerActionType.None;
         PressAction = DeckActionType.None;
         ImagePath = null;
+        LoadMoreFaces(null);
+        DisplayWidget = MasterHub.Core.Profiles.DialWidgets.Image;
     }
 
     public void ResetSteps()
@@ -300,6 +313,9 @@ public partial class DialItemViewModel : ObservableObject, IDisposable
     public void NotifyLanguageChanged()
     {
         OnPropertyChanged(nameof(Name));
+        OnPropertyChanged(nameof(SourceNameLabel));
+        OnPropertyChanged(nameof(SourceNameHint));
+        NotifyFaceNames();
         OnPropertyChanged(nameof(RotateActionDisplayName));
         OnPropertyChanged(nameof(PressActionDisplayName));
         OnPropertyChanged(nameof(LastDirectionDisplay));

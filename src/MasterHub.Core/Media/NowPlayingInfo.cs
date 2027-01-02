@@ -30,7 +30,7 @@ public sealed class NowPlayingInfo
         {
             if (!IsPlaying || (string.IsNullOrWhiteSpace(Title) && string.IsNullOrWhiteSpace(Artist)))
             {
-                return "Brak odtwarzania";
+                return Localization.LocalizationService.Instance.GetString("Media_NothingPlaying", "Nothing playing");
             }
 
             if (!string.IsNullOrWhiteSpace(Artist) && !string.IsNullOrWhiteSpace(Title))

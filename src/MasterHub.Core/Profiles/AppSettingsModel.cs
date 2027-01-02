@@ -13,6 +13,8 @@ public class AppSettingsModel
     public bool HandDeckBackOnExit { get; set; } = false;
     /// <summary>The last version whose "What's new" was shown (T-32). Empty on a first run: a new install is not an update.</summary>
     public string WhatsNewSeenVersion { get; set; } = "";
+    /// <summary>The version that wrote these settings last (T-32): when another one starts, the state of this one is kept as a backup.</summary>
+    public string LastRunVersion { get; set; } = "";
     public string LanguageCode { get; set; } = "pl";
     /// <summary>Boczny pasek nawigacji zwinięty do samych ikon (brak pola w starszym JSON = rozwinięty).</summary>
     public bool SidebarCollapsed { get; set; } = false;
@@ -38,4 +40,10 @@ public class AppSettingsModel
     public bool VolumeOsdForFaders { get; set; } = false;
     /// <summary>T-19: a fader or a knob shows the value it sets as a ring on the dial. Off by default.</summary>
     public bool ShowValuesOnDial { get; set; } = false;
+    /// <summary>T-34 #18: a pressed key lights up in a lighter shade of its colour for a moment. Off by default.</summary>
+    public bool FlashPressedKeys { get; set; } = false;
+    /// <summary>P-07: the parts of a picture are sent several at a time. Off until the owner has measured that it helps on the deck.</summary>
+    public bool OverlapPictures { get; set; } = false;
+    /// <summary>T-23: the user's own living decks, for every profile.</summary>
+    public System.Collections.Generic.List<ScenePreset> ScenePresets { get; set; } = new();
 }

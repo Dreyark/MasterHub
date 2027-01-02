@@ -53,9 +53,7 @@ public sealed partial class StreamDeckPluginHost : IStreamDeckPluginHost
         _server = new StreamDeckWebSocketServer(preferredPort);
         _server.PluginFolderResolver = uuid => _plugins.TryGetValue(uuid, out var p) ? p.FolderPath : null;
 
-        _pluginsDirectory = pluginsDirectory ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MasterHub", "plugins");
+        _pluginsDirectory = pluginsDirectory ?? AppFolder.At("plugins");
 
         _elgatoPluginsDirectory = elgatoPluginsDirectory ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),

@@ -24,6 +24,8 @@ public partial class MainWindow : Window
         DataContext = viewModel;
         _deviceService = deviceService;
         Icon = TrayService.CreateAppIcon();
+        // the taskbar shows two windows of the same program: this one says which it is
+        if (TestCopy.IsOn) Title = "MasterHub – " + MasterHub.Core.Localization.LocalizationService.Instance.GetString("Shell_TestCopy");
         trayService.Initialize(this);
 
         Opened += (_, _) => FitToScreen();

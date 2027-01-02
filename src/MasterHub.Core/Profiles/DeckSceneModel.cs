@@ -41,6 +41,12 @@ public sealed class DeckSceneModel
     /// <summary>The edge light, the faders and the knobs take the colour of the scene while it is shown.</summary>
     public bool LightsFollow { get; set; }
 
+    /// <summary>The busier the processor, the faster the scene moves.</summary>
+    public bool FollowsLoad { get; set; }
+
+    /// <summary>While something is played, the scene takes the main colour of its cover. Without a cover it keeps its own colour.</summary>
+    public bool FollowsCover { get; set; }
+
     /// <summary>A percentage from a file or a slider, within the limits.</summary>
     public static int Percent(int value) => Math.Clamp(value, MinPercent, MaxPercent);
 

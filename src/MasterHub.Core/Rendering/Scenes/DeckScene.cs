@@ -18,8 +18,14 @@ public abstract class DeckScene : IDisposable
     private const float RippleSeconds = 0.9f;
     private const int MaxRipples = 5;
 
+    /// <summary>How slowly the scene follows the processor and a new cover: a jump of either is never seen as one.</summary>
+    private const float PaceSeconds = 2f;
+    private const float TintSeconds = 0.7f;
+
     private readonly List<(int Key, float X, float Y, float Age)> _ripples = new();
     private DeckSceneModel _model;
+    private SKColor? _cover;
+    private (float R, float G, float B) _color;
 
     protected DeckScene(DeckSceneModel model, int width, int height, int seed)
     {
@@ -27,7 +33,7 @@ public abstract class DeckScene : IDisposable
         Width = width;
         Height = height;
         Random = new Random(seed);
-        Color = ColorOf(_model);
+        SetColor(ColorOf(_model));
     }
 
     public DeckSceneKind Kind => _model.Kind;
@@ -38,6 +44,13 @@ public abstract class DeckScene : IDisposable
 
     /// <summary>Seconds of the scene's own time (the speed is already in it).</summary>
     protected float Time { get; private set; }
+
+    /// <summary>How busy the processor is (0–1); <c>null</c> = not known. Only used when the scene follows it.</summary>
+    public float? Load { get; set; }
+
+    /// <summary>What the load makes of the speed: 1 = nothing.</summary>
+    internal float Pace { get; private set; } = 1f;
+    internal SKColor CurrentColor => Color;
 
     /// <summary>1 = the usual amount.</summary>
     protected float Density => DeckSceneModel.Percent(_model.Density) / 100f;
@@ -76,12 +89,26 @@ public abstract class DeckScene : IDisposable
     public static SKColor ColorOf(DeckSceneModel model) =>
         !string.IsNullOrWhiteSpace(model.ColorHex) && SKColor.TryParse(model.ColorHex, out var own) ? own.WithAlpha(255) : DefaultColor(model.Kind);
 
+    /// <summary>The colour of a scene that may follow the cover of what is played.</summary>
+    public static SKColor ColorOf(DeckSceneModel model, SKColor? cover) =>
+        model.FollowsCover && cover is { } color ? color.WithAlpha(255) : ColorOf(model);
+
+    /// <summary>The speed for a load of 0–1: half of the chosen one on an idle PC, twice on a busy one.</summary>
+    internal static float PaceOf(float load) => 0.5f + 1.5f * Math.Clamp(float.IsFinite(load) ? load : 0f, 0f, 1f);
+
+    /// <summary>The main colour of the cover of what is played, or <c>null</c>. The scene fades to it; <paramref name="atOnce"/> = it starts with it.</summary>
+    public void SetCover(SKColor? color, bool atOnce = false)
+    {
+        _cover = color;
+        if (atOnce) SetColor(ColorOf(_model, _cover));
+    }
+
     /// <summary>Takes over colour, speed and amount without starting the scene again. <c>false</c>: another kind of scene, make a new one.</summary>
     public bool TryUpdate(DeckSceneModel model)
     {
         if (model.Kind != _model.Kind) return false;
         _model = model.Clone();
-        Color = ColorOf(_model);
+        if (!_model.FollowsCover || _cover == null) SetColor(ColorOf(_model));   // picked by hand: seen at once
         if (!_model.Ripples) _ripples.Clear();
         OnUpdated();
         return true;
@@ -97,9 +124,29 @@ public abstract class DeckScene : IDisposable
             else _ripples[i] = r with { Age = r.Age + real };
         }
 
-        float dt = real * DeckSceneModel.Percent(_model.Speed) / 100f;
+        float pace = _model.FollowsLoad && Load is { } load ? PaceOf(load) : 1f;
+        Pace += (pace - Pace) * (1f - MathF.Exp(-real / PaceSeconds));
+        FadeColor(ColorOf(_model, _cover), real);
+
+        float dt = real * Math.Min(DeckSceneModel.Percent(_model.Speed) * Pace, DeckSceneModel.MaxPercent) / 100f;
         Time += dt;
         Move(dt);
+    }
+
+    private void SetColor(SKColor color)
+    {
+        _color = (color.Red, color.Green, color.Blue);
+        Color = color;
+    }
+
+    private void FadeColor(SKColor target, float seconds)
+    {
+        if (Color == target) return;
+        float t = 1f - MathF.Exp(-seconds / TintSeconds);
+        _color = (_color.R + (target.Red - _color.R) * t, _color.G + (target.Green - _color.G) * t, _color.B + (target.Blue - _color.B) * t);
+        bool there = Math.Abs(target.Red - _color.R) < 1f && Math.Abs(target.Green - _color.G) < 1f && Math.Abs(target.Blue - _color.B) < 1f;
+        if (there) SetColor(target);
+        else Color = new SKColor((byte)_color.R, (byte)_color.G, (byte)_color.B);
     }
 
     /// <summary>A key was pressed: a ring starts at its middle. A key that is hammered keeps the ring it has, so the deck never flickers.</summary>

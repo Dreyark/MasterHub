@@ -29,7 +29,7 @@ namespace MasterHub.Avalonia;
 /// <summary>Rejestracja usług DI aplikacji (wydzielone z App.axaml.cs - limit 150 linii dla plików widoków).</summary>
 public partial class App
 {
-    private static void ConfigureServices(IServiceCollection services)
+    internal static void ConfigureServices(IServiceCollection services)
     {
         // Core hardware & audio/system services
         services.AddSingleton<IMasterHubManager, MasterHubManager>();
@@ -41,14 +41,25 @@ public partial class App
         services.AddSingleton(sp => new MasterHub.Core.LiveValues.LiveTokenStore(sp.GetRequiredService<ISecretProtectionService>()));
         services.AddSingleton<MasterHub.Core.LiveValues.ILiveValueService>(sp => new MasterHub.Core.LiveValues.LiveValueService(
             sp.GetRequiredService<MasterHub.Core.LiveValues.LiveTokenStore>(), null,
-            entityId => sp.GetService<IHomeAssistantService>()?.GetEntity(entityId)?.State));
+            entityId => sp.GetService<IHomeAssistantService>()?.GetEntity(entityId)?.State,
+            mouseBattery: () => sp.GetRequiredService<IRazerService>().ReadBattery(),
+            audience: (source, channel, ct) => source switch
+            {
+                MasterHub.Core.LiveValues.LiveValueSourceKind.TwitchViewers => sp.GetRequiredService<ITwitchService>().GetAudienceAsync(channel, ct),
+                MasterHub.Core.LiveValues.LiveValueSourceKind.KickViewers => sp.GetRequiredService<IKickService>().GetAudienceAsync(channel, ct),
+                _ => sp.GetRequiredService<IYouTubeService>().GetAudienceAsync(channel, ct)
+            },
+            obs: new ObsStatReader(sp.GetRequiredService<IObsService>()).ReadAsync,
+            computer: new PcStatReader(sp.GetRequiredService<ISystemMonitorService>()).ReadAsync));
         services.AddSingleton<ISystemControlService, WindowsSystemControlService>();
         services.AddSingleton<IStartupService, WindowsStartupService>();
         services.AddSingleton<ISecretProtectionService, SecretProtectionService>();
-        services.AddSingleton<IProfileService>(sp => new ProfileService(null, sp.GetRequiredService<ISecretProtectionService>()));
+        services.AddSingleton<IProfileService>(sp => new ProfileService(null, sp.GetRequiredService<ISecretProtectionService>(),
+            appVersion: typeof(App).Assembly.GetName().Version));
         services.AddSingleton<ISmartProfileService, SmartProfileService>();
         services.AddSingleton<ISystemMonitorService, SystemMonitorService>();
         services.AddSingleton<INowPlayingService, NowPlayingService>();
+        services.AddSingleton<IAlbumCoverColorService>(_ => new AlbumCoverColorService());
         // Core integrations
         services.AddSingleton<IObsService, ObsService>();
         services.AddSingleton<IDiscordService>(_ => new DiscordService());
@@ -61,14 +72,23 @@ public partial class App
             var tokens = sp.GetRequiredService<ITwitchTokenSource>();
             return new TwitchService(new System.Net.Http.HttpClient(new TwitchTokenHandler(tokens, new System.Net.Http.HttpClientHandler())), tokens);
         });
-        services.AddSingleton<IKickService>(_ => new KickService());
+        services.AddSingleton(_ => new KickSignIn(new System.Net.Http.HttpClient()));
+        services.AddSingleton<IKickTokenSource>(sp => new KickTokenSource(sp.GetRequiredService<IProfileService>(), sp.GetRequiredService<KickSignIn>()));
+        services.AddSingleton<IKickService>(sp => new KickService(sp.GetRequiredService<IKickTokenSource>()));
         services.AddSingleton<IJetKvmService>(_ => new JetKvmService());
         services.AddSingleton<ISpotifyService, SpotifyService>();
         services.AddSingleton<IVlcService, VlcService>();
         services.AddSingleton<IVoicemodService, VoicemodService>();
         services.AddSingleton<IHomeAssistantService, HomeAssistantService>();
-        services.AddSingleton<IYouTubeService>(_ => new YouTubeService());
+        services.AddSingleton<IYouTubeService>(sp =>
+        {
+            var settings = sp.GetRequiredService<IProfileService>().GetYouTubeSettings();
+            var youTube = new YouTubeService();
+            youTube.Configure(settings.Channel, settings.ApiKey);
+            return youTube;
+        });
         services.AddSingleton<IStreamlabsService>(_ => new StreamlabsService());
+        services.AddSingleton<MasterHub.Core.Integrations.INameLists, MasterHub.Core.Integrations.NameLists>();
         services.AddSingleton<IRazerService, RazerService>();
         services.AddSingleton<IWootingService, WootingService>();
         services.AddSingleton<MasterHub.Core.Macros.IMacroService, MasterHub.Core.Macros.MacroService>();
@@ -117,9 +137,14 @@ public partial class App
         // Avalonia Presentation Services
         // T-19: the dial layers sit between the app and the deck
         services.AddSingleton<MasterHub.Core.Overlay.IDeckOverlayService>(_ => new MasterHub.Core.Overlay.DeckOverlayService());
-        services.AddSingleton<IMasterHubDeviceService>(sp => new OverlayDeviceService(
-            new MasterHubDeviceService(sp.GetRequiredService<IMasterHubManager>()),
-            sp.GetRequiredService<MasterHub.Core.Overlay.IDeckOverlayService>()));
+        services.AddSingleton<IMasterHubDeviceService>(sp =>
+        {
+            var manager = sp.GetRequiredService<IMasterHubManager>();
+            // before the modules are opened: how their pictures are sent (P-07)
+            if (manager is MasterHub.Core.Diagnostics.IDiagnosticsHardware pictures)
+                pictures.OverlapPictures = sp.GetRequiredService<IProfileService>().GetAppSettings().OverlapPictures;
+            return new OverlayDeviceService(new MasterHubDeviceService(manager), sp.GetRequiredService<MasterHub.Core.Overlay.IDeckOverlayService>());
+        });
         services.AddSingleton<MasterHub.Core.Timers.ITimerService>(_ => new MasterHub.Core.Timers.TimerService());
         services.AddSingleton<MasterHub.Core.Audio.ISoundboardService>(sp => new MasterHub.Core.Audio.SoundboardService(
             new MasterHub.Core.Audio.NAudioSoundOutputFactory(), sp.GetService<IAudioDeviceService>()));
@@ -142,6 +167,7 @@ public partial class App
             Status = sp.GetRequiredService<MasterHub.Core.Status.IStatusBoard>(),
             Agents = sp.GetRequiredService<MasterHub.Core.Status.IAgentTracker>(),
             Overlay = sp.GetRequiredService<MasterHub.Core.Overlay.IDeckOverlayService>(),
+            VirtualDeck = sp.GetRequiredService<IMasterHubManager>() as MasterHub.Core.Devices.Virtual.IVirtualDeck,
             Host = new MasterHub.Avalonia.Services.LocalApiHost(
                 sp.GetRequiredService<MasterHub.Avalonia.ViewModels.Pages.ProfilesPageViewModel>(),
                 sp.GetRequiredService<CanvasViewModel>(), sp.GetRequiredService<IProfileService>())
@@ -152,10 +178,12 @@ public partial class App
         // T-29: module test, self-checks, hardware journal and the problem report
         services.AddSingleton<MasterHub.Core.Diagnostics.IDiagnosticsService>(sp => new MasterHub.Core.Diagnostics.DiagnosticsService(
             sp.GetRequiredService<IMasterHubManager>(),
-            new MasterHub.Core.Diagnostics.SystemProbe(sp.GetRequiredService<ISecretProtectionService>(), sp.GetRequiredService<IStartupService>())));
+            new MasterHub.Core.Diagnostics.SystemProbe(sp.GetRequiredService<ISecretProtectionService>(), sp.GetRequiredService<IStartupService>(),
+                sp.GetRequiredService<IMasterHubManager>() is MasterHub.Core.Devices.Virtual.IVirtualDeck deck ? () => deck.Modules.Count(m => m.Attached) : null)));
         services.AddSingleton(sp => new MasterHub.Avalonia.ViewModels.Pages.DiagnosticsPageViewModel(
             sp.GetRequiredService<MasterHub.Core.Diagnostics.IDiagnosticsService>(), () => DiagnosticsContext.Build(
-                sp.GetRequiredService<IProfileService>(), sp.GetRequiredService<IStreamDeckPluginHost>())));
+                sp.GetRequiredService<IProfileService>(), sp.GetRequiredService<IStreamDeckPluginHost>()),
+            profiles: sp.GetRequiredService<IProfileService>()));
         services.AddSingleton<MasterHub.Avalonia.ViewModels.Pages.SettingsPageViewModel>();
         services.AddSingleton<MainViewModel>();
 

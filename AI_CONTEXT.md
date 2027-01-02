@@ -12,6 +12,7 @@
 
 1. **🛑 NEVER RUN GUI EXECUTABLES**:
    - **CRITICAL**: Never run `MasterHub.Avalonia.exe` via command line or background tools. GUI processes will hang/block headless terminal sessions.
+   - This also holds for the test copy (`--test-copy`): the user starts it. While it runs, `masterhub-cli virtual …` (press, turn, slide, screen) is allowed.
    - For all runtime code verification, use CLI build:
      ```powershell
      dotnet build MasterHub.slnx --nologo
@@ -32,8 +33,8 @@
    - **Hardware Safety Guard**: `MasterHubDeviceHandle.IsForbiddenReport` blocks dangerous commands like firmware flash, recalibrate direction (`0x02 0x2F`), and SPI flash picture writes (`0x02 0x38`, `0x02 0x47`).
 5. **🛑 SECURITY, PASSWORDS & REPO SANITIZATION**:
    - Never write profiles, tokens, passwords, or crash logs to the repository directory.
-   - All runtime user configuration is stored in `%APPDATA%\MasterHub\`.
-   - All external service credentials (OBS, Twitch, Spotify, Discord, JetKVM, Voicemod, Home Assistant, Streamlabs, YouTube) must be protected with `ISecretProtectionService` (Windows DPAPI with `enc:v1:` prefix).
+   - All runtime user configuration is stored in `%APPDATA%\MasterHub\`. Ask `AppFolder` for that path and never build it yourself: the test copy has another one (a test checks this).
+   - All external service credentials (OBS, Twitch, Kick, Spotify, Discord, JetKVM, Voicemod, Home Assistant, Streamlabs, YouTube) must be protected with `ISecretProtectionService` (Windows DPAPI with `enc:v1:` prefix).
    - Profile export (`IProfileService.ExportProfileToJson`) strictly strips credentials.
 6. **🛑 USER COMMUNICATION LANGUAGE**:
    - The user communicates in Polish. All final responses, explanations, and summaries to the user must be written in Polish.
@@ -59,10 +60,10 @@ d:\MasterHub\
 │   ├── MasterHub.Core.Tests\              # xUnit: profiles/security, safety guard, key engine, plugin install, source/i18n/style integrity
 │   └── MasterHub.Avalonia.Tests\          # xUnit v3 + Avalonia.Headless: renders every view to PNG, hover/gallery checks
 └── src\
-    ├── MasterHub.Cli\                     # masterhub-cli.exe (T-24): console program (also `--claude-hook` T-25 and `--mcp` T-26: Mcp\McpServer + DesignGuide; the assistant's limits are enforced in Core\Api\AssistantGuard), CliRunner (status / profiles / profile / key / lights / doctor); talks only to the running app's local API
+    ├── MasterHub.Cli\                     # masterhub-cli.exe (T-24): console program (also `--claude-hook` T-25 and `--mcp` T-26: Mcp\McpServer + DesignGuide; the assistant's limits are enforced in Core\Api\AssistantGuard), CliRunner (status / profiles / profile / key / scene / lights / doctor); talks only to the running app's local API
     ├── MasterHub.Core\                    # Pure domain logic, hardware drivers, SkiaSharp rendering
     │   ├── Actions\                       # KeyInteractionEngine, Gestures, Conditionals, MultiActions
-    │   ├── Updates\                       # T-32: UpdateService (GitHub Releases, off by default, notify only), UpdateSettings (AppSettings.Updates)
+    │   ├── Updates\                       # T-32: UpdateService (GitHub Releases, off by default, notify only; the way back = Profiles\ProfileService.Versions.cs + Backup\VersionBackup), UpdateSettings (AppSettings.Updates)
     │   ├── Status\                        # T-25: StatusBoard (6 shared states, in memory), AgentTracker (Claude Code sessions, only the project folder name), StatusRequests (validation of POST /api/state and /api/agent)
     │   ├── Api\                           # LocalApiServer (loopback HTTP + bearer token), ProfileValidator (T-04); Client\ = LocalApiClient, ApiConnection (reads api-port/api-token), ProfileResolver, Doctor – shared by the CLI (T-24) and later the MCP server
     │   ├── Apps\                          # IInstalledAppsService (Start menu, Store, Steam, Epic, GOG), RunningApps (T-36)
@@ -72,7 +73,7 @@ d:\MasterHub\
     │   ├── LiveValues\                    # ILiveValueService, JSON path, ICS schedule, Open-Meteo, token / command stores (T-11)
     │   ├── Looks\                         # KeyLookEvaluator ("When" rules as layers, hysteresis), LabelTokens, LookDemand (T-12)
     │   ├── Timers\                        # DeckTimer (pure state machine, injected clock), ITimerService keyed by profile + page + key (T-13)
-    │   ├── Devices\                       # MasterHubManager.Pause.cs (pause / hand back), SilentModules (30 s back-off for a module that does not answer), IMasterHubManager, MasterHubManager (lifecycle, hotplug, polling), SentKeyImages (T-30: an unchanged key picture is not re-sent; cleared on connect/standby/rotation/panoramic), DeckLinkStatus (T-34 #13: "Connecting…" grace after start)
+    │   ├── Devices\                       # MasterHubManager.Pause.cs (pause / hand back), MasterHubManager.Pictures.cs (P-07: fast or plain picture writes), MasterHubManager.PressFlash.cs (T-34 #18: a colour on a pressed key; SentKeyImages knows what to put back), SilentModules (30 s back-off for a module that does not answer), MasterHubManager.Restart.cs + DeviceRestart (the "Restart module" button: elevated pnputil for one device, only after a click, never from API/MCP), IMasterHubManager, MasterHubManager (lifecycle, hotplug, polling), SentKeyImages (T-30: an unchanged key picture is not re-sent; cleared on connect/standby/rotation/panoramic), DeckLinkStatus (T-34 #13: "Connecting…" grace after start)
     │   ├── Integrations\                  # Third-party integrations
     │   │   ├── Discord\                   # Discord Local IPC RPC (Mute, Deafen, Camera, Go Live, PTT, Voice Channel)
     │   │   ├── HomeAssistant\             # Home Assistant REST & bidirectional WebSocket event client
@@ -87,7 +88,7 @@ d:\MasterHub\
     │   │   ├── Vlc\                       # VLC Media Player HTTP remote control
     │   │   ├── Voicemod\                  # Official Voicemod Control API 1.0.0 (WebSocket + REST)
     │   │   └── YouTube\                   # YouTube Live API v3 & keyless public scraping
-    │   ├── Localization\                  # ILocalizationService, LocalizationService, Locales (*.json)
+    │   ├── Localization\                  # ILocalizationService, LocalizationService, ServiceText (Msg_… keys), DefaultNames (names of new pages, folders, profiles), Locales (*.json); a text that stays the same as in English goes into tests/MasterHub.Core.Tests/SameAsEnglish.txt
     │   ├── Media\                         # INowPlayingService, NowPlayingService, GSMTC track info & artwork
     │   ├── Models\                        # DeviceInfo, KeyStateMode, ModuleType, DeckOrientation
     │   ├── Monitoring\                    # ISystemMonitorService (DXGI, NVML, AMD ADL2, PDH, RTSS 3D FPS)
@@ -96,10 +97,10 @@ d:\MasterHub\
     │   │   ├── Draft\                     # DraftInfo / DraftEnvelope, TourAdvisor (focus suggestion, template mapping) – drafts live in ProfileService.Draft.cs (T-08)
     │   │   ├── Auto\                      # Assistant (T-37, opt-in): AssistSettings(+Store), AppUsageService (time in front), PressCounter, AutoProfileService (switched-off profiles, offered once), NudgeService (3 rules), ModuleSketch
     │   │   └── Backup\                    # BackupService (snapshots/restore), ProfileMigrator (schema version, T-02)
-    │   ├── Razer\                         # IRazerService, RazerService (Universal 90-byte HID mouse driver)
+    │   ├── Razer\                         # IRazerService, RazerService, RazerProtocol (Universal 90-byte HID mouse driver); it and Wooting reach the device through Native\HidDevices (IHidDevices, the seam for tests)
     │   ├── Rendering\                     # Scenes\ (DeckScene: living deck, T-23), TimerRing, ButtonImageRenderer (Feedback: failure corner T-07, hold bar T-03), KeyFrame (key shape: picture = full LCD, colour/text = rounded card; glyph fallback for CJK in Text.cs), WindowsAppIconExtractor, SvgRasterizer, AnimatedKeyRenderer; Icons\ = IconLibrary (Lucide, gz resource, T-21a), IconFiles (tinted SVG → media store)
     │   ├── Notices\                       # NoticeCenter: banners in the window (T-34 #8)
-    │   ├── Diagnostics\                   # AppLog (ring buffer for the Logs page), OutboundCallCounter (calls per host, T-34 #5); T-29: ModuleTest + ModuleHolds, DiagnosticsService (hardware journal, report), ReportRedactor, SystemChecks (shared with `doctor`)
+    │   ├── Diagnostics\                   # AppLog (ring buffer for the Logs page), OutboundCallCounter (calls per host, T-34 #5); T-29: ModuleTest + ModuleHolds, KeyPositionTest (are the positions in Rendering\KeyLayout right?), PictureSpeedTest (plain against overlapping writes), DiagnosticsService (hardware journal, report), ReportRedactor, SystemChecks (shared with `doctor`)
     │   ├── Profiles\Check\                # ProfileCheck + SystemProfileCheckEnvironment: what a profile points at that this PC lacks (T-34 #9)
     │   ├── Security\                      # ISecretProtectionService, SecretProtectionService (Windows DPAPI)
     │   ├── SystemControl\                 # Windows input simulator, virtual desktops, startup manager
@@ -141,7 +142,7 @@ d:\MasterHub\
 - Full-window preview without hardware: `tests/MasterHub.Avalonia.Tests/StudioShotTests.cs` (real `MainWindow` on stub services -> PNG).
 - App shell (`Styles/Shell.axaml`): full-height sidebar + title bar with breadcrumb (`MasterHub › page`) on the window frame (`MainBgBrush`); each page sits in a `Border.pagePanel` (radius 20) and starts with `controls:PageHeader` whose title uses the same `NavLabel_*` key as the sidebar. Hints go in `Border.callout` (not tiny `dim` text); filters use `Border.segmented` + `pillBtn.active`. `TextMuted` is for readable secondary text (>= 4.5:1 on cards); `TextDim` only for non-essential hints.
 - Button states (`:pointerover`, `:pressed`, `:disabled`, active) must target `/template/ ContentPresenter#PART_ContentPresenter`, otherwise Fluent overrides them.
-- User-visible text goes through `{loc:Loc Key}` / `GetString` and must exist in all 6 locale files (UTF-8, no mojibake). Windows must not reference assets that do not exist (`/Assets` has none).
+- User-visible text goes through `{loc:Loc Key}` / `GetString` and must exist in all 6 locale files (UTF-8, no mojibake). `PolishTextTests` fails on Polish text in the code; log lines are English. Names the app gives to new things come from `DefaultNames`; saved names are never translated afterwards. Windows must not reference assets that do not exist (`/Assets` has none).
 - To *see* a view without running the app: `dotnet test tests/MasterHub.Avalonia.Tests` renders views headless (Skia) to PNG in `%TEMP%\mh_shots` (override with `MH_SHOTS`). This does not start the GUI executable.
 
 ### Large classes are split into `partial` files
@@ -166,7 +167,7 @@ When adding code, put it into the matching part (or add a new part) instead of g
 - **Knob LED Rings**: Mode `0x02 0x2C` with 10 lighting modes (Disable, Static, Breathing, Strobe, Spring, Cycling, Random, Wave, Water, Rainbow), speed `0x02 0x30`, and velocity acceleration (1×, 2× <110ms, 3× <50ms).
 - **Dial Display**: Feature Report `0x03 0x49` software activation, Feature Report `0x03 0x44` brightness (1..100), Feature Report `0x03 0x46` fill color, Output Report `0x02 0x45` 240×240 IPS JPEG streaming (320 B chunks).
 - **Base Accelerometer**: Feature Report `0x35` (1 = Horizontal, 0 = Vertical).
-- **Razer Mouse HID**: Vendor ID `0x1532`, 90-byte Feature Reports (DPI 400..30000, Polling 125..8000 Hz, Profiles 1..5, Battery).
+- **Razer Mouse HID**: Vendor ID `0x1532`, 90-byte Feature Reports (DPI 400..30000, Polling 125..8000 Hz, Battery). The command for its onboard profiles is not known.
 - **Wooting Keyboard HID**: Vendor ID `0x31E3`, UsagePage `0x1337`/`0xFF55` (Digital / Analog 0..3 profiles).
 - **Stream Deck Host**: Loopback WebSocket on port 28123 with Node.js, Headless Edge/Chrome runner (`--headless=new`), and SkiaSharp dynamic compositor.
 - **System Monitoring**: Direct Win32 / hardware APIs (DXGI for GPUs, NVML for NVIDIA, AMD ADL2 for Radeon & Ryzen SoC/CPU, PDH for 3D engine and disk, RTSS for gaming FPS).

@@ -73,6 +73,8 @@ public class ViewSmokeTests
         new object[] { typeof(KeyGestureTabsView) },
         new object[] { typeof(KeyAudioSwitchSettingsView) },
         new object[] { typeof(KeyLiveValueSettingsView) },
+        new object[] { typeof(LiveValueEditorView) },
+        new object[] { typeof(DialFaceView) },
         new object[] { typeof(KeyActionResultView) },
         new object[] { typeof(KeyHotkeyModeView) },
         new object[] { typeof(TemplatePickerPanelView) },

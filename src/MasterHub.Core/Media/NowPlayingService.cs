@@ -82,7 +82,7 @@ public sealed class NowPlayingService : INowPlayingService
             {
                 if (!_isPlaying || (string.IsNullOrWhiteSpace(_currentTitle) && string.IsNullOrWhiteSpace(_currentArtist)))
                 {
-                    return "Brak odtwarzania";
+                    return Localization.LocalizationService.Instance.GetString("Media_NothingPlaying", "Nothing playing");
                 }
 
                 if (!string.IsNullOrWhiteSpace(_currentArtist) && !string.IsNullOrWhiteSpace(_currentTitle))
@@ -231,7 +231,7 @@ public sealed class NowPlayingService : INowPlayingService
                         detectedTitle = clean;
                         detectedArtist = "YouTube";
                     }
-                    detectedSource = "Przeglądarka";
+                    detectedSource = "Browser";
                     isAudioActive = true;
                     return false;
                 }

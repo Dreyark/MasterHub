@@ -382,6 +382,8 @@ public partial class KeyItemViewModel
         }
     }
 
+    private string OnMark(string text) => IsActiveToggleState ? "● " + text : text;
+
     public string ToggleStateLabel => IsActiveToggleState ? MasterHub.Core.Localization.LocalizationService.Instance.GetString("State_Active", "State 2 (active)") : MasterHub.Core.Localization.LocalizationService.Instance.GetString("State_Default", "State 1 (default)");
 
     public string ActiveCustomTitle

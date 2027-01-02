@@ -11,6 +11,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MasterHub.Core.Integrations.StreamDeck;
+using MasterHub.Core.Localization;
 
 namespace MasterHub.Avalonia.ViewModels.Pages;
 
@@ -62,7 +63,7 @@ public partial class PluginCatalogItemViewModel : ObservableObject
     public string Name => Entry.Name;
     public string Author => Entry.Author;
     public string Description => Entry.Description;
-    public string Category => string.IsNullOrWhiteSpace(Entry.Category) ? "Inne" : Entry.Category;
+    public string Category => string.IsNullOrWhiteSpace(Entry.Category) ? LocalizationService.Instance.GetString("Catalog_OtherCategory", "Other") : Entry.Category;
     public string StarsDisplay => Entry.Stars.HasValue && Entry.Stars.Value > 0 ? $"⭐ {Entry.Stars.Value}" : "";
     public bool HasDial => Entry.Dial;
     public string Repository => Entry.Repository;
@@ -132,7 +133,7 @@ public partial class PluginCatalogItemViewModel : ObservableObject
             return;
         }
 
-        string cacheDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub", "cache", "icons");
+        string cacheDir = AppFolder.At("cache", "icons");
         try { Directory.CreateDirectory(cacheDir); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         string fileHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url)));
         string localPath = Path.Combine(cacheDir, fileHash + ".img");

@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 using MasterHub.Core.Diagnostics;
 using MasterHub.Core.Localization;
 using MasterHub.Core.Models;
+using MasterHub.Core.Profiles;
 
 namespace MasterHub.Avalonia.ViewModels.Pages;
 
@@ -24,8 +25,10 @@ public sealed partial class DiagnosticsPageViewModel : ObservableObject, IDispos
 
     /// <param name="context">What the report says about the app (version, settings, plugins).</param>
     /// <param name="post">How to get to the UI thread (tests run the action at once).</param>
-    public DiagnosticsPageViewModel(IDiagnosticsService diagnostics, Func<ReportContext>? context = null, Action<Action>? post = null)
+    /// <param name="profiles">Where the switch for faster pictures is kept; without it the page does not offer it.</param>
+    public DiagnosticsPageViewModel(IDiagnosticsService diagnostics, Func<ReportContext>? context = null, Action<Action>? post = null, IProfileService? profiles = null)
     {
+        _profiles = profiles;
         _diagnostics = diagnostics ?? throw new ArgumentNullException(nameof(diagnostics));
         _context = context ?? (() => new ReportContext("", [], []));
         _post = post ?? (work => Dispatcher.UIThread.Post(work));
@@ -51,6 +54,9 @@ public sealed partial class DiagnosticsPageViewModel : ObservableObject, IDispos
 
     /// <summary>Called after a test so the app puts its pictures and lights back.</summary>
     public Action? RepaintDeck { get; set; }
+
+    /// <summary>Restarts the silent module with this name.</summary>
+    public Func<string, Task>? RestartModule { get; set; }
 
     [ObservableProperty]
     private string _testStatus = "";
@@ -87,8 +93,10 @@ public sealed partial class DiagnosticsPageViewModel : ObservableObject, IDispos
         {
             var status = statuses.FirstOrDefault(s => s.Module == item.Module);
             item.IsConnected = status?.Connected == true;
+            item.SilentName = item.IsConnected ? null : status?.SilentName;
             item.Status = item.IsConnected
                 ? string.Format(Text("Diag_Connected", "Connected {0}"), ReportRedactor.ShortSerial(status!.Serial)).TrimEnd()
+                : item.ShowRestart ? Text("Common_ModuleSilent", "Module not responding")
                 : Text("Diag_NotConnected", "Not connected");
         }
 
@@ -123,27 +131,38 @@ public sealed partial class DiagnosticsPageViewModel : ObservableObject, IDispos
     private void OnLanguageChanged(string _) => _post(() =>
     {
         foreach (var module in Modules) module.RefreshTexts();
+        SpeedResult = "";
         Checks.Clear();   // their texts are in the old language; the next run writes them again
         Refresh();
     });
 
     [RelayCommand]
-    public async Task TestModuleAsync(DiagnosticsModuleViewModel? item)
+    public Task TestModuleAsync(DiagnosticsModuleViewModel? item) => item == null ? Task.CompletedTask : RunTestAsync(
+        (hardware, token) => ModuleTest.RunAsync(hardware, item.Module,
+            (step, number, total) => _post(() => TestStatus = string.Format(
+                Text("Diag_TestRunning", "{0}: {1} ({2}/{3})"), item.Name, Text("Diag_Colour_" + step.Colour, step.Colour.ToString()), number, total)),
+            token),
+        () => string.Format(Text("Diag_TestDone", "{0}: test finished."), item.Name));
+
+    /// <summary>The same picture as a whole and as 15 key pictures, by turns: with the right positions nothing moves (H-1).</summary>
+    [RelayCommand]
+    public Task TestPositionsAsync() => RunTestAsync(
+        (hardware, token) => KeyPositionTest.RunAsync(hardware, step => _post(() => TestStatus = string.Format(
+            step.Whole ? Text("Diag_PositionsWhole", "Positions {0}: one whole picture") : Text("Diag_PositionsKeys", "Positions {0}: 15 key pictures"),
+            step.Set == 0 ? "A" : "B")), token),
+        () => Text("Diag_PositionsDone", "Test finished. The right positions are those where nothing moved: A is what the app uses, B was measured on another deck."));
+
+    private async Task RunTestAsync(Func<IDiagnosticsHardware, CancellationToken, Task<bool>> run, Func<string> doneText)
     {
-        if (item == null || IsTesting || _diagnostics.Hardware is not { } hardware) return;
+        if (IsTesting || _diagnostics.Hardware is not { } hardware) return;
 
         _test = new CancellationTokenSource();
         var token = _test.Token;
         IsTesting = true;
         try
         {
-            bool done = await Task.Run(() => ModuleTest.RunAsync(hardware, item.Module,
-                (step, number, total) => _post(() => TestStatus = string.Format(
-                    Text("Diag_TestRunning", "{0}: {1} ({2}/{3})"), item.Name, Text("Diag_Colour_" + step.Colour, step.Colour.ToString()), number, total)),
-                token), token);
-            TestStatus = done
-                ? string.Format(Text("Diag_TestDone", "{0}: test finished."), item.Name)
-                : Text("Diag_TestFailed", "The test could not run: the module is gone or the deck is asleep.");
+            bool done = await Task.Run(() => run(hardware, token), token);
+            TestStatus = done ? doneText() : Text("Diag_TestFailed", "The test could not run: the module is gone or the deck is asleep.");
         }
         catch (OperationCanceledException)
         {
@@ -156,6 +175,15 @@ public sealed partial class DiagnosticsPageViewModel : ObservableObject, IDispos
             _test = null;
             RepaintDeck?.Invoke();
         }
+    }
+
+    /// <summary>Restarts a module that does not answer (T-35 #7); the window does it and tells the result in a banner.</summary>
+    [RelayCommand]
+    public async Task RestartModuleAsync(DiagnosticsModuleViewModel? item)
+    {
+        if (item?.SilentName is not { } name || RestartModule is not { } restart) return;
+        await restart(name);
+        Refresh();
     }
 
     [RelayCommand]

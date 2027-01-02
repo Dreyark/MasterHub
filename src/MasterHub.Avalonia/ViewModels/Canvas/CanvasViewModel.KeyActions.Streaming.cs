@@ -19,7 +19,6 @@ using MasterHub.Core.Integrations.Spotify;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
 using MasterHub.Core.Integrations.Twitch;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Models;
 using MasterHub.Core.Monitoring;
@@ -59,6 +58,9 @@ public partial class CanvasViewModel
                 break;
             case DeckActionType.ObsToggleVirtualCam:
                 RunObs(key, () => _obsService.ToggleVirtualCamAsync());
+                break;
+            case DeckActionType.ObsReplayToggle:
+                RunObs(key, () => _obsService.ToggleReplayBufferAsync());
                 break;
             case DeckActionType.ObsSaveReplayBuffer:
                 RunObs(key, () => _obsService.SaveReplayBufferAsync());
@@ -107,6 +109,12 @@ public partial class CanvasViewModel
             case DeckActionType.TwitchChatSubOnly:
                 Track(key, _twitchService.ToggleSubOnlyAsync());
                 break;
+            case DeckActionType.TwitchChatFollowersOnly:
+                Track(key, _twitchService.ToggleFollowersOnlyAsync(int.TryParse(key.ActionParameter, out int followed) ? followed : 0));
+                break;
+            case DeckActionType.TwitchSnoozeAd:
+                Track(key, _twitchService.SnoozeNextAdAsync());
+                break;
             case DeckActionType.TwitchClearChat:
                 Track(key, _twitchService.ClearChatAsync());
                 break;
@@ -121,8 +129,7 @@ public partial class CanvasViewModel
                 Track(key, _twitchService.CreateStreamMarkerAsync(key.ActionParameter));
                 break;
             case DeckActionType.TwitchStartRaid:
-                if (!string.IsNullOrWhiteSpace(key.ActionParameter))
-                    Track(key, _twitchService.StartRaidAsync(key.ActionParameter));
+                PressRaid(key);
                 break;
             case DeckActionType.TwitchCancelRaid:
                 Track(key, _twitchService.CancelRaidAsync());
@@ -156,19 +163,19 @@ public partial class CanvasViewModel
         {
             // Kick Chat & Actions (the look follows the service here too)
             case DeckActionType.KickChatEmoteOnly:
-                Track(key, _kickService.ToggleEmoteOnlyAsync());
+                Track(key, _kickService.ToggleEmoteOnlyAsync(), ServiceText.Of("KickNoChatApi"));
                 break;
             case DeckActionType.KickChatSlowMode:
                 {
                     int secs = int.TryParse(key.ActionParameter, out int s) && s > 0 ? s : 30;
-                    Track(key, _kickService.ToggleSlowModeAsync(secs));
+                    Track(key, _kickService.ToggleSlowModeAsync(secs), ServiceText.Of("KickNoChatApi"));
                 }
                 break;
             case DeckActionType.KickChatSubOnly:
-                Track(key, _kickService.ToggleSubOnlyAsync());
+                Track(key, _kickService.ToggleSubOnlyAsync(), ServiceText.Of("KickNoChatApi"));
                 break;
             case DeckActionType.KickClearChat:
-                Track(key, _kickService.ClearChatAsync());
+                Track(key, _kickService.ClearChatAsync(), ServiceText.Of("KickNoChatApi"));
                 break;
             case DeckActionType.KickSendMessage:
                 if (!string.IsNullOrWhiteSpace(key.ActionParameter))
@@ -176,6 +183,15 @@ public partial class CanvasViewModel
                 break;
             case DeckActionType.KickCreateClip:
                 Track(key, _kickService.CreateClipAsync());
+                break;
+            case DeckActionType.KickSetTitle:
+                Track(key, _kickService.SetStreamTitleAsync(key.ActionParameter));
+                break;
+            case DeckActionType.KickSetCategory:
+                Track(key, _kickService.SetStreamCategoryAsync(key.ActionParameter));
+                break;
+            case DeckActionType.KickAdBreak:
+                Track(key, _kickService.RunAdBreakAsync(int.TryParse(key.ActionParameter, out int adSeconds) && adSeconds > 0 ? adSeconds : 30));
                 break;
 
             default:
@@ -191,7 +207,7 @@ public partial class CanvasViewModel
         {
             // Streaming (YouTube & Streamlabs)
             case DeckActionType.YouTubeLiveViewers:
-                Track(key, _youtubeService.FetchStreamStatusAsync(key.ActionParameter));
+                Track(key, RefreshViewersAsync(key), ServiceText.Of("YouTubeNoViewers"));
                 break;
             case DeckActionType.StreamlabsSceneSwitch:
                 if (!string.IsNullOrWhiteSpace(key.ActionParameter))
@@ -266,6 +282,9 @@ public partial class CanvasViewModel
 
             case DeckActionType.DiscordPushToTalk:
                 // Obsługiwane bezpośrednio w OnKeyStateChanged (press / release)
+                break;
+            case DeckActionType.DiscordLeaveVoiceChannel:
+                Track(key, _discordService.LeaveVoiceChannelAsync());
                 break;
             case DeckActionType.DiscordJoinVoiceChannel:
                 if (!string.IsNullOrWhiteSpace(key.ActionParameter))

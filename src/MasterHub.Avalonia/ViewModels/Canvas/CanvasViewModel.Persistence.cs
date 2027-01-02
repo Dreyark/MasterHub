@@ -19,7 +19,6 @@ using MasterHub.Core.Integrations.Spotify;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
 using MasterHub.Core.Integrations.Twitch;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Models;
 using MasterHub.Core.Monitoring;
@@ -129,7 +128,10 @@ public partial class CanvasViewModel
                     Brightness = Dial.Brightness,
                     ColorHex = Dial.ColorHex,
                     ImagePath = Dial.ImagePath,
-                    DisplayWidget = Dial.DisplayWidget
+                    DisplayWidget = Dial.DisplayWidget,
+                    LiveValue = Dial.ToLiveModel(),
+                    MoreFaces = Dial.ToMoreFaces(),
+                    ShowTimers = Dial.ShowTimers
                 };
             }
 
@@ -248,24 +250,24 @@ public partial class CanvasViewModel
                 if (CurrentPageIndex >= 0 && CurrentPageIndex < profile.Pages.Count)
                 {
                     profile.Pages[CurrentPageIndex].Keys = currentKeyAssignments;
-                    profile.Pages[CurrentPageIndex].WallpaperMode = WallpaperMode;
+                    profile.Pages[CurrentPageIndex].WallpaperMode = SavedWallpaperMode;
                     profile.Pages[CurrentPageIndex].PanoramicWallpaperPath = PanoramicWallpaperPath;
                     profile.Pages[CurrentPageIndex].PanoramicWallpaperFitMode = PanoramicWallpaperFitMode;
                     profile.Pages[CurrentPageIndex].PanoramicWallpaperScale = PanoramicWallpaperScale;
                     profile.Pages[CurrentPageIndex].PanoramicWallpaperOffsetX = PanoramicWallpaperOffsetX;
                     profile.Pages[CurrentPageIndex].PanoramicWallpaperOffsetY = PanoramicWallpaperOffsetY;
-                    profile.Pages[CurrentPageIndex].Scene = _scene?.Clone();
+                    profile.Pages[CurrentPageIndex].Scene = SavedScene;
                 }
                 if (CurrentPageIndex == 0)
                 {
                     profile.Keys = new List<KeyAssignmentModel>(currentKeyAssignments);
-                    profile.WallpaperMode = WallpaperMode;
+                    profile.WallpaperMode = SavedWallpaperMode;
                     profile.PanoramicWallpaperPath = PanoramicWallpaperPath;
                     profile.PanoramicWallpaperFitMode = PanoramicWallpaperFitMode;
                     profile.PanoramicWallpaperScale = PanoramicWallpaperScale;
                     profile.PanoramicWallpaperOffsetX = PanoramicWallpaperOffsetX;
                     profile.PanoramicWallpaperOffsetY = PanoramicWallpaperOffsetY;
-                    profile.Scene = _scene?.Clone();
+                    profile.Scene = SavedScene;
                 }
             }
     }

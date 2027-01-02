@@ -21,7 +21,9 @@ public sealed class BackupItemViewModel
         Info = info;
         var loc = LocalizationService.Instance;
         When = info.CreatedLocal.ToString("g", CultureInfo.CurrentCulture);
-        Reason = loc.GetString($"Backups_Reason_{info.Reason}", info.Reason);
+        Reason = !VersionBackup.Is(info) ? loc.GetString($"Backups_Reason_{info.Reason}", info.Reason)
+            : VersionBackup.VersionOf(info.Reason) is { } version ? string.Format(loc.GetString("Backups_LastStateOf", "Last state of version {0}"), version)
+            : loc.GetString("Backups_LastStateOfEarlier", "Last state of an earlier version");
         ProfilesText = string.Format(loc.GetString("Backups_ProfileCount", "{0} profiles"), info.ProfileCount);
     }
 

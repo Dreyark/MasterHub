@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:MasterHub.Avalonia.Views.Controls"
+             xmlns:ivm="using:MasterHub.Avalonia.ViewModels.Inspector"
+             xmlns:names="using:MasterHub.Core.Integrations"
+             xmlns:loc="using:MasterHub.Avalonia.Localization"
+             x:Class="MasterHub.Avalonia.Views.Controls.NameFieldView"
+             x:Name="Root">
+
+    <!-- A text field; next to it, when a connected program knows the names that fit, a button with the list of them -->
+    <Grid ColumnDefinitions="*,Auto">
+        <TextBox Text="{Binding #Root.Text, Mode=TwoWay}" PlaceholderText="{Binding #Root.Hint}" />
+        <Button x:Name="ListButton" Grid.Column="1" Classes="iconBtn" Margin="4,0,0,0" Padding="8" VerticalAlignment="Stretch"
+                IsVisible="{Binding #Root.Kind, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter={x:Static names:NameKind.None}}"
+                ToolTip.Tip="{loc:Loc Names_Choose}" AutomationProperties.Name="{loc:Loc Names_Choose}">
+            <PathIcon Data="{StaticResource IconChevronDown}" Width="12" Height="12" />
+            <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedRight" Opened="OnListOpened" Closed="OnListClosed">
+                    <StackPanel x:Name="ListPanel" x:DataType="ivm:NamePickerViewModel" Width="300" Spacing="6">
+                        <TextBox x:Name="SearchBox" Text="{Binding Query, Mode=TwoWay}" PlaceholderText="{loc:Loc Names_Search}" KeyDown="OnSearchKeyDown" />
+                        <TextBlock Text="{Binding Status}" Classes="dim" FontSize="11" TextWrapping="Wrap"
+                                   IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <ListBox x:Name="NamesList" ItemsSource="{Binding Results}" MaxHeight="280" Tapped="OnNameTapped" KeyDown="OnNamesKeyDown">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="names:NameChoice">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" Classes="dim" FontSize="10.5" TextTrimming="CharacterEllipsis"
+                                                   IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+                </Flyout>
+            </Button.Flyout>
+        </Button>
+    </Grid>
+</UserControl>

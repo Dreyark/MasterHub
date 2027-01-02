@@ -190,9 +190,7 @@ public partial class KeyItemViewModel
         LoadLookRules(model.LookRules);
         LoadStyle(model.Style);
         StateMode = model.StateMode;
-        ObsSceneName = !string.IsNullOrWhiteSpace(model.ObsSceneName) 
-            ? model.ObsSceneName 
-            : (model.Action == DeckActionType.ObsSceneSwitch && !string.IsNullOrWhiteSpace(model.ActionParameter) ? model.ActionParameter : "");
+        ObsSceneName = model.SceneToShow();
         ActionParameter = isPlugin ? "" : (!string.IsNullOrWhiteSpace(model.ActionParameter)
             ? model.ActionParameter
             : (model.Action == DeckActionType.ObsSceneSwitch && !string.IsNullOrWhiteSpace(model.ObsSceneName) 

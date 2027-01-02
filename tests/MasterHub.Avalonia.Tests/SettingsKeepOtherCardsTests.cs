@@ -14,7 +14,6 @@ using MasterHub.Core.Integrations.Teams;
 using MasterHub.Core.Integrations.Twitch;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Monitoring;
 using MasterHub.Core.Profiles;
@@ -42,6 +41,30 @@ public sealed class SettingsKeepOtherCardsTests : IDisposable
     private static T F<T>() where T : class => EmptyProxy<T>.Create();
 
     [AvaloniaFact]
+    public async Task ThePlaylistsOfSpotify_AreShown_AndThePickedOneGivesItsAddress()
+    {
+        var profiles = new ProfileService(_dir, new SecretProtectionService());
+        var (spotify, answers) = LiveProxy<ISpotifyService>.Create();
+        answers.Values["IsConnected"] = true;
+        answers.Values["CurrentState"] = new SpotifyPlaybackState(false, false, SpotifyRepeatMode.Off, false, null, null, null, null, null, 0, true);
+        answers.Values["GetUserPlaylistsAsync"] = Task.FromResult<IReadOnlyList<SpotifyPlaylistItem>>(new[] { new SpotifyPlaylistItem("xyz", "Evening", "spotify:playlist:xyz", null, 7) });
+        var device = F<IMasterHubDeviceService>();
+        var canvas = new CanvasViewModel(device, F<IKeyRenderer>(), F<IAnimatedKeyRenderer>(), F<ISystemControlService>(),
+            F<IAudioService>(), F<IRazerService>(), F<IWootingService>(), F<ISystemMonitorService>(), F<INowPlayingService>(),
+            F<IObsService>(), F<IDiscordService>(), F<ITeamsService>(), F<ITwitchService>(), F<IKickService>(), F<IJetKvmService>(),
+            spotify, F<IVlcService>(), F<IVoicemodService>(), F<IStreamlabsService>(), profiles);
+        var settings = new SettingsPageViewModel(device, canvas, F<IDiscordService>(), F<IObsService>(), F<ITwitchService>(),
+            F<IKickService>(), F<IJetKvmService>(), spotify, F<IVlcService>(), F<IVoicemodService>(),
+            F<IHomeAssistantService>(), profiles, F<ISystemControlService>(), F<IStartupService>());
+
+        await settings.LoadSpotifyPlaylistsAsync();
+        settings.SelectedSpotifyPlaylist = settings.SpotifyPlaylists.Single();
+
+        Assert.Equal("spotify:playlist:xyz", settings.SpotifyTestUri);
+        Assert.True(File.Exists(Shot.Render(new MasterHub.Avalonia.Views.Pages.SpotifySettingsCardView { DataContext = settings }, "settings_spotify_playlists", 760, 620)));
+    }
+
+    [AvaloniaFact]
     public void SavingAnotherSetting_KeepsTheAssistantAndTheOtherCards()
     {
         var profiles = new ProfileService(_dir, new SecretProtectionService());
@@ -49,7 +72,7 @@ public sealed class SettingsKeepOtherCardsTests : IDisposable
         var canvas = new CanvasViewModel(device, F<IKeyRenderer>(), F<IAnimatedKeyRenderer>(), F<ISystemControlService>(),
             F<IAudioService>(), F<IRazerService>(), F<IWootingService>(), F<ISystemMonitorService>(), F<INowPlayingService>(),
             F<IObsService>(), F<IDiscordService>(), F<ITeamsService>(), F<ITwitchService>(), F<IKickService>(), F<IJetKvmService>(),
-            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IYouTubeService>(), F<IStreamlabsService>(), profiles);
+            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IStreamlabsService>(), profiles);
         var settings = new SettingsPageViewModel(device, canvas, F<IDiscordService>(), F<IObsService>(), F<ITwitchService>(),
             F<IKickService>(), F<IJetKvmService>(), F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(),
             F<IHomeAssistantService>(), profiles, F<ISystemControlService>(), F<IStartupService>());
@@ -86,7 +109,7 @@ public sealed class SettingsKeepOtherCardsTests : IDisposable
         var canvas = new CanvasViewModel(device, F<IKeyRenderer>(), F<IAnimatedKeyRenderer>(), F<ISystemControlService>(),
             F<IAudioService>(), F<IRazerService>(), F<IWootingService>(), F<ISystemMonitorService>(), F<INowPlayingService>(),
             F<IObsService>(), F<IDiscordService>(), F<ITeamsService>(), F<ITwitchService>(), F<IKickService>(), F<IJetKvmService>(),
-            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IYouTubeService>(), F<IStreamlabsService>(), profiles);
+            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IStreamlabsService>(), profiles);
         var settings = new SettingsPageViewModel(device, canvas, F<IDiscordService>(), F<IObsService>(), F<ITwitchService>(),
             F<IKickService>(), F<IJetKvmService>(), F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(),
             F<IHomeAssistantService>(), profiles, F<ISystemControlService>(), F<IStartupService>());
@@ -113,7 +136,7 @@ public sealed class SettingsKeepOtherCardsTests : IDisposable
         var canvas = new CanvasViewModel(device, F<IKeyRenderer>(), F<IAnimatedKeyRenderer>(), F<ISystemControlService>(),
             F<IAudioService>(), F<IRazerService>(), F<IWootingService>(), F<ISystemMonitorService>(), F<INowPlayingService>(),
             F<IObsService>(), F<IDiscordService>(), F<ITeamsService>(), F<ITwitchService>(), F<IKickService>(), F<IJetKvmService>(),
-            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IYouTubeService>(), F<IStreamlabsService>(), profiles);
+            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IStreamlabsService>(), profiles);
         var settings = new SettingsPageViewModel(device, canvas, F<IDiscordService>(), F<IObsService>(), F<ITwitchService>(),
             F<IKickService>(), F<IJetKvmService>(), F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(),
             F<IHomeAssistantService>(), profiles, F<ISystemControlService>(), F<IStartupService>())

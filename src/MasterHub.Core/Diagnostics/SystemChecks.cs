@@ -33,7 +33,7 @@ public interface ISystemProbe
 /// </summary>
 public static class SystemChecks
 {
-    public const int PluginPort = 28123;
+    public static int PluginPort => TestCopy.PluginPort;
 
     public static IReadOnlyList<DoctorCheck> Run(ISystemProbe probe)
     {
@@ -96,13 +96,17 @@ public sealed class SystemProbe : ISystemProbe
     private readonly ISecretProtectionService _secrets;
     private readonly IStartupService _startup;
 
-    public SystemProbe(ISecretProtectionService? secrets = null, IStartupService? startup = null)
+    private readonly Func<int> _visibleModules;
+
+    /// <param name="visibleModules">Counts the modules of a deck that is not on USB (the test copy).</param>
+    public SystemProbe(ISecretProtectionService? secrets = null, IStartupService? startup = null, Func<int>? visibleModules = null)
     {
+        _visibleModules = visibleModules ?? (() => MasterHubUsbTransport.ScanDevices().Count);
         _secrets = secrets ?? new SecretProtectionService();
         _startup = startup ?? new WindowsStartupService();
     }
 
-    public int VisibleModules() => MasterHubUsbTransport.ScanDevices().Count;
+    public int VisibleModules() => _visibleModules();
 
     public bool IsPortListening(int port) =>
         IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => e.Port == port);

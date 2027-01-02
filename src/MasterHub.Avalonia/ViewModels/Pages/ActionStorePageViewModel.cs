@@ -169,6 +169,7 @@ public partial class ActionStorePageViewModel : ObservableObject
         {
             RefreshIntegrations();
             RefreshPlugins();
+            _catalog.OnLanguageChanged();
         };
 
         RefreshIntegrations();
@@ -303,7 +304,7 @@ public partial class ActionStorePageViewModel : ObservableObject
     [RelayCommand]
     public void OpenPluginsFolder()
     {
-        string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub", "plugins");
+        string path = AppFolder.At("plugins");
         try
         {
             Directory.CreateDirectory(path);
@@ -338,12 +339,12 @@ public partial class ActionStorePageViewModel : ObservableObject
         if (item.IsRunning)
         {
             await _streamDeckHost.StopPluginAsync(item.PluginUuid);
-            StatusMessage = $"Zatrzymano: {item.Name}";
+            StatusMessage = string.Format(LocalizationService.Instance.GetString("Plugin_Stopped", "Stopped: {0}"), item.Name);
         }
         else
         {
             await _streamDeckHost.StartPluginAsync(item.PluginUuid);
-            StatusMessage = $"Uruchomiono: {item.Name}";
+            StatusMessage = string.Format(LocalizationService.Instance.GetString("Plugin_Started", "Started: {0}"), item.Name);
         }
         RefreshPlugins();
     }

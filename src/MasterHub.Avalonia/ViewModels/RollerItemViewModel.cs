@@ -69,18 +69,6 @@ public partial class RollerItemViewModel : ObservableObject, IDisposable
         set => SetField(ref _isActivityActive, value);
     }
 
-    public static RollerActionType[] AvailableActions => new[]
-    {
-        RollerActionType.None,
-        RollerActionType.MasterVolume,
-        RollerActionType.ScrollVertical,
-        RollerActionType.ScrollHorizontal,
-        RollerActionType.MediaTrack,
-        RollerActionType.RazerDpiCycle,
-        RollerActionType.RazerProfileCycle,
-        RollerActionType.WootingProfileCycle
-    };
-
     public void ResetSteps()
     {
         Steps = 0;
@@ -100,10 +88,13 @@ public partial class RollerItemViewModel : ObservableObject, IDisposable
         get => _assignedAction;
         set
         {
+            bool otherParameter = value.HasOtherParameter(_assignedAction);
             if (SetField(ref _assignedAction, value))
             {
-                if (!value.NeedsSource()) Parameter = "";
+                if (otherParameter) Parameter = "";
                 OnPropertyChanged(nameof(IsSourceAction));
+                OnPropertyChanged(nameof(SourceNameLabel));
+                OnPropertyChanged(nameof(SourceNameHint));
                 OnPropertyChanged(nameof(ActionDisplayName));
                 OnPropertyChanged(nameof(HasAction));
                 ActionChangedCallback?.Invoke(this);
@@ -113,7 +104,7 @@ public partial class RollerItemViewModel : ObservableObject, IDisposable
 
     private string _parameter = "";
 
-    /// <summary>The name of the mixer source for a job that moves one.</summary>
+    /// <summary>The mixer source or the Home Assistant device, for a job that moves one.</summary>
     public string Parameter
     {
         get => _parameter;
@@ -123,7 +114,10 @@ public partial class RollerItemViewModel : ObservableObject, IDisposable
         }
     }
 
-    public bool IsSourceAction => AssignedAction.NeedsSource();
+    public bool IsSourceAction => AssignedAction.TakesName();
+
+    public string SourceNameLabel => RollerNames.NameLabel(AssignedAction);
+    public string SourceNameHint => RollerNames.NameHint(AssignedAction);
 
     public RollerItemViewModel()
     {
@@ -141,6 +135,8 @@ public partial class RollerItemViewModel : ObservableObject, IDisposable
     public void NotifyLanguageChanged()
     {
         OnPropertyChanged(nameof(Name));
+        OnPropertyChanged(nameof(SourceNameLabel));
+        OnPropertyChanged(nameof(SourceNameHint));
         OnPropertyChanged(nameof(ActionDisplayName));
         OnPropertyChanged(nameof(LastDirectionDisplay));
     }

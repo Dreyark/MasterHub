@@ -11,6 +11,14 @@ public enum ActionOutcome
     NotApplicable
 }
 
+/// <summary>An answer of a service that says itself whether the command worked, and why not.</summary>
+public interface IActionAnswer
+{
+    bool Success { get; }
+
+    string? ErrorMessage { get; }
+}
+
 /// <summary>Result of an action with the reason when it failed.</summary>
 public readonly record struct ActionResult(ActionOutcome Outcome, string? Reason = null)
 {

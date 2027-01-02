@@ -6,11 +6,14 @@ public enum AudioTargetType
     MasterRecording,    // Głośność mikrofonu
     Process,            // Konkretny proces (np. Spotify, Discord, Chrome)
     None,               // Brak powiązania
-    HomeAssistantLight, // 💡 Suwak: Jasność oświetlenia Home Assistant (0..255)
+    HomeAssistantLight, // 💡 a device of Home Assistant with a level: light, volume, blind, fan, thermostat, number (once lights only)
     ForegroundApp,      // 🔊 Program na wierzchu (T-17 d)
     EverythingElse,     // 🎚 Wszystko inne – programy, których nie obsługuje żaden inny suwak profilu (T-17 h)
     ObsSource,          // 🎬 Głośność źródła w mikserze OBS; nazwa źródła w TargetProcessName (T-34 #14)
-    StreamlabsSource    // 🎬 Głośność źródła w mikserze Streamlabs Desktop (T-34 #21)
+    StreamlabsSource,   // 🎬 Głośność źródła w mikserze Streamlabs Desktop (T-34 #21)
+    DiscordMicVolume,   // how loud others hear you in Discord (its own setting, not the level in Windows)
+    DiscordVolume,      // how loud you hear others in Discord
+    SpotifyVolume       // the device Spotify plays on, also a phone or a speaker
 }
 
 public class AudioSessionItem

@@ -29,11 +29,10 @@ public sealed class StreamDeckWebSocketServer : IDisposable
     private readonly ConcurrentDictionary<string, JsonElement> _globalSettings = new();
     private readonly ConcurrentDictionary<WebSocket, SemaphoreSlim> _socketSendLocks = new();
     private readonly ConcurrentDictionary<string, string> _runnerPages = new(StringComparer.OrdinalIgnoreCase);
-    private readonly string _globalSettingsFilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "MasterHub", "streamdeck_global_settings.json");
+    private readonly string _globalSettingsFilePath = AppFolder.At("streamdeck_global_settings.json");
 
-    private CancellationTokenSource? _cts;
+    private readonly CancellationTokenSource _cts = new();
+    private readonly CancellationToken _stopping;   // still readable after the source is disposed
     private Task? _listenTask;
     private bool _isDisposed;
 
@@ -74,6 +73,7 @@ public sealed class StreamDeckWebSocketServer : IDisposable
     public StreamDeckWebSocketServer(int preferredPort = 28123)
     {
         Port = preferredPort;
+        _stopping = _cts.Token;
         LoadGlobalSettingsFromDisk();
     }
 
@@ -120,7 +120,6 @@ public sealed class StreamDeckWebSocketServer : IDisposable
     {
         if (IsRunning) return;
 
-        _cts = new CancellationTokenSource();
         bool started = false;
         int attempts = 0;
 
@@ -150,12 +149,12 @@ public sealed class StreamDeckWebSocketServer : IDisposable
 
     private async Task AcceptClientsAsync()
     {
-        while (_listener.IsListening && _cts != null && !_cts.IsCancellationRequested)
+        while (_listener.IsListening && !_stopping.IsCancellationRequested)
         {
             try
             {
                 var context = await _listener.GetContextAsync();
-                if (_cts == null || _cts.IsCancellationRequested)
+                if (_stopping.IsCancellationRequested)
                 {
                     try { context.Response.Close(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                     break;
@@ -432,14 +431,14 @@ public sealed class StreamDeckWebSocketServer : IDisposable
             var buffer = new byte[64 * 1024];
             using var ms = new MemoryStream();
 
-            while (webSocket.State == WebSocketState.Open && _cts != null && !_cts.IsCancellationRequested)
+            while (webSocket.State == WebSocketState.Open && !_stopping.IsCancellationRequested)
             {
                 ms.SetLength(0);
                 WebSocketReceiveResult result;
 
                 do
                 {
-                    result = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), _cts.Token);
+                    result = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), _stopping);
                     if (result.MessageType == WebSocketMessageType.Close)
                     {
                         var sendLock = _socketSendLocks.GetOrAdd(webSocket, _ => new SemaphoreSlim(1, 1));
@@ -1333,7 +1332,8 @@ public sealed class StreamDeckWebSocketServer : IDisposable
             _socketSendLocks.Clear();
 
             // 2. Anuluj pętlę roboczą i zamknij listener
-            _cts?.Cancel();
+            _cts.Cancel();
+            _cts.Dispose();
 
             try { _listener.Stop(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             try { _listener.Close(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }

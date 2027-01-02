@@ -4,8 +4,8 @@ using MasterHub.Core.Models;
 
 namespace MasterHub.Core.Diagnostics;
 
-/// <summary>One module as the diagnostics page sees it.</summary>
-public sealed record ModuleStatus(MasterHubModuleType Module, bool Connected, string Serial);
+/// <summary>One module as the diagnostics page sees it. <paramref name="SilentName"/>: its name when it is plugged in but does not answer.</summary>
+public sealed record ModuleStatus(MasterHubModuleType Module, bool Connected, string Serial, string? SilentName = null);
 
 /// <summary>What a module failed to do.</summary>
 public enum HardwareFaultKind
@@ -23,7 +23,7 @@ public readonly record struct DeckCounters(
 
 /// <summary>
 /// What the module test and the diagnostics need from the deck (T-29). Implemented by <c>MasterHubManager</c>. The test
-/// sends only colour commands, and the reads are only the two the app already makes (fader positions, base orientation).
+/// sends only colours and pictures, and the reads are only the two the app already makes (fader positions, base orientation).
 /// </summary>
 public interface IDiagnosticsHardware
 {
@@ -44,6 +44,19 @@ public interface IDiagnosticsHardware
 
     /// <summary>Shows a colour on one screen or light of a held module (<paramref name="index"/> -1 = all). 0 = accepted.</summary>
     int ShowTestColour(MasterHubModuleType module, int index, byte r, byte g, byte b);
+
+    /// <summary>
+    /// Shows a picture on the held keys exactly as it is, without turning it for a deck that stands upright: on the whole panel
+    /// (<paramref name="key"/> -1) or on one key, counted on the module itself. 0 = accepted.
+    /// </summary>
+    /// <param name="overlap">Sends this one picture the fast or the plain way; <c>null</c> = as <see cref="OverlapPictures"/> says.</param>
+    int ShowTestPicture(int key, byte[] jpeg, bool? overlap = null);
+
+    /// <summary>Whether pictures are sent with several of their parts on their way at once (P-07).</summary>
+    bool OverlapPictures { get; set; }
+
+    /// <summary>How long one search for modules takes (it runs every two seconds, P-08).</summary>
+    TimeSpan MeasureModuleSearch();
 
     IReadOnlyList<ModuleRead> ReadModule(MasterHubModuleType module);
 

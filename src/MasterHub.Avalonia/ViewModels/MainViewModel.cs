@@ -92,17 +92,22 @@ public partial class MainViewModel : ObservableObject
         MasterHub.Avalonia.ViewModels.Pages.DiagnosticsPageViewModel? diagnostics = null,
         MasterHub.Core.Status.IStatusBoard? statusBoard = null,
         MasterHub.Core.Integrations.Streamlabs.IStreamlabsService? streamlabs = null,
-        MasterHub.Core.Integrations.Twitch.TwitchDeviceAuth? twitchAuth = null)
+        MasterHub.Core.Integrations.Twitch.TwitchDeviceAuth? twitchAuth = null,
+        MasterHub.Core.Integrations.Kick.KickSignIn? kickSignIn = null,
+        MasterHub.Core.Integrations.YouTube.IYouTubeService? youTube = null)
     {
         if (twitchAuth != null) settings.UseTwitchSignIn(twitchAuth);
+        if (kickSignIn != null) settings.UseKickSignIn(kickSignIn);
         if (streamlabs != null)
             settings.Streamlabs = new MasterHub.Avalonia.ViewModels.Pages.StreamlabsCardViewModel(streamlabs, profileService);
+        if (youTube != null) settings.YouTube = new MasterHub.Avalonia.ViewModels.Pages.YouTubeCardViewModel(youTube, profileService);
         if (statusBoard != null)
             settings.YourApps = new MasterHub.Avalonia.ViewModels.Pages.YourAppsCardViewModel(statusBoard, canvas.PutAppStatusKey);
         Diagnostics = diagnostics;
         if (diagnostics != null)
         {
             diagnostics.RepaintDeck = () => canvas.RepaintDeck();
+            diagnostics.RestartModule = RestartModuleAsync;
             // the module list is read when the page is opened (and after every journal note)
             navigation.PropertyChanged += (_, e) =>
             {
@@ -201,6 +206,9 @@ public partial class MainViewModel : ObservableObject
     /// <summary>"Connecting…" for the first seconds, then Connected / Disconnected (T-34 #13).</summary>
     public MasterHub.Core.Devices.DeckLinkPhase LinkPhase => _linkPhase;
 
+    /// <summary>This window belongs to the test copy: the title bar says so.</summary>
+    public bool IsTestCopy { get; internal set; } = TestCopy.IsOn;
+
     public string ConnectionStatusText
     {
         get
@@ -248,18 +256,4 @@ public partial class MainViewModel : ObservableObject
     }
 
     private bool _graceCheckScheduled;
-    private readonly HashSet<string> _reportedSilent = new();
-
-    /// <summary>One banner for each module that stopped answering; the same one again only after it had answered or was taken off.</summary>
-    private void ReportSilentModules(IReadOnlyList<string> silent)
-    {
-        _reportedSilent.IntersectWith(silent);
-        foreach (string name in silent)
-        {
-            if (!_reportedSilent.Add(name)) continue;
-            string text = MasterHub.Core.Localization.LocalizationService.Instance.GetString("Notice_ModuleSilent",
-                "{0} does not respond. Take the module off the base and put it back.");
-            Canvas.Notices.Post(MasterHub.Core.Notices.NoticeLevel.Error, string.Format(text, name), "silent:" + name);
-        }
-    }
 }

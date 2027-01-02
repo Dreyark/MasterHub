@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MasterHub.Avalonia.ViewModels.Inspector"
+             xmlns:p="using:MasterHub.Core.Profiles"
              xmlns:loc="using:MasterHub.Avalonia.Localization"
              x:Class="MasterHub.Avalonia.Views.Inspector.DeckSceneSettingsView"
              x:DataType="vm:DeckSceneViewModel">
@@ -33,6 +34,35 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
+            <CheckBox Content="{loc:Loc Scene_TryFirst}" IsChecked="{Binding TryFirst, Mode=TwoWay}" ToolTip.Tip="{loc:Loc Scene_TryFirstTip}" />
+            <Border Classes="callout" IsVisible="{Binding IsTrying}">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                    <TextBlock Grid.Column="0" Text="{Binding TrialText}" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="pillBtn" Content="{loc:Loc Draft_PutBack}" Command="{Binding ReturnCommand}" />
+                    <Button Grid.Column="2" Classes="pillBtn active" Content="{loc:Loc Draft_Keep}" Command="{Binding KeepCommand}" />
+                </Grid>
+            </Border>
+
+            <StackPanel Spacing="4" IsVisible="{Binding HasPresets}">
+                <TextBlock Text="{loc:Loc Scene_Presets}" Classes="caption" />
+                <ItemsControl ItemsSource="{Binding Presets}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="p:ScenePreset">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" Margin="0,0,0,4">
+                                <Button Grid.Column="0" Classes="actionBtn" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,5"
+                                        Command="{Binding $parent[ItemsControl].((vm:DeckSceneViewModel)DataContext).UsePresetCommand}" CommandParameter="{Binding}">
+                                    <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                </Button>
+                                <Button Grid.Column="1" Classes="iconBtn" Padding="6" ToolTip.Tip="{loc:Loc Scene_PresetRemove}"
+                                        Command="{Binding $parent[ItemsControl].((vm:DeckSceneViewModel)DataContext).RemovePresetCommand}" CommandParameter="{Binding}">
+                                    <PathIcon Data="{StaticResource IconTrash}" Width="12" Height="12" />
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
             <StackPanel Spacing="6" IsVisible="{Binding IsOn}">
                 <Grid ColumnDefinitions="*,Auto,Auto">
                     <TextBlock Grid.Column="0" Text="{loc:Loc Scene_Color}" Classes="caption" VerticalAlignment="Center" />
@@ -55,6 +85,14 @@
 
                 <CheckBox Content="{loc:Loc Scene_Ripples}" IsChecked="{Binding Ripples, Mode=TwoWay}" />
                 <CheckBox Content="{loc:Loc Scene_Lights}" IsChecked="{Binding LightsFollow, Mode=TwoWay}" ToolTip.Tip="{loc:Loc Scene_LightsTip}" />
+                <CheckBox Content="{loc:Loc Scene_Load}" IsChecked="{Binding FollowsLoad, Mode=TwoWay}" ToolTip.Tip="{loc:Loc Scene_LoadTip}" />
+                <CheckBox Content="{loc:Loc Scene_Cover}" IsChecked="{Binding FollowsCover, Mode=TwoWay}" ToolTip.Tip="{loc:Loc Scene_CoverTip}" />
+
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <TextBox Grid.Column="0" Text="{Binding PresetName}" PlaceholderText="{loc:Loc Scene_PresetName}" MaxLength="{Binding MaxPresetName}" />
+                    <Button Grid.Column="1" Classes="pillBtn" Content="{loc:Loc Scene_PresetSave}" Command="{Binding SavePresetCommand}"
+                            ToolTip.Tip="{loc:Loc Scene_PresetSaveTip}" />
+                </Grid>
             </StackPanel>
         </StackPanel>
     </Border>

@@ -58,7 +58,7 @@ public sealed class PressCounter : IPressCounter
     public PressCounter(Func<bool> enabled, string? path = null, Func<DateTime>? now = null)
     {
         _enabled = enabled ?? throw new ArgumentNullException(nameof(enabled));
-        _path = path ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub", "presses.json");
+        _path = path ?? AppFolder.At("presses.json");
         _now = now ?? (() => DateTime.Now);
     }
 

@@ -78,7 +78,7 @@ public sealed class CrashReportStore
     private readonly string _path;
 
     public CrashReportStore(string? path = null) =>
-        _path = path ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub", "last-crash.json");
+        _path = path ?? AppFolder.At("last-crash.json");
 
     public string FilePath => _path;
 

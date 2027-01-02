@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using MasterHub.Core.Localization;
 
 namespace MasterHub.Core.Integrations.StreamDeck;
 
@@ -51,7 +52,7 @@ public class PluginCatalogService : IPluginCatalogService, IDisposable
         }
         else
         {
-            string appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub");
+            string appData = AppFolder.Path;
             Directory.CreateDirectory(appData);
             _cachePath = Path.Combine(appData, "catalog_cache.json");
         }
@@ -177,7 +178,7 @@ public class PluginCatalogService : IPluginCatalogService, IDisposable
                 {
                     total += read;
                     if (total > MaxPackageBytes)
-                        throw new InvalidDataException("Pakiet wtyczki przekracza dopuszczalny rozmiar.");
+                        throw new InvalidDataException(ServiceText.Of("PluginTooLarge"));
                     await fs.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
                 }
             }

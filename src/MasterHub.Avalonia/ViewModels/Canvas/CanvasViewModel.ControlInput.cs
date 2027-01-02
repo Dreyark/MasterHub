@@ -19,7 +19,6 @@ using MasterHub.Core.Integrations.Spotify;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
 using MasterHub.Core.Integrations.Twitch;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Models;
 using MasterHub.Core.Monitoring;
@@ -85,20 +84,17 @@ public partial class CanvasViewModel
                     break;
                 case AudioTargetType.ObsSource:
                 case AudioTargetType.StreamlabsSource:
-                    MoveMixerFader(slider, percent);
-                    break;
+                case AudioTargetType.DiscordMicVolume:
+                case AudioTargetType.DiscordVolume:
+                case AudioTargetType.SpotifyVolume:
                 case AudioTargetType.HomeAssistantLight:
-                    if (!string.IsNullOrWhiteSpace(slider.TargetProcessName) && _homeAssistantService != null)
-                    {
-                        byte brightness = (byte)Math.Clamp((int)Math.Round((percent / 100.0) * 255.0), 0, 255);
-                        _ = _homeAssistantService.SetLightBrightnessAsync(slider.TargetProcessName, brightness);
-                    }
+                    MoveMixerFader(slider, percent);
                     break;
             }
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[CanvasViewModel] Błąd regulacji głośności: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"[CanvasViewModel] Changing the volume failed: {ex.Message}");
         }
     }
 
@@ -129,27 +125,21 @@ public partial class CanvasViewModel
                 else _systemControl.PreviousTrack();
                 break;
             case RollerActionType.RazerDpiCycle:
-                _razerService.CycleDpi(direction);
-                break;
-            case RollerActionType.RazerProfileCycle:
-                _razerService.CycleProfile(direction);
+                OnPeripheral(() => _razerService.CycleDpi(direction));
                 break;
             case RollerActionType.RazerPollingRateCycle:
-                _razerService.CyclePollingRate(direction);
+                OnPeripheral(() => _razerService.CyclePollingRate(direction));
                 break;
             case RollerActionType.WootingProfileCycle:
-                if (direction > 0) _wootingService.CycleProfileNext();
-                else _wootingService.CycleProfile(-1);
+                OnPeripheral(() => _wootingService.CycleProfile(direction));
                 break;
             case RollerActionType.ObsSourceVolume:
             case RollerActionType.StreamlabsSourceVolume:
-                TurnMixerSource(action, parameter, direction);
-                break;
+            case RollerActionType.DiscordMicVolume:
+            case RollerActionType.DiscordVolume:
+            case RollerActionType.SpotifyVolume:
             case RollerActionType.HomeAssistantLightBrightness:
-                if (_homeAssistantService != null)
-                {
-                    _ = _homeAssistantService.AdjustLightBrightnessAsync(null, direction * 15);
-                }
+                TurnMixerSource(action, parameter, direction);
                 break;
             case RollerActionType.None:
             default:

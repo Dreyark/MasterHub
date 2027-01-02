@@ -25,6 +25,12 @@
 
         <!-- Prawa strona: status połączenia i przyciski okna -->
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+            <Border IsVisible="{Binding IsTestCopy}" BorderBrush="{StaticResource AccentWarningBrush}" Background="Transparent"
+                    BorderThickness="1" CornerRadius="14" Padding="12,5" VerticalAlignment="Center"
+                    ToolTip.Tip="{loc:Loc Shell_TestCopyHint}">
+                <TextBlock Text="{loc:Loc Shell_TestCopy}" FontSize="11.5" FontWeight="SemiBold"
+                           Foreground="{StaticResource AccentWarningBrush}" VerticalAlignment="Center" />
+            </Border>
             <Border Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource BorderSubtleBrush}"
                     BorderThickness="1" CornerRadius="14" Padding="12,5" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" Spacing="8">

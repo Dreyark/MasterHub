@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using MasterHub.Core.Actions;
 using MasterHub.Core.Audio;
 using MasterHub.Core.Models;
+using MasterHub.Core.Localization;
 
 namespace MasterHub.Core.Profiles;
 
@@ -141,6 +142,9 @@ public class KeyAssignmentModel
     // --- ETAP 4.4: OBS STUDIO — PRZEŁĄCZANIE SCEN ---
     public string? ObsSceneName { get; set; }
 
+    /// <summary>The scene of a scene key. Templates, the API and MCP only write <see cref="ActionParameter"/>; old files may only have <see cref="ObsSceneName"/>.</summary>
+    public string SceneToShow() => Action == DeckActionType.ObsSceneSwitch && !string.IsNullOrWhiteSpace(ActionParameter) ? ActionParameter : ObsSceneName ?? "";
+
     // --- ETAP 8.2: AKCJE WARUNKOWE (CONDITIONAL ACTIONS) ---
     public ConditionalActionModel? ConditionalAction { get; set; }
 
@@ -155,7 +159,7 @@ public class SliderAssignmentModel
     public int Index { get; set; }
     public AudioTargetType TargetType { get; set; } = AudioTargetType.None;
     public string TargetProcessName { get; set; } = "";
-    public string DisplayTarget { get; set; } = "⚪ Brak (Nieprzypisany)";
+    public string DisplayTarget { get; set; } = DefaultNames.NoTarget;
     public string ColorHex { get; set; } = "#000000";
     public int Brightness { get; set; } = 0;
 
@@ -212,8 +216,33 @@ public class KnobAssignmentModel
     public string RotateModes { get; set; } = "";
 }
 
+/// <summary>What the screen of the dial can show (<see cref="DialAssignmentModel.DisplayWidget"/>).</summary>
+public static class DialWidgets
+{
+    /// <summary>The picture, or the colour when there is none.</summary>
+    public const string Image = "Image";
+    public const string Clock = "Clock";
+    public const string LiveValue = "LiveValue";
+
+    public static readonly IReadOnlyList<string> All = new[] { Image, Clock, LiveValue };
+
+    /// <summary>The known name for what a profile says; an unknown or missing one is <see cref="Image"/>.</summary>
+    public static string Of(string? widget) => All.FirstOrDefault(w => string.Equals(w, widget, StringComparison.OrdinalIgnoreCase)) ?? Image;
+}
+
+/// <summary>One more screen of the dial, behind the first one; a turn job of the dial goes through them (T-19).</summary>
+public class DialFaceModel
+{
+    /// <summary>One of <see cref="DialWidgets"/>. <see cref="DialWidgets.Image"/> is the dial's own picture or colour.</summary>
+    public string Widget { get; set; } = DialWidgets.Clock;
+    public LiveValues.LiveValueSettings? LiveValue { get; set; }
+}
+
 public class DialAssignmentModel
 {
+    /// <summary>How many screens can stand behind the first one.</summary>
+    public const int MaxMoreFaces = 5;
+
     public RollerActionType RotateAction { get; set; } = RollerActionType.None;
     public DeckActionType PressAction { get; set; } = DeckActionType.None;
     public string PressActionParameter { get; set; } = "";
@@ -226,7 +255,21 @@ public class DialAssignmentModel
     public byte Brightness { get; set; } = 100; // 0..100
     public string ColorHex { get; set; } = "#00E5A3";
     public string? ImagePath { get; set; }
-    public string DisplayWidget { get; set; } = "Image"; // "Image", "Clock", "CpuDial", "Volume"
+    /// <summary>What the dial shows, one of <see cref="DialWidgets"/>. Anything else counts as the picture or colour.</summary>
+    public string DisplayWidget { get; set; } = DialWidgets.Image;
+
+    /// <summary>T-11: source and look of the live value when <see cref="DisplayWidget"/> is <see cref="DialWidgets.LiveValue"/>. Tokens are never in here, only the name of the stored one.</summary>
+    public LiveValues.LiveValueSettings? LiveValue { get; set; }
+
+    /// <summary>T-19: the screens behind the first one, for <see cref="RollerActionType.DialFaces"/>. Null = only the first one.</summary>
+    public List<DialFaceModel>? MoreFaces { get; set; }
+
+    /// <summary>The live values of all screens, the first one included.</summary>
+    public IEnumerable<LiveValues.LiveValueSettings> AllLiveValues() =>
+        (MoreFaces ?? new()).Select(f => f?.LiveValue).Prepend(LiveValue).OfType<LiveValues.LiveValueSettings>();
+
+    /// <summary>T-13: while a timer runs the dial shows the time left instead of its picture or colour.</summary>
+    public bool ShowTimers { get; set; }
 
     /// <summary>T-17 i: the turn jobs of RotateAction = Modes, or the mixer source of ObsSourceVolume / StreamlabsSourceVolume.</summary>
     public string RotateModes { get; set; } = "";
@@ -271,7 +314,7 @@ public class SmartProfileRule
 public class KeyFolderModel
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    public string Name { get; set; } = "Nowy Folder";
+    public string Name { get; set; } = DefaultNames.Folder;
     public string? ParentFolderId { get; set; }
     public List<KeyAssignmentModel> Keys { get; set; } = new();
 
@@ -288,8 +331,8 @@ public class KeyFolderModel
         {
             Index = 0,
             Action = DeckActionType.GoBack,
-            CustomTitle = "POWRÓT",
-            CustomSubtitle = "Wróć",
+            CustomTitle = DefaultNames.BackTitle,
+            CustomSubtitle = DefaultNames.BackSubtitle,
             BackgroundColorHex = "#1E293B"
         });
 
@@ -320,7 +363,7 @@ public class KeyPageModel : INotifyPropertyChanged
     private bool _isSelected;
 
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    public string Name { get; set; } = "Strona 1";
+    public string Name { get; set; } = DefaultNames.Page(1);
     public int PageIndex { get; set; } = 0;
     public List<KeyAssignmentModel> Keys { get; set; } = new();
 
@@ -357,7 +400,7 @@ public class KeyPageModel : INotifyPropertyChanged
         var page = new KeyPageModel
         {
             PageIndex = pageIndex,
-            Name = name ?? $"Strona {pageIndex + 1}"
+            Name = name ?? DefaultNames.Page(pageIndex + 1)
         };
 
         for (int i = 0; i < 15; i++)
@@ -382,7 +425,7 @@ public class ProfileModel
     public int SchemaVersion { get; set; } = Backup.ProfileMigrator.CurrentVersion;
 
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    public string Name { get; set; } = "Domyślny";
+    public string Name { get; set; } = DefaultNames.FirstProfile;
     public bool IsDefault { get; set; } = false;
     /// <summary>
     /// Made by the assistant for a program on this PC (T-37) and not switched on yet: its Smart Profile rules are off, so it never
@@ -479,7 +522,7 @@ public class ProfileModel
         p.Pages.Add(new KeyPageModel
         {
             PageIndex = 0,
-            Name = "Strona 1",
+            Name = DefaultNames.Page(1),
             Keys = new List<KeyAssignmentModel>(p.Keys)
         });
 
@@ -489,7 +532,7 @@ public class ProfileModel
             {
                 Index = i,
                 TargetType = AudioTargetType.None,
-                DisplayTarget = "⚪ Brak (Nieprzypisany)",
+                DisplayTarget = DefaultNames.NoTarget,
                 TargetProcessName = "",
                 ColorHex = "#000000",
                 Brightness = 0

@@ -38,6 +38,7 @@ public class DiagnosticsPageTests
         public bool IsPaused => false;
         public IReadOnlyList<string> UnresponsiveModules => [];
         public bool HandBackOnExit { get; set; }
+        public Task<ModuleRestartResult> RestartModuleAsync(string displayName) => Task.FromResult(ModuleRestartResult.NotNeeded);
         public void PauseDeck() { }
         public void ResumeDeck() { }
         public List<DeviceInfo> ConnectedDevices { get; } =
@@ -74,12 +75,17 @@ public class DiagnosticsPageTests
             DevicesDiscovered?.Invoke(ConnectedDevices);
         }
 
+        public string? SilentDial { get; set; }
         public IReadOnlyList<ModuleStatus> ModuleStatuses =>
-            [new(MasterHubModuleType.KeyDeck15, ConnectedDevices[0].IsConnected, "SERIAL123456"), new(MasterHubModuleType.Fader5, true, "F1")];
+            [new(MasterHubModuleType.KeyDeck15, ConnectedDevices[0].IsConnected, "SERIAL123456"), new(MasterHubModuleType.Fader5, true, "F1"),
+             new(MasterHubModuleType.DialDisplay, false, "D1", SilentDial)];
         public bool HoldModule(MasterHubModuleType module) { Held.Add(module); return true; }
         public void ReleaseModule(MasterHubModuleType module) => Held.Remove(module);
         public bool IsModuleHeld(MasterHubModuleType module) => Held.Contains(module);
         public int ShowTestColour(MasterHubModuleType module, int index, byte r, byte g, byte b) { Colours.Add($"{index}"); return 0; }
+        public int ShowTestPicture(int key, byte[] jpeg, bool? overlap = null) { Colours.Add($"picture {key}"); return 0; }
+        public bool OverlapPictures { get; set; }
+        public TimeSpan MeasureModuleSearch() => TimeSpan.FromMilliseconds(3);
         public IReadOnlyList<ModuleRead> ReadModule(MasterHubModuleType module) => [new ModuleRead("fader positions (0x33)", true, "0 0 0 0 0", 3)];
         public DeckCounters Counters => default;
 
@@ -109,6 +115,7 @@ public class DiagnosticsPageTests
         public Task<bool> SetDialImageAsync(byte[] imageBytes) => Task.FromResult(true);
         public void UpdateKeyDisplay(int keyIndex, bool isPressed) { }
         public void SetKeyImage(int keyIndex, byte[] jpeg) { }
+        public void FlashKey(int keyIndex, byte r, byte g, byte b) { }
         public void SetPanoramicWallpaper(byte[] jpeg) { }
         public Task<bool> SetPanoramicWallpaperAsync(byte[] imageBytes) => Task.FromResult(true);
         public void InitializeKeypadDisplay() { }
@@ -187,6 +194,72 @@ public class DiagnosticsPageTests
         Assert.Equal(1, repaints);
         Assert.False(string.IsNullOrEmpty(page.TestStatus));
         page.Dispose();
+    }
+
+    [AvaloniaFact]
+    public async Task TheKeys_CanCheckTheirPositions_AndASilentModuleCanBeRestarted()
+    {
+        var deck = new FakeDeck { SilentDial = "Dial IPS" };
+        var page = Page(deck, out var service);
+        using var _ = service;
+        var keys = page.Modules.Single(m => m.Module == MasterHubModuleType.KeyDeck15);
+        var dial = page.Modules.Single(m => m.Module == MasterHubModuleType.DialDisplay);
+
+        Assert.Equal(new[] { keys }, page.Modules.Where(m => m.ShowPositions));
+        Assert.Equal(new[] { dial }, page.Modules.Where(m => m.ShowRestart));
+        Assert.True(File.Exists(Shot.Render(new DiagnosticsPageView { DataContext = page }, "diagnostics_restart", 1100, 900)));
+
+        var restarted = new List<string>();
+        page.RestartModule = name => { restarted.Add(name); deck.SilentDial = null; return Task.CompletedTask; };
+        await page.RestartModuleAsync(keys);   // answers: nothing to restart
+        await page.RestartModuleAsync(dial);
+        Assert.Equal(new[] { "Dial IPS" }, restarted);
+        Assert.False(dial.ShowRestart);
+
+        var running = page.TestPositionsAsync();
+        Assert.True(page.IsTesting);
+        Assert.True(System.Threading.SpinWait.SpinUntil(() => deck.Colours.Contains("picture 14"), 10_000));
+        page.StopTest();
+        await running;
+        Assert.Equal("picture -1", deck.Colours[0]);
+        Assert.Empty(deck.Held);
+        page.Dispose();
+    }
+
+    [AvaloniaFact]
+    public async Task Pictures_CanBeMeasured_AndTheSwitchIsSavedAndUsedAtOnce()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "mh-speed-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var deck = new FakeDeck();
+            var profiles = new ProfileService(folder);
+            using var service = new DiagnosticsService(deck, new Probe());
+            using var page = new DiagnosticsPageViewModel(service, () => new ReportContext("9.9.9", [], []), work => work(), profiles);
+            Assert.True(page.HasPictureSwitch);
+            Assert.False(page.OverlapPictures);
+
+            await page.MeasurePicturesAsync();
+            Assert.Equal(3, page.SpeedResult.Split('\n').Length);
+            Assert.DoesNotContain("{", page.SpeedResult);
+            Assert.Equal(PictureSpeedTest.Rounds * 12, deck.Colours.Count);
+            Assert.Empty(deck.Held);
+
+            page.OverlapPictures = true;
+            Assert.True(deck.OverlapPictures);
+            Assert.True(new ProfileService(folder).GetAppSettings().OverlapPictures);
+            Assert.True(File.Exists(Shot.Render(new DiagnosticsPageView { DataContext = page }, "diagnostics_speed", 1100, 1000)));
+
+            deck.Unplug();
+            page.Refresh();
+            await page.MeasurePicturesAsync();
+            Assert.DoesNotContain("\n", page.SpeedResult);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
     }
 
     [AvaloniaFact]

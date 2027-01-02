@@ -115,8 +115,6 @@ public partial class KeyItemViewModel
                 OnPropertyChanged(nameof(SelectedMacro));
                 OnPropertyChanged(nameof(IsHomeAssistantConnected));
                 OnPropertyChanged(nameof(HomeAssistantConnectionStatusDisplay));
-                OnPropertyChanged(nameof(AvailableHomeAssistantEntities));
-                OnPropertyChanged(nameof(SelectedHomeAssistantEntity));
                 OnPropertyChanged(nameof(IsStreamDeckAction));
                 OnPropertyChanged(nameof(HasStreamDeckPlugin));
                 OnPropertyChanged(nameof(StreamDeckPluginName));
@@ -141,7 +139,7 @@ public partial class KeyItemViewModel
         DeckActionType.RazerPollingRate125 or DeckActionType.RazerPollingRate500 or DeckActionType.RazerPollingRate1000 or
         DeckActionType.RazerPollingRate2000 or DeckActionType.RazerPollingRate4000 or DeckActionType.RazerPollingRate8000 => "1000 Hz",
         DeckActionType.RazerProfile1 or DeckActionType.RazerProfile2 or DeckActionType.RazerProfile3 or
-        DeckActionType.RazerProfile4 or DeckActionType.RazerProfile5 or DeckActionType.RazerProfileNext or DeckActionType.RazerProfilePrev => "Profil #1",
+        DeckActionType.RazerProfile4 or DeckActionType.RazerProfile5 or DeckActionType.RazerProfileNext or DeckActionType.RazerProfilePrev => "#1",
         DeckActionType.WootingProfile1 or DeckActionType.WootingProfile2 or DeckActionType.WootingProfile3 or
         DeckActionType.WootingProfileCycle or DeckActionType.WootingProfileNext or DeckActionType.WootingProfilePrev => "1",
         DeckActionType.Delay => "1000",
@@ -159,23 +157,11 @@ public partial class KeyItemViewModel
         _ => ""
     };
 
-    public bool IsMonitoringAction =>
-        AssignedAction is DeckActionType.DisplayCpuUsage or
-                          DeckActionType.DisplayRamUsage or
-                          DeckActionType.DisplayGpuUsage or
-                          DeckActionType.DisplayCpuTemp or
-                          DeckActionType.DisplayGpuTemp or
-                          DeckActionType.DisplayNetworkSpeed or
-                          DeckActionType.DisplayDiskUsage or
-                          DeckActionType.DisplayClock or
-                          DeckActionType.DisplayDate or
-                          DeckActionType.DisplayFps or
-                          DeckActionType.NowPlaying or
-                          DeckActionType.YouTubeLiveViewers or
-                          DeckActionType.LiveValue or
-                          DeckActionType.TimerCountdown or
-                          DeckActionType.TimerPomodoro or
-                          DeckActionType.TimerStopwatch;
+    public bool IsMonitoringAction => MasterHub.Core.Api.ActionSign.ShowsLiveValue(AssignedAction);
+
+    /// <summary>No title, or the one the app put there itself (in the Studio or for a key set through the API): not typed by the user.</summary>
+    internal bool HasDefaultTitle => string.IsNullOrWhiteSpace(CustomTitle) || CustomTitle == GetOriginalActionTitle() ||
+                                     CustomTitle == MasterHub.Core.Api.ActionSign.For(AssignedAction, Number).Title;
 
     public string SubtitleWatermark =>
         IsMonitoringAction && !string.IsNullOrWhiteSpace(_liveValueText)
@@ -184,6 +170,7 @@ public partial class KeyItemViewModel
 
     public string GetEffectiveSubtitle()
     {
+        if (CountdownText != null) return CountdownText;
         if (IsMonitoringAction)
         {
             if (!string.IsNullOrWhiteSpace(_liveValueText))
@@ -202,6 +189,6 @@ public partial class KeyItemViewModel
             return ActiveCustomSubtitle;
         }
 
-        return CustomSubtitle;
+        return ShownSubtitle;
     }
 }

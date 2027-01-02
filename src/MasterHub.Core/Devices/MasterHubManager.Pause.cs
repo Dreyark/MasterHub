@@ -29,7 +29,7 @@ public partial class MasterHubManager
         {
             if (_disposed || _paused) return;
             _paused = true;
-            Log("Wstrzymanie decka: moduły oddane, aplikacja nic nie czyta ani nie rysuje.");
+            Log("Deck paused: the modules are handed back, the app reads and draws nothing.");
             EnterStandby();
             RestoreScreenBrightness();
             DisconnectAll();
@@ -46,7 +46,7 @@ public partial class MasterHubManager
         {
             if (_disposed || !_paused) return;
             _paused = false;
-            Log("Wznowienie decka.");
+            Log("Deck resumed.");
             DiscoverAndConnect();
         }
     }

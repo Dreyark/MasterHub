@@ -202,8 +202,9 @@ public class StreamDeckInstalledPlugin
 
     public string? Url => Manifest.URL;
     public bool HasDials => Manifest.Actions.Exists(a => a.SupportsEncoder);
-    public string StatusDisplay => IsRunning ? "🟢 Uruchomiono" : "⚪ Gotowy";
-    public string ToggleButtonText => IsRunning ? "⏹️ Zatrzymaj" : "▶️ Uruchom";
+    private static string Text(string key) => LocalizationService.Instance.GetString(key);
+    public string StatusDisplay => IsRunning ? Text("Plugin_StateRunning") : Text("Plugin_StateReady");
+    public string ToggleButtonText => IsRunning ? Text("Plugin_StopBtn") : Text("Plugin_StartBtn");
     public string ActionsCountDisplay => ServiceText.Of(HasDials ? "PluginActionsWithDials" : "PluginActions", Manifest.Actions.Count);
     public bool HasPropertyInspector => !string.IsNullOrEmpty(Manifest.PropertyInspectorPath) || Manifest.Actions.Exists(a => !string.IsNullOrEmpty(a.PropertyInspectorPath));
 }

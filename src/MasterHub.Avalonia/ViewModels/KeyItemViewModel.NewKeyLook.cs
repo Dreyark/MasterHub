@@ -37,6 +37,7 @@ public partial class KeyItemViewModel
             SubtitleColorHex = SubtitleColorHex,
             Background = _style.Background,
             Pattern = _style.Pattern,
+            Effect = _style.Effect,
             FrameColorHex = _style.FrameColorHex,
             TitleFontFamily = TitleFontFamily,
             TitleFontSize = TitleFontSize,
@@ -70,7 +71,7 @@ public partial class KeyItemViewModel
             BackgroundColorHex = look.BackgroundColorHex;
             TextColorHex = look.TextColorHex;
             SubtitleColorHex = look.SubtitleColorHex;
-            LoadStyle(new KeyStyleModel { Background = look.Background, Pattern = look.Pattern, FrameColorHex = look.FrameColorHex ?? "" });
+            LoadStyle(new KeyStyleModel { Background = look.Background, Pattern = look.Pattern, Effect = look.Effect, FrameColorHex = look.FrameColorHex ?? "" });
             if (!string.IsNullOrWhiteSpace(look.TitleFontFamily)) TitleFontFamily = look.TitleFontFamily;
             TitleFontSize = look.TitleFontSize;
             TitleIsBold = look.TitleIsBold;

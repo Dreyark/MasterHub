@@ -27,6 +27,16 @@ public sealed partial class DiagnosticsModuleViewModel : ObservableObject
 
     public bool ShowRead => IsConnected && HasReads;
 
+    /// <summary>Only the key panel has positions to check.</summary>
+    public bool ShowPositions => IsConnected && Module == MasterHubModuleType.KeyDeck15;
+
+    /// <summary>The module's name when it is plugged in but does not answer; then it can be restarted.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowRestart))]
+    private string? _silentName;
+
+    public bool ShowRestart => SilentName != null;
+
     [ObservableProperty]
     private bool _isConnected;
 
@@ -40,6 +50,7 @@ public sealed partial class DiagnosticsModuleViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(ShowTest));
         OnPropertyChanged(nameof(ShowRead));
+        OnPropertyChanged(nameof(ShowPositions));
     }
 
     public void RefreshTexts() => OnPropertyChanged(nameof(Name));

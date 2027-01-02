@@ -10,10 +10,20 @@ namespace MasterHub.Core.Rendering.Icons;
 /// </summary>
 public static class IconFiles
 {
+    private const int EmojiSide = 144;
+
     /// <summary>The path of the stored SVG, or <c>null</c> for an unknown icon.</summary>
     public static string? Save(IIconLibrary library, IMediaStore store, string name, string tintHex, int paddingPercent = 18)
     {
         string? svg = library.BuildSvg(name, tintHex, paddingPercent);
         return svg == null ? null : store.ImportBytes(Encoding.UTF8.GetBytes(svg), ".svg");
     }
+
+    /// <summary>The same for a reference: an emoji is stored as a PNG. <c>null</c> for a file or for what cannot be drawn.</summary>
+    public static string? Save(IconRef icon, IIconLibrary library, IMediaStore store, string tintHex) => icon.Kind switch
+    {
+        IconRefKind.Lucide => Save(library, store, icon.Value, tintHex),
+        IconRefKind.Emoji => ButtonImageRenderer.RenderEmojiPng(icon.Value, tintHex, EmojiSide) is { } png ? store.ImportBytes(png, ".png") : null,
+        _ => null
+    };
 }

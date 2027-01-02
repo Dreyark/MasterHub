@@ -19,7 +19,10 @@ public partial class CanvasViewModel
     private bool _sceneLights;
 
     /// <summary>The editor in the wallpaper tab; one for the whole deck.</summary>
-    public DeckSceneViewModel SceneEditor => _sceneEditor ??= new DeckSceneViewModel { Changed = ApplyScene, TurnedOff = ClearScene };
+    public DeckSceneViewModel SceneEditor => _sceneEditor ??= new DeckSceneViewModel(_profileService, _confirmDialog)
+    {
+        Changed = ApplyScene, TurnedOff = ClearScene, Tried = TryScene, Kept = KeepScene, PutBack = PutBackScene
+    };
 
     private DeckSceneViewModel? _sceneEditor;
 
@@ -28,17 +31,22 @@ public partial class CanvasViewModel
     /// <summary>The panel is painted as a whole (a wallpaper or a scene); the keys only add their labels to it.</summary>
     private bool IsPanelComposed => IsPanoramicWallpaperActive || IsSceneActive;
 
-
     /// <summary>Shows a scene on this page, or takes over its new colour, speed and amount.</summary>
     internal void ApplyScene(DeckSceneModel model)
     {
         bool isNew = !IsSceneActive || _scene!.Kind != model.Kind;
+        bool otherInputs = isNew || _scene!.FollowsLoad != model.FollowsLoad || _scene.FollowsCover != model.FollowsCover;
         _scene = model.Clone();
         WallpaperMode = DeckWallpaperMode.Scene;
         SyncPanoramicWallpaperStateToKeys();   // the file wallpaper, if any, waits until the scene is switched off
 
-        if (isNew || IsInsideFolder) SavePanoramaToProfile();
-        else ScheduleAutoSave();   // a slider is being dragged
+        if (otherInputs) UpdateMonitoringDemand();
+
+        if (!IsTryingScene)   // a trial is saved when it is kept
+        {
+            if (isNew || IsInsideFolder) SavePanoramaToProfile();
+            else ScheduleAutoSave();   // a slider is being dragged
+        }
 
         if (isNew) StartScene();
         else _panorama?.SetScene(_scene, PanoramaFps, IsPortraitLayout);
@@ -48,11 +56,19 @@ public partial class CanvasViewModel
     /// <summary>Back to the wallpaper the page had, or to plain keys.</summary>
     internal void ClearScene()
     {
+        EndSceneTrial();
         _scene = null;
         WallpaperMode = string.IsNullOrWhiteSpace(PanoramicWallpaperPath) ? DeckWallpaperMode.PerKey : DeckWallpaperMode.PanoramicDeck;
         SavePanoramaToProfile();
+        ShowWallpaperOrKeys();
+    }
+
+    /// <summary>The scene is gone: the file wallpaper of the page is shown, or the keys alone.</summary>
+    private void ShowWallpaperOrKeys()
+    {
         SyncPanoramicWallpaperStateToKeys();
         ApplySceneLights();
+        UpdateMonitoringDemand();
 
         if (IsPanoramicWallpaperActive && System.IO.File.Exists(PanoramicWallpaperPath))
         {
@@ -68,6 +84,7 @@ public partial class CanvasViewModel
     /// <summary>Takes over the scene of the page (or profile) that is being loaded.</summary>
     private void LoadScene(DeckWallpaperMode mode, DeckSceneModel? saved)
     {
+        EndSceneTrial();   // what is loaded now takes its place
         _scene = mode == DeckWallpaperMode.Scene ? saved?.Clone() ?? new DeckSceneModel() : null;
         SceneEditor.Load(_scene, _scene != null);
     }
@@ -82,6 +99,7 @@ public partial class CanvasViewModel
         _panoramaAdjusting = false;
         _panelHoldsWallpaper = true;
         foreach (var key in Keys) RenderKeyVisual(key, sendToHardware: false);
+        FeedScene();
         panorama.SetScene(_scene!, PanoramaFps, IsPortraitLayout);
     }
 
@@ -92,7 +110,7 @@ public partial class CanvasViewModel
 
         if (IsSceneActive && _scene!.LightsFollow)
         {
-            var c = DeckScene.ColorOf(_scene);
+            var c = DeckScene.ColorOf(_scene, _albumCover?.Color);
             var command = new LightingCommand(LightingTarget.Faders, LedEffect.Static, $"#{c.Red:X2}{c.Green:X2}{c.Blue:X2}", null);
             ApplyLighting(command);
             ApplyLighting(command with { Target = LightingTarget.Knobs });

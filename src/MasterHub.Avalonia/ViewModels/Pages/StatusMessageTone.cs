@@ -28,7 +28,7 @@ internal static class StatusMessageTone
         "Msg_ObsPasswordEmpty", "Msg_SpotifyNoClientId", "Msg_SpotifyLoginTimeout", "Msg_SpotifyState", "Msg_SpotifyDenied", "Msg_SpotifyToken",
         "Msg_SpotifyLogin", "Msg_PluginNodeOld", "Msg_PluginNoNode", "Msg_PluginNoBrowser", "Msg_PluginStartError", "Msg_PluginServer",
         "Msg_TwitchNotSignedIn", "Msg_TwitchNoScopes", "Msg_TwitchApi", "Msg_ClipError", "Msg_MarkerError", "Msg_RaidNoTarget",
-        "Msg_RaidNoChannel", "Msg_RaidSelf", "Msg_RaidNoRights", "Msg_AdNoRights", "Msg_TwitchUnauthorized", "Msg_TwitchHttp",
+        "Msg_RaidNoChannel", "Msg_RaidSelf", "Msg_RaidNoRights", "Msg_RaidNothingToCancel", "Msg_AdNoRights", "Msg_TwitchUnauthorized", "Msg_TwitchHttp",
         "Msg_VlcPassword", "Msg_HttpError", "Msg_VlcTimeout", "Msg_VlcUnreachable", "Msg_VlcError", "Msg_VoicemodUnreachable",
         "Msg_VoicemodRefused", "Msg_YouTubeNoTarget", "Msg_YouTubeError", "Msg_YouTubeNoChannel", "Msg_YouTubeHttp"
     };

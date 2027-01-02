@@ -88,13 +88,41 @@ public sealed class ControlChange
     /// <summary>LED or backlight level 0–100 of a fader, knob or the dial (the dial: 1–100).</summary>
     public int? Brightness { get; set; }
 
+    /// <summary>What the screen of the dial shows: <c>image</c> (its picture or colour), <c>clock</c> or <c>liveValue</c>.</summary>
+    public string? Face { get; set; }
+
+    /// <summary>The source of a live value. On the dial giving it also sets <see cref="Face"/>, on a key (<c>keys.N</c>) the action LiveValue.</summary>
+    public LiveValueChange? LiveValue { get; set; }
+
+    /// <summary>The screens of the dial behind the first one, for the turn job DialFaces; replaces the ones before, an empty list removes them.</summary>
+    public List<DialFaceChange>? MoreFaces { get; set; }
+
+    /// <summary>The action of a key: a live value needs no name of its own.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal string? KeyAction => string.IsNullOrWhiteSpace(Action) && LiveValue != null && !Clear ? nameof(Actions.DeckActionType.LiveValue) : Action;
+
+    /// <summary>"When" rules of a key, a knob or the dial; replaces the ones before, an empty list removes them.</summary>
+    public List<LookRuleChange>? Rules { get; set; }
+
+    /// <summary>The settings of a timer key; goes with one of the three timer actions.</summary>
+    public TimerChange? Timer { get; set; }
+
+    /// <summary>The dial shows the time left while a timer runs.</summary>
+    public bool? ShowTimers { get; set; }
+
     /// <summary>1-based page of the profile the key is on; <c>null</c> = page 1.</summary>
     public int? Page { get; set; }
 
     /// <summary>A key's picture: the id that <c>POST /api/images</c> gave, or <c>none</c> to take it off.</summary>
     public string? Image { get; set; }
 
-    /// <summary>The file behind <see cref="Image"/>, filled in by the server only: a client cannot name a path.</summary>
+    /// <summary>A key's picture as an icon: <c>lucide:&lt;name&gt;</c>, <c>emoji:&lt;character&gt;</c>, or <c>none</c> to take it off.</summary>
+    public string? Icon { get; set; }
+
+    /// <summary><c>#rrggbb</c> of <see cref="Icon"/>; without it the icon takes the colour of the key's text.</summary>
+    public string? IconColor { get; set; }
+
+    /// <summary>The file behind <see cref="Image"/> or <see cref="Icon"/>, filled in by the server only: a client cannot name a path.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string? ImagePath { get; set; }
 }

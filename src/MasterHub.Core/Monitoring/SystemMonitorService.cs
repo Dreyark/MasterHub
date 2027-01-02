@@ -56,6 +56,8 @@ public sealed class SystemMonitorService : ISystemMonitorService
     private float _ramUsagePercent;
     private float _gpuUsagePercent;
     private float _cpuTemperatureCelsius;
+    private bool _cpuTemperatureIsMeasured;
+    private bool _fpsIsMeasured;
     private float _gpuTemperatureCelsius;
     private float _networkDownloadMbps;
     private float _networkUploadMbps;
@@ -226,7 +228,7 @@ public sealed class SystemMonitorService : ISystemMonitorService
                 {
                     return _availableGpus[_selectedGpuIndex].Name;
                 }
-                return "Brak wykrytego GPU";
+                return "No GPU found";
             }
         }
     }
@@ -237,6 +239,8 @@ public sealed class SystemMonitorService : ISystemMonitorService
     public float RamUsagePercent { get { lock (_syncRoot) return _ramUsagePercent; } }
     public float GpuUsagePercent { get { lock (_syncRoot) return _gpuUsagePercent; } }
     public float CpuTemperatureCelsius { get { lock (_syncRoot) return _cpuTemperatureCelsius; } }
+    public bool CpuTemperatureIsMeasured { get { lock (_syncRoot) return _cpuTemperatureIsMeasured; } }
+    public bool FpsIsMeasured { get { lock (_syncRoot) return _fpsIsMeasured; } }
     public float GpuTemperatureCelsius { get { lock (_syncRoot) return _gpuTemperatureCelsius; } }
 
     public float GetGpuUsagePercent(int gpuIndex)
@@ -719,10 +723,11 @@ public sealed class SystemMonitorService : ISystemMonitorService
             }
 
             // 7. Rzeczywista temperatura procesora CPU (°C)
-            float sampledCpuTemp = (need & MonitorMetrics.CpuTemperature) != 0 ? SampleRealCpuTemperature(selectedGpuTemp) : _cpuTemperatureCelsius;
+            bool cpuTempMeasured = false, fpsMeasured = false;
+            float sampledCpuTemp = (need & MonitorMetrics.CpuTemperature) != 0 ? SampleRealCpuTemperature(selectedGpuTemp, out cpuTempMeasured) : _cpuTemperatureCelsius;
 
             // 8. Rzeczywiste FPS dla aktywnej gry 3D (0 FPS gdy użytkownik jest na pulpicie / poza grą)
-            float sampledFps = (need & MonitorMetrics.Fps) != 0 ? SampleRealFps(pid3DLoads, selectedGpuLoad) : _currentFps;
+            float sampledFps = (need & MonitorMetrics.Fps) != 0 ? SampleRealFps(pid3DLoads, selectedGpuLoad, out fpsMeasured) : _currentFps;
 
             lock (_syncRoot)
             {
@@ -746,6 +751,8 @@ public sealed class SystemMonitorService : ISystemMonitorService
                 _gpuTemperatureCelsius = selectedGpuTemp;
                 _cpuTemperatureCelsius = MathF.Round(Math.Clamp(sampledCpuTemp, 0f, 120f), 1);
                 _currentFps = MathF.Round(Math.Max(0f, sampledFps), 0);
+                _cpuTemperatureIsMeasured = cpuTempMeasured;
+                _fpsIsMeasured = fpsMeasured;
             }
 
             MetricsUpdated?.Invoke();
@@ -1201,8 +1208,9 @@ public sealed class SystemMonitorService : ISystemMonitorService
         return false;
     }
 
-    private float SampleRealCpuTemperature(float currentGpuTemp)
+    private float SampleRealCpuTemperature(float currentGpuTemp, out bool measured)
     {
+        measured = true;
         // 1. Sprawdź pamięć współdzieloną CoreTemp (CoreTempMappingObject)
         if (TryReadCoreTempSharedMemory(out float coreTemp) && coreTemp > 15f && coreTemp < 120f)
         {
@@ -1234,6 +1242,8 @@ public sealed class SystemMonitorService : ISystemMonitorService
                 return ryzenTemp;
             }
         }
+
+        measured = false;
 
         // 3. Jeśli żaden czujnik CPU nie jest dostępny bez sterownika Ring-0, zwróć ostatnią znaną wartość lub estymację
         if (_cpuTemperatureCelsius > 15f && _cpuTemperatureCelsius < 120f)
@@ -1295,8 +1305,9 @@ public sealed class SystemMonitorService : ISystemMonitorService
         return false;
     }
 
-    private float SampleRealFps(Dictionary<uint, float> pid3DLoads, float currentGpuLoad)
+    private float SampleRealFps(Dictionary<uint, float> pid3DLoads, float currentGpuLoad, out bool measured)
     {
+        measured = false;
         // 1. Sprawdź jakie okno jest aktualnie na pierwszym planie (Foreground Window)
         IntPtr fgHwnd = GetForegroundWindow();
         if (fgHwnd == IntPtr.Zero)
@@ -1338,6 +1349,7 @@ public sealed class SystemMonitorService : ISystemMonitorService
         if (TryReadRtssFps(fgPid, out float rtssFps) && rtssFps > 0.5f)
         {
             _smoothedFps = rtssFps;
+            measured = true;
             return rtssFps;
         }
 
@@ -1346,6 +1358,7 @@ public sealed class SystemMonitorService : ISystemMonitorService
         if (TryReadFvSdkFps(procName, out float fvFps) && fvFps > 0.5f)
         {
             _smoothedFps = fvFps;
+            measured = true;
             return fvFps;
         }
 
@@ -1364,6 +1377,7 @@ public sealed class SystemMonitorService : ISystemMonitorService
                     adlFps > 0.5f && adlFps <= 1000f)
                 {
                     _smoothedFps = adlFps;
+                    measured = true;
                     return adlFps;
                 }
             }

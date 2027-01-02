@@ -127,11 +127,9 @@ public partial class KeyItemViewModel
         get
         {
             string target = ActionParameter;
-            if (string.IsNullOrWhiteSpace(target)) return AvailableVoicemodVoices.FirstOrDefault();
             return AvailableVoicemodVoices.FirstOrDefault(v =>
                 string.Equals(v.Id, target, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(v.Name, target, StringComparison.OrdinalIgnoreCase))
-                ?? AvailableVoicemodVoices.FirstOrDefault();
+                string.Equals(v.Name, target, StringComparison.OrdinalIgnoreCase));   // an unknown one is not the first of the list
         }
         set
         {
@@ -164,11 +162,9 @@ public partial class KeyItemViewModel
         get
         {
             string target = ActionParameter;
-            if (string.IsNullOrWhiteSpace(target)) return AvailableVoicemodSounds.FirstOrDefault();
             return AvailableVoicemodSounds.FirstOrDefault(s =>
                 string.Equals(s.FileName, target, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(s.Name, target, StringComparison.OrdinalIgnoreCase))
-                ?? AvailableVoicemodSounds.FirstOrDefault();
+                string.Equals(s.Name, target, StringComparison.OrdinalIgnoreCase));
         }
         set
         {
@@ -235,41 +231,15 @@ public partial class KeyItemViewModel
         ? LocalizationService.Instance.GetString("HA_ConnectedStatus", "🟢 Połączono z Home Assistant")
         : LocalizationService.Instance.GetString("HA_DisconnectedStatus", "🔴 Rozłączono z Home Assistant");
 
-    public IReadOnlyList<HomeAssistantEntityModel> AvailableHomeAssistantEntities
-    {
-        get
-        {
-            var svc = GetService<IHomeAssistantService>();
-            var list = svc?.Entities;
-            if (list != null && list.Count > 0) return list;
-            return Array.Empty<HomeAssistantEntityModel>();
-        }
-    }
+    private string? _nameTaken;
 
-    public HomeAssistantEntityModel? SelectedHomeAssistantEntity
+    /// <summary>
+    /// Calls the key after what was chosen from the list: an id or a link says nothing to a person. A title the user typed stays.
+    /// </summary>
+    public void NameAfter(MasterHub.Core.Integrations.NameChoice choice)
     {
-        get
-        {
-            string target = ActionParameter;
-            if (string.IsNullOrWhiteSpace(target)) return AvailableHomeAssistantEntities.FirstOrDefault();
-            return AvailableHomeAssistantEntities.FirstOrDefault(e =>
-                string.Equals(e.EntityId, target, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(e.FriendlyName, target, StringComparison.OrdinalIgnoreCase))
-                ?? AvailableHomeAssistantEntities.FirstOrDefault();
-        }
-        set
-        {
-            if (value != null)
-            {
-                _actionParameter = value.EntityId;
-                OnPropertyChanged(nameof(ActionParameter));
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(ActionDisplayName));
-                OnPropertyChanged(nameof(DisplayTitle));
-                OnPropertyChanged(nameof(DisplaySubtitle));
-                ActionChangedCallback?.Invoke(this);
-            }
-        }
+        if (choice.Value == choice.Title || !(HasDefaultTitle || CustomTitle == _nameTaken)) return;
+        CustomTitle = _nameTaken = choice.Title;
     }
 
     [RelayCommand]
@@ -326,7 +296,7 @@ public partial class KeyItemViewModel
         {
             var host = GetService<IStreamDeckPluginHost>();
             var act = host?.GetActionManifest(StreamDeckPluginUuid, StreamDeckActionUuid);
-            return act?.ControllersDisplay ?? "Klawisze";
+            return act?.ControllersDisplay ?? MasterHub.Core.Localization.ServiceText.Of("PluginKeys");
         }
     }
 
@@ -432,7 +402,7 @@ public partial class KeyItemViewModel
 
     public static readonly IReadOnlyList<string> ProfilePresets = new[]
     {
-        "Profil #1", "Profil #2", "Profil #3", "Profil #4", "Profil #5"
+        "#1", "#2", "#3", "#4", "#5"
     };
 
     public string SelectedDpi

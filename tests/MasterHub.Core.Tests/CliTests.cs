@@ -320,6 +320,87 @@ public sealed class CliTests : IDisposable
     // ── key ─────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
+    public async Task Timer_AndWhen_ChangeAKey()
+    {
+        var (code, output, error) = await Run("timer", "2", "countdown", "4:30", "--ring", "on", "--label", "Tea");
+        Assert.True(code == 0, error);
+        Assert.Contains("Key 2", output);
+        KeyAssignmentModel Key() => _profiles.GetActiveProfile().Keys.Single(k => k.Index == 1);
+        Assert.Equal((DeckActionType.TimerCountdown, "Tea", 270, true), (Key().Action, Key().CustomTitle, Key().Timer!.TotalSeconds, Key().Timer!.ShowRing));
+
+        Assert.Equal(0, (await Run("when", "2", "cpu", "90", "--color", "#B3261E", "--label", "HOT")).Item1);
+        Assert.Equal((MasterHub.Core.Looks.LookConditionKind.CpuAbove, 90d, "HOT"), (Key().LookRules!.Single().When.Kind, Key().LookRules!.Single().When.Threshold, Key().LookRules!.Single().Title));
+        Assert.Equal(DeckActionType.TimerCountdown, Key().Action);   // a rule is about the look
+        Assert.Equal(0, (await Run("when", "2", "off")).Item1);
+        Assert.Null(Key().LookRules);
+
+        foreach (string[] wrong in new[] { new[] { "timer" }, ["timer", "2", "countdown"], ["timer", "2", "countdown", "4:90"], ["timer", "2", "pomodoro", "5"], ["timer", "16", "stopwatch"], ["timer", "2", "stopwatch", "--work", "5"],
+                     ["when"], ["when", "2"], ["when", "2", "cpu"], ["when", "2", "cpu", "high", "--label", "x"], ["when", "2", "music", "5"], ["when", "2", "music"], ["when", "2", "time", "night", "--label", "x"], ["when", "2", "off", "--label", "x"] })
+            Assert.True((await Run(wrong)).Item1 == 1, string.Join(' ', wrong));
+    }
+
+    [Theory]
+    [InlineData("10", 600)]
+    [InlineData("1:30", 90)]
+    [InlineData("1:00:00", 3600)]
+    [InlineData("0", null)]
+    [InlineData("1:60", null)]
+    [InlineData("-5", null)]
+    [InlineData("1:2:3:4", null)]
+    [InlineData("tea", null)]
+    public void ALength_IsMinutes_OrAClock(string text, int? seconds) => Assert.Equal(seconds, MasterHub.Cli.CliRunner.Length(text));
+
+    [Fact]
+    public async Task Live_PutsAValueOnAKey()
+    {
+        var (code, output, error) = await Run("live", "3", "ha", "sensor.salon", "--label", "Salon", "--after", "°", "--warn", "25");
+        Assert.True(code == 0, error);
+        Assert.Contains("Key 3", output);
+        var key = _profiles.GetActiveProfile().Keys.Single(k => k.Index == 2);
+        Assert.Equal((DeckActionType.LiveValue, "Salon", "sensor.salon", "°", 25d), (key.Action, key.CustomTitle, key.LiveValue!.EntityId, key.LiveValue.After, key.LiveValue.WarnAt));
+
+        Assert.Equal(0, (await Run("live", "4", "twitch-viewers", "--alert", "5")).Item1);
+        Assert.Equal(0, (await Run("live", "5", "youtube-viewers", "@ann")).Item1);
+        var keys = _profiles.GetActiveProfile().Keys;
+        Assert.Equal((MasterHub.Core.LiveValues.LiveValueSourceKind.TwitchViewers, ""), (keys.Single(k => k.Index == 3).LiveValue!.Kind, keys.Single(k => k.Index == 3).LiveValue!.Channel));
+        Assert.Equal((MasterHub.Core.LiveValues.LiveValueSourceKind.YouTubeViewers, "@ann"), (keys.Single(k => k.Index == 4).LiveValue!.Kind, keys.Single(k => k.Index == 4).LiveValue!.Channel));
+
+        Assert.Equal(0, (await Run("live", "6", "obs", "dropped-frames", "--warn", "1")).Item1);
+        var obs = _profiles.GetActiveProfile().Keys.Single(k => k.Index == 5).LiveValue!;
+        Assert.Equal((MasterHub.Core.LiveValues.LiveValueSourceKind.Obs, MasterHub.Core.Integrations.Obs.ObsStat.DroppedFrames, 5), (obs.Kind, obs.ObsStat, obs.RefreshSeconds));
+
+        Assert.Equal(0, (await Run("live", "7", "pc", "drive-free", "--drive", "D:", "--alert", "5", "--worse", "lower")).Item1);
+        var drive = _profiles.GetActiveProfile().Keys.Single(k => k.Index == 6).LiveValue!;
+        Assert.Equal((MasterHub.Core.LiveValues.LiveValueSourceKind.Computer, MasterHub.Core.Monitoring.PcStat.DriveFree, "D:", 60), (drive.Kind, drive.PcStat, drive.Drive, drive.RefreshSeconds));
+
+        foreach (string[] wrong in new[] { new[] { "live" }, ["live", "3"], ["live", "3", "pc"], ["live", "3", "pc", "mood"], ["live", "3", "pc", "cpu-load", "--drive", "D:"], ["live", "3", "obs"], ["live", "3", "obs", "mood"], ["live", "16", "mouse-battery"], ["live", "3", "clock"], ["live", "3", "weather"], ["live", "3", "mouse-battery", "x"], ["live", "3", "mouse-battery", "--max", "5"] })
+            Assert.Equal(1, (await Run(wrong)).Item1);
+    }
+
+    [Fact]
+    public async Task Dial_ShowsAClockOrAValue_AndExplainsWhatIsWrong()
+    {
+        var (code, output, error) = await Run("dial", "clock", "--timers", "on", "--brightness", "60");
+        Assert.True(code == 0, error);
+        Assert.Contains("dial of", output);
+        var dial = _profiles.GetActiveProfile().Dial;
+        Assert.Equal((DialWidgets.Clock, true, (byte)60), (dial.DisplayWidget, dial.ShowTimers, dial.Brightness));
+
+        (code, _, error) = await Run("dial", "web", "https://example.com/t.json", "--path", "a.b", "--after", " °C", "--warn", "-2.5", "--max", "30", "--decimals", "1");
+        Assert.True(code == 0, error);
+        var live = _profiles.GetActiveProfile().Dial.LiveValue!;
+        Assert.Equal(("https://example.com/t.json", "a.b", " °C", -2.5, 30d, 1), (live.Url, live.JsonPath, live.After, live.WarnAt, live.Maximum, live.Decimals));
+
+        foreach (string[] wrong in new[] { new[] { "dial" }, ["dial", "weather"], ["dial", "clock", "Gdynia"], ["dial", "moon"], ["dial", "clock", "--max", "3"],
+                                           ["dial", "mouse-battery", "--max", "x"], ["dial", "--timers", "maybe"], ["dial", "ha", "not an entity"] })
+        {
+            (code, _, error) = await Run(wrong);
+            Assert.True(code == 1 && error.Length > 0, string.Join(' ', wrong));
+        }
+        Assert.Equal(DialWidgets.LiveValue, _profiles.GetActiveProfile().Dial.DisplayWidget);
+    }
+
+    [Fact]
     public async Task Key_ChangesTheLabelAndColour_AndKeepsWhatTheKeyDoes()
     {
         var mine = _profiles.GetActiveProfile();
@@ -392,7 +473,7 @@ public sealed class CliTests : IDisposable
     [InlineData("key", "3", "--param", "x")]                         // a parameter belongs to an action
     [InlineData("key", "3", "--label", "x", "--color", "green")]     // colours are #rrggbb
     [InlineData("key", "3", "--label", "x", "--page", "0")]
-    [InlineData("key", "3", "--label", "x", "--icon", "star")]       // not available: said plainly
+    [InlineData("key", "3", "--label", "x", "--icon", "star")]       // a name needs its prefix
     [InlineData("key", "3", "--label", "x", "--bogus", "1")]
     public async Task Key_WithABadCommandLine_ChangesNothing_AndSaysWhy(params string[] args)
     {

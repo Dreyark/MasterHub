@@ -9,7 +9,7 @@ namespace MasterHub.Core.Api;
 public sealed partial class LocalApiServer
 {
     private AssistantImageStore Images => new(AssistantImageStore.FolderIn(_options.BaseDirectory ??
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub")));
+        AppFolder.Path));
 
     private (int Status, object? Payload) PostImage(string? body)
     {

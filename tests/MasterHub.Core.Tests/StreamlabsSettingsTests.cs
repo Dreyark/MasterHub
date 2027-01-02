@@ -14,6 +14,18 @@ public sealed class StreamlabsSettingsTests : IDisposable
     }
 
     [Fact]
+    public void TheYouTubeKey_IsEncrypted_AndSurvivesOtherCards()
+    {
+        var first = new ProfileService(_dir, new SecretProtectionService());
+        first.SaveYouTubeSettings(new YouTubeSettingsModel { Channel = "@ann", ApiKey = "youtube-api-key" });
+        first.SaveObsSettings(first.GetObsSettings());
+
+        Assert.DoesNotContain("youtube-api-key", File.ReadAllText(Path.Combine(_dir, "settings.json")));
+        var again = new ProfileService(_dir, new SecretProtectionService()).GetYouTubeSettings();
+        Assert.Equal(("@ann", "youtube-api-key"), (again.Channel, again.ApiKey));
+    }
+
+    [Fact]
     public void TheSettings_SurviveARestart_WithTheTokenEncrypted()
     {
         var first = new ProfileService(_dir, new SecretProtectionService());

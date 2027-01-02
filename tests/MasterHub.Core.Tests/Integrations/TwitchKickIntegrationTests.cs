@@ -111,6 +111,41 @@ public class TwitchKickIntegrationTests
     }
 
     [Fact]
+    public async Task Twitch_FollowersOnly_SendsTheMinutes_OnlyWhenItGoesOn()
+    {
+        var handler = new RecordingHandler(_ => (HttpStatusCode.OK, "{}"));
+        using var tw = NewTwitch(handler);
+        tw.SetHelixCredentials("client-1", "1111");
+        var seen = new List<bool>();
+        tw.FollowersOnlyStateChanged += seen.Add;
+
+        Assert.True(await tw.ToggleFollowersOnlyAsync(999_999));
+        Assert.True(await tw.ToggleFollowersOnlyAsync(10));
+
+        Assert.Equal(new[] { "{\"follower_mode\":true,\"follower_mode_duration\":129600}", "{\"follower_mode\":false}" }, handler.Requests.Select(r => r.Body));
+        Assert.Equal(new[] { true, false }, seen);
+    }
+
+    [Theory]
+    [InlineData(200, null)]
+    [InlineData(400, "TwitchNoAdAhead")]
+    [InlineData(401, "TwitchSignInAgain")]
+    [InlineData(429, "TwitchNoSnoozeLeft")]
+    public async Task Twitch_SnoozingAnAd_SaysWhyItDidNotWork(int status, string? reason)
+    {
+        var handler = new RecordingHandler(_ => ((HttpStatusCode)status, "{\"data\":[{\"snooze_count\":1}]}"));
+        using var tw = NewTwitch(handler);
+        tw.SetHelixCredentials("client-1", "1111");
+
+        var answer = await tw.SnoozeNextAdAsync();
+
+        Assert.Equal(reason == null ? null : MasterHub.Core.Localization.ServiceText.Of(reason), answer.Reason);
+        var call = Assert.Single(handler.Requests);
+        Assert.Equal(("POST", "https://api.twitch.tv/helix/channels/ads/schedule/snooze?broadcaster_id=1111"), (call.Method.Method, call.Url));
+        Assert.Contains("channel:manage:ads", TwitchDeviceAuth.Scopes);
+    }
+
+    [Fact]
     public async Task Twitch_ChatMode_WhenApiRejects_DoesNotFlipLocalState()
     {
         var handler = new RecordingHandler(_ => (HttpStatusCode.Unauthorized, "{\"status\":401}"));

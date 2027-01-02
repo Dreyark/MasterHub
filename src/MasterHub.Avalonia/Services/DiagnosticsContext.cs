@@ -20,6 +20,8 @@ public static class DiagnosticsContext
             ("Restart after crash", app.RestartAfterCrash ? "on" : "off"),
             ("Update check", app.Updates.Enabled ? "on" : "off"),
             ("Values on the dial", app.ShowValuesOnDial ? "on" : "off"),
+            ("Pressed keys light up", app.FlashPressedKeys ? "on" : "off"),
+            ("Pictures sent in overlapping parts", app.OverlapPictures ? "on" : "off"),
             ("Volume popup for faders", app.VolumeOsdForFaders ? "on" : "off"),
             ("Plugin host", plugins.IsRunning ? "running, port " + plugins.Port : "stopped")
         };

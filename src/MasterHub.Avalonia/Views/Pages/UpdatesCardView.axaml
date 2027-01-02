@@ -45,6 +45,18 @@
                     <Button Classes="actionBtn" Content="{loc:Loc Update_Open}" Command="{Binding OpenReleaseCommand}" HorizontalAlignment="Left" />
                 </StackPanel>
             </Border>
+
+            <!-- powrót do starszej wersji: strona wydań i kopia, którą po powrocie trzeba przywrócić -->
+            <Border Classes="statusBadgeCard" Padding="14,10">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="{loc:Loc Update_EarlierTitle}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBlock Text="{Binding EarlierVersionText}" Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="actionBtn" Content="{loc:Loc Update_EarlierOpen}" Command="{Binding OpenEarlierVersionsCommand}"
+                            VerticalAlignment="Center" />
+                </Grid>
+            </Border>
         </StackPanel>
     </Border>
 </UserControl>

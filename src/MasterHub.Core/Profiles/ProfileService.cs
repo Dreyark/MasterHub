@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using MasterHub.Core.Profiles.Backup;
 using MasterHub.Core.Security;
+using MasterHub.Core.Localization;
 
 namespace MasterHub.Core.Profiles;
 
@@ -52,18 +53,19 @@ public partial class ProfileService : IProfileService
         get { lock (_fileLock) { return _quarantined.ToList(); } }
     }
 
-    public ProfileService(string? customBasePath = null, ISecretProtectionService? secretProtection = null, ProfileMigrator? migrator = null)
+    /// <param name="appVersion">The running version: when another one was used before, its state is kept as a backup first. Tests leave it out.</param>
+    public ProfileService(string? customBasePath = null, ISecretProtectionService? secretProtection = null, ProfileMigrator? migrator = null, Version? appVersion = null)
     {
+        _appVersion = appVersion?.ToString(3) ?? "";
         _secretProtection = secretProtection ?? new SecretProtectionService();
         _migrator = migrator ?? ProfileMigrator.Default;
-        string baseDir = customBasePath ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MasterHub");
+        string baseDir = customBasePath ?? AppFolder.Path;
 
         _profilesDirectory = Path.Combine(baseDir, "profiles");
         _settingsFilePath = Path.Combine(baseDir, "settings.json");
 
         Backups = new BackupService(baseDir, mirrorPath: () => _appSettings.BackupMirrorPath);
+        KeepStateOfOtherVersion();
         // Daily snapshot first, so that a bad migration or a corrupt file can always be rolled back.
         try { Backups.EnsureDailySnapshot(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
 
@@ -83,9 +85,13 @@ public partial class ProfileService : IProfileService
             LoadSettings();
 
             var existing = GetAllProfiles();
-            if (existing.Count == 0)
+            if (existing.Count == 0 && HasProfileFiles())
             {
-                var defaultProf = ProfileModel.CreateEmpty("Domyślny", isDefault: true);
+                MasterHub.Core.Diagnostics.AppLog.Write("[Profiles] the profiles cannot be read right now (another program holds them); nothing is written.");
+            }
+            else if (existing.Count == 0)
+            {
+                var defaultProf = ProfileModel.CreateEmpty(DefaultNames.FirstProfile, isDefault: true);
                 defaultProf.Id = "default";
                 SaveProfile(defaultProf);
                 _activeProfileId = defaultProf.Id;
@@ -179,6 +185,7 @@ public partial class ProfileService : IProfileService
                         _obsSettings.Password = _secretProtection.Unprotect(_obsSettings.Password) ?? "";
                     }
                     LoadStreamlabsSettings(doc.RootElement);
+                    LoadYouTubeSettings(doc.RootElement);
                     if (doc.RootElement.TryGetProperty("TwitchSettings", out var twitchProp) && twitchProp.ValueKind == JsonValueKind.Object)
                     {
                         _twitchSettings = JsonSerializer.Deserialize<TwitchSettingsModel>(twitchProp.GetRawText(), _jsonOptions) ?? new();
@@ -189,6 +196,8 @@ public partial class ProfileService : IProfileService
                     {
                         _kickSettings = JsonSerializer.Deserialize<KickSettingsModel>(kickProp.GetRawText(), _jsonOptions) ?? new();
                         _kickSettings.AuthToken = _secretProtection.Unprotect(_kickSettings.AuthToken) ?? "";
+                        _kickSettings.ClientSecret = _secretProtection.Unprotect(_kickSettings.ClientSecret) ?? "";
+                        _kickSettings.RefreshToken = _secretProtection.Unprotect(_kickSettings.RefreshToken);
                     }
                     if (doc.RootElement.TryGetProperty("JetKvmSettings", out var jetProp) && jetProp.ValueKind == JsonValueKind.Object)
                     {
@@ -295,6 +304,9 @@ public partial class ProfileService : IProfileService
                     Channel = _kickSettings.Channel,
                     BotUsername = _kickSettings.BotUsername,
                     AuthToken = Seal(rootObj, "KickSettings", "AuthToken", _kickSettings.AuthToken),
+                    ClientId = _kickSettings.ClientId,
+                    ClientSecret = Seal(rootObj, "KickSettings", "ClientSecret", _kickSettings.ClientSecret),
+                    RefreshToken = Seal(rootObj, "KickSettings", "RefreshToken", _kickSettings.RefreshToken),
                     AutoConnect = _kickSettings.AutoConnect
                 };
                 var jetToSave = new JetKvmSettingsModel
@@ -353,6 +365,8 @@ public partial class ProfileService : IProfileService
                 rootObj["VoicemodSettings"] = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(voicemodToSave, _jsonOptions));
                 rootObj["HomeAssistantSettings"] = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(haToSave, _jsonOptions));
                 rootObj["StreamlabsSettings"] = StreamlabsSection(rootObj);
+                rootObj["YouTubeSettings"] = YouTubeSection(rootObj);
+                if (_appVersion.Length > 0) _appSettings.LastRunVersion = _appVersion;
                 rootObj["AppSettings"] = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(_appSettings, _jsonOptions));
 
                 string json = rootObj.ToJsonString(_jsonOptions);
@@ -410,7 +424,10 @@ public partial class ProfileService : IProfileService
 
     public void SaveKickSettings(KickSettingsModel settings)
     {
-        _kickSettings = settings ?? new();
+        settings ??= new();
+        // as with Twitch: the renewal token stays only while the access token it came with does
+        settings.RefreshToken ??= settings.AuthToken == _kickSettings.AuthToken ? _kickSettings.RefreshToken : "";
+        _kickSettings = settings;
         SaveSettings();
     }
 
@@ -516,7 +533,7 @@ public partial class ProfileService : IProfileService
                     prof.DiscordAccessToken = _secretProtection.Unprotect(prof.DiscordAccessToken);
                     list.Add(prof);
                 }
-                catch (JsonException)
+                catch (Exception ex) when (ex is JsonException or ArgumentException)   // ArgumentException: the same field twice
                 {
                     Quarantine(file);
                 }
@@ -525,6 +542,13 @@ public partial class ProfileService : IProfileService
 
             return list.OrderByDescending(p => p.IsDefault).ThenBy(p => p.Name).ToList();
         }
+    }
+
+    /// <summary>Whether there are profile files at all. An empty list with files means that they cannot be read now, not that there are none.</summary>
+    private bool HasProfileFiles()
+    {
+        try { return Directory.Exists(_profilesDirectory) && Directory.EnumerateFiles(_profilesDirectory, "*.json").Any(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
     }
 
     public ProfileModel GetActiveProfile()
@@ -541,9 +565,12 @@ public partial class ProfileService : IProfileService
                       ?? all.FirstOrDefault(p => p.IsDefault)
                       ?? all.FirstOrDefault();
 
+        // the files are there but nobody can read them at the moment: an empty stand-in with an id of its own, which is not saved
+        if (current == null && HasProfileFiles()) return ProfileModel.CreateEmpty(DefaultNames.FirstProfile, isDefault: false);
+
         if (current == null)
         {
-            current = ProfileModel.CreateEmpty("Domyślny", isDefault: true);
+            current = ProfileModel.CreateEmpty(DefaultNames.FirstProfile, isDefault: true);
             current.Id = "default";
             SaveProfile(current);
             _activeProfileId = current.Id;
@@ -555,7 +582,7 @@ public partial class ProfileService : IProfileService
 
     public ProfileModel CreateProfile(string name, bool setAsActive = true)
     {
-        string cleanName = string.IsNullOrWhiteSpace(name) ? "Nowy profil" : name.Trim();
+        string cleanName = string.IsNullOrWhiteSpace(name) ? DefaultNames.NewProfile : name.Trim();
         var prof = ProfileModel.CreateEmpty(cleanName, isDefault: false);
         SaveProfile(prof);
 
@@ -571,7 +598,7 @@ public partial class ProfileService : IProfileService
     {
         if (profile == null) return;
         if (!IsSafeProfileId(profile.Id))
-            throw new ArgumentException($"Niepoprawny identyfikator profilu: '{profile.Id}'.", nameof(profile));
+            throw new ArgumentException($"Invalid profile id: '{profile.Id}'.", nameof(profile));
         string path = Path.Combine(_profilesDirectory, $"{profile.Id}.json");
 
         lock (_fileLock)
@@ -585,6 +612,8 @@ public partial class ProfileService : IProfileService
                 if (System.Text.Json.Nodes.JsonNode.Parse(rawJson) is System.Text.Json.Nodes.JsonObject node)
                 {
                     SealProfileSecrets(node, path);
+                    // a file of a newer version was read without the parts this one does not know: what is written now is this format
+                    node[ProfileMigrator.VersionProperty] = _migrator.TargetVersion;
 
                     AtomicWriteText(path, node.ToJsonString(_jsonOptions));
                     return;
@@ -593,10 +622,10 @@ public partial class ProfileService : IProfileService
             catch (Exception ex) when (ex is JsonException or InvalidOperationException or System.Security.Cryptography.CryptographicException)
             {
                 // Błąd serializacji lub szyfrowania nie może skutkować zapisem jawnych poświadczeń na dysk (dawny fallback).
-                throw new InvalidOperationException("Nie udało się zserializować profilu z zachowaniem szyfrowania poświadczeń.", ex);
+                throw new InvalidOperationException(ServiceText.Of("ProfileNotSaved"), ex);
             }
 
-            throw new InvalidOperationException("Profil nie jest obiektem JSON - zapis przerwany.");
+            throw new InvalidOperationException("The profile is not a JSON object; it was not saved.");
         }
     }
 
@@ -616,7 +645,7 @@ public partial class ProfileService : IProfileService
             var remaining = GetAllProfiles();
             if (remaining.Count == 0)
             {
-                var def = ProfileModel.CreateEmpty("Domyślny", isDefault: true);
+                var def = ProfileModel.CreateEmpty(DefaultNames.FirstProfile, isDefault: true);
                 def.Id = "default";
                 SaveProfile(def);
                 _activeProfileId = def.Id;
@@ -676,9 +705,10 @@ public partial class ProfileService : IProfileService
             LoadSettings();
 
             var all = GetAllProfiles();
+            if (all.Count == 0 && HasProfileFiles()) return true;   // restored, but another program holds the files right now
             if (all.Count == 0)
             {
-                var def = ProfileModel.CreateEmpty("Domyślny", isDefault: true);
+                var def = ProfileModel.CreateEmpty(DefaultNames.FirstProfile, isDefault: true);
                 def.Id = "default";
                 SaveProfile(def);
                 all = GetAllProfiles();
@@ -687,8 +717,8 @@ public partial class ProfileService : IProfileService
             if (string.IsNullOrWhiteSpace(_activeProfileId) || all.All(p => p.Id != _activeProfileId))
             {
                 _activeProfileId = (all.FirstOrDefault(p => p.IsDefault) ?? all[0]).Id;
-                SaveSettings();
             }
+            SaveSettings();   // also stamps the running version: the restored settings may come from another one
 
             return true;
         }
@@ -753,10 +783,10 @@ public partial class ProfileService : IProfileService
     public ProfileModel ImportProfileFromJson(string json)
     {
         if (string.IsNullOrWhiteSpace(json))
-            throw new ArgumentException("Zawartość JSON profilu jest pusta.", nameof(json));
+            throw new ArgumentException(ServiceText.Of("ProfileFileEmpty"));
 
-        var imported = JsonSerializer.Deserialize<ProfileModel>(json, _jsonOptions)
-                       ?? throw new InvalidOperationException("Nie udało się odczytać profilu z formatu JSON.");
+        var imported = _migrator.ReadImport(json, _jsonOptions)
+                       ?? throw new InvalidOperationException(ServiceText.Of("ProfileFileUnreadable"));
 
         PrepareImport(imported);
         SaveProfile(imported);
@@ -812,7 +842,7 @@ public partial class ProfileService : IProfileService
             imported.Pages.Add(new KeyPageModel
             {
                 PageIndex = 0,
-                Name = "Strona 1",
+                Name = DefaultNames.Page(1),
                 Keys = new List<KeyAssignmentModel>(imported.Keys)
             });
         }
@@ -823,22 +853,22 @@ public partial class ProfileService : IProfileService
     public IReadOnlyList<ProfileModel> ReadProfileFile(string filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
-            throw new FileNotFoundException($"Plik profilu '{filePath}' nie został odnaleziony.");
+            throw new FileNotFoundException(ServiceText.Of("ProfileFileMissing", filePath));
 
         if (filePath.EndsWith(".mhz", StringComparison.OrdinalIgnoreCase))
         {
             var importedList = CoolerMasterMhzImporter.Import(filePath);
             if (importedList.Count == 0)
-                throw new InvalidOperationException("Plik .mhz nie zawiera żadnego poprawnego profilu MasterHUB.");
+                throw new InvalidOperationException(ServiceText.Of("MhzNoProfile"));
             return importedList;
         }
 
         string json = File.ReadAllText(filePath);
-        if (string.IsNullOrWhiteSpace(json)) throw new InvalidOperationException("Zawartość JSON profilu jest pusta.");
+        if (string.IsNullOrWhiteSpace(json)) throw new InvalidOperationException(ServiceText.Of("ProfileFileEmpty"));
         return new[]
         {
-            JsonSerializer.Deserialize<ProfileModel>(json, _jsonOptions)
-                ?? throw new InvalidOperationException("Nie udało się odczytać profilu z formatu JSON.")
+            _migrator.ReadImport(json, _jsonOptions)
+                ?? throw new InvalidOperationException(ServiceText.Of("ProfileFileUnreadable"))
         };
     }
 

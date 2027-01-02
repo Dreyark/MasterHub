@@ -31,6 +31,25 @@ public sealed class SilentModules
         lock (_lock) _modules[serial ?? ""] = (name, _now() + Pause);
     }
 
+    /// <summary>The name of a silent module; <c>null</c> when the module with this serial number is not silent.</summary>
+    public string? NameOf(string serial)
+    {
+        lock (_lock) return _modules.TryGetValue(serial ?? "", out var module) ? module.Name : null;
+    }
+
+    /// <summary>The serial number of the silent module with this name; <c>null</c> when there is none.</summary>
+    public string? SerialOf(string name)
+    {
+        lock (_lock) return _modules.Where(m => m.Value.Name == name).Select(m => m.Key).FirstOrDefault();
+    }
+
+    /// <summary>Leaves a silent module alone until it is added again or removed: Windows is restarting it.</summary>
+    public void Hold(string serial)
+    {
+        lock (_lock)
+            if (_modules.TryGetValue(serial ?? "", out var module)) _modules[serial ?? ""] = (module.Name, DateTimeOffset.MaxValue);
+    }
+
     /// <summary>The module answered.</summary>
     public void Remove(string serial)
     {

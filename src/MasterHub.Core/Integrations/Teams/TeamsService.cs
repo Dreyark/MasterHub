@@ -135,7 +135,7 @@ public class TeamsService : ITeamsService
         }
         catch (Exception ex)
         {
-            LogMessage?.Invoke($"[Teams] Błąd sprawdzania procesu Teams: {ex.Message}");
+            LogMessage?.Invoke($"[Teams] Could not check the Teams process: {ex.Message}");
             return false;
         }
     }
@@ -158,7 +158,7 @@ public class TeamsService : ITeamsService
         if (ok)
         {
             IsMuted = !IsMuted;
-            LogMessage?.Invoke($"[Teams] Przełączono mikrofon: {(IsMuted ? "WYCISZONY (Muted)" : "AKTYWNY (Unmuted)")}");
+            LogMessage?.Invoke($"[Teams] Microphone: {(IsMuted ? "muted" : "unmuted")}");
         }
         return ok;
     }
@@ -169,7 +169,7 @@ public class TeamsService : ITeamsService
         if (ok)
         {
             IsCameraOn = !IsCameraOn;
-            LogMessage?.Invoke($"[Teams] Przełączono kamerę: {(IsCameraOn ? "WŁĄCZONA (Camera On)" : "WYŁĄCZONA (Camera Off)")}");
+            LogMessage?.Invoke($"[Teams] Camera: {(IsCameraOn ? "on" : "off")}");
         }
         return ok;
     }
@@ -180,7 +180,7 @@ public class TeamsService : ITeamsService
         if (ok)
         {
             IsHandRaised = !IsHandRaised;
-            LogMessage?.Invoke($"[Teams] Przełączono rękę: {(IsHandRaised ? "PODNIESIONA (Hand Raised)" : "OPUSZCZONA (Hand Lowered)")}");
+            LogMessage?.Invoke($"[Teams] Hand: {(IsHandRaised ? "raised" : "lowered")}");
         }
         return ok;
     }
@@ -191,7 +191,7 @@ public class TeamsService : ITeamsService
         if (ok)
         {
             IsHandRaised = false;
-            LogMessage?.Invoke("[Teams] Wysłano polecenie opuszczenia spotkania (Leave Meeting)");
+            LogMessage?.Invoke("[Teams] Asked Teams to leave the meeting");
         }
         return ok;
     }
@@ -230,8 +230,8 @@ public class TeamsService : ITeamsService
             bool sent = await _windowInput.SendAsync(FindTeamsWindowHandle(), () => PressShortcut(virtualKey), cancellationToken).ConfigureAwait(false);
 
             LogMessage?.Invoke(sent
-                ? $"[Teams] Wysłano skrót {shortcutStr} do okna Teams."
-                : $"[Teams] Nie wysłano skrótu {shortcutStr}: okno Teams nie jest otwarte albo nie dało się go pokazać.");
+                ? $"[Teams] Sent the shortcut {shortcutStr} to the Teams window."
+                : $"[Teams] Did not send the shortcut {shortcutStr}: the Teams window is not open or could not be shown.");
             return sent;
         }
         catch (OperationCanceledException)
@@ -240,7 +240,7 @@ public class TeamsService : ITeamsService
         }
         catch (Exception ex)
         {
-            LogMessage?.Invoke($"[Teams] Błąd wysyłania skrótu {shortcut}: {ex.Message}");
+            LogMessage?.Invoke($"[Teams] Could not send the shortcut {shortcut}: {ex.Message}");
             return false;
         }
         finally

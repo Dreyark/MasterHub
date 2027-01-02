@@ -13,13 +13,23 @@ public static partial class ButtonImageRenderer
 
     private static readonly SKColor DefaultOverlayColor = new(0x7C, 0x4D, 0xFF);
 
+    /// <summary>The part of a ring on the dial that is not lit.</summary>
+    private static readonly SKColor DialTrackColor = new(0x2A, 0x2D, 0x3A);
+
+    /// <summary>
+    /// The colour of a ring or a caption on the black dial. A new profile gives the dial black (the deck stays dark), and that would hide them,
+    /// so a colour that cannot be told from the unlit part gives way to the standard one.
+    /// </summary>
+    private static SKColor AccentOnBlack(string? colorHex) =>
+        SKColor.TryParse(colorHex, out var c) && Math.Max(c.Red, Math.Max(c.Green, c.Blue)) >= 0x60 ? c : DefaultOverlayColor;
+
     public static byte[] RenderDialOverlay(string title, string text, string? colorHex, int? percent = null)
     {
         using var surface = SKSurface.Create(new SKImageInfo(DialWidth, DialHeight, SKColorType.Rgba8888, SKAlphaType.Premul));
         var canvas = surface.Canvas;
         canvas.Clear(SKColors.Black);
 
-        var accent = SKColor.TryParse(colorHex, out var parsed) ? parsed : DefaultOverlayColor;
+        var accent = AccentOnBlack(colorHex);
         DrawDialRing(canvas, accent, percent);
 
         float centre = DialWidth / 2f;
@@ -67,7 +77,7 @@ public static partial class ButtonImageRenderer
         }
 
         const float start = 135, sweep = 270;   // a gauge that is open at the bottom
-        paint.Color = new SKColor(0x2A, 0x2D, 0x3A);
+        paint.Color = DialTrackColor;
         canvas.DrawArc(bounds, start, sweep, false, paint);
 
         if (value <= 0) return;

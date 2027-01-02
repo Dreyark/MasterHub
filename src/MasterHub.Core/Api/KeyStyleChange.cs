@@ -26,10 +26,13 @@ public sealed class KeyStyleChange
     /// <summary><c>None</c>, <c>Pulse</c>, <c>Shine</c> or <c>Glow</c>.</summary>
     public string? Motion { get; set; }
 
+    /// <summary><c>None</c>, <c>Film</c>, <c>Glitch</c> or <c>Neon</c>.</summary>
+    public string? Effect { get; set; }
+
     /// <summary>The picture is shown left-to-right reversed.</summary>
     public bool? Mirror { get; set; }
 
-    internal bool IsEmpty => Background == null && Pattern == null && Frame == null && Badge == null && BadgeColor == null && Motion == null && Mirror == null;
+    internal bool IsEmpty => Background == null && Pattern == null && Frame == null && Badge == null && BadgeColor == null && Motion == null && Effect == null && Mirror == null;
 
     internal static bool IsNone(string? text) => string.Equals(text, "none", StringComparison.OrdinalIgnoreCase);
 
@@ -40,6 +43,7 @@ public sealed class KeyStyleChange
         if (Background != null) style.Background = Enum.Parse<KeyBackgroundStyle>(Background, ignoreCase: true);
         if (Pattern != null) style.Pattern = Enum.Parse<KeyPatternKind>(Pattern, ignoreCase: true);
         if (Motion != null) style.Motion = Enum.Parse<KeyMotionKind>(Motion, ignoreCase: true);
+        if (Effect != null) style.Effect = Enum.Parse<KeyEffectKind>(Effect, ignoreCase: true);
         if (Frame != null) style.FrameColorHex = IsNone(Frame) ? "" : Frame;
         if (Badge != null) style.BadgeText = KeyStyleModel.Badge(Badge);
         if (BadgeColor != null) style.BadgeColorHex = BadgeColor;
@@ -52,10 +56,11 @@ public static partial class ProfileValidator
 {
     private static void ValidateStyle(KeyStyleChange style, string at, ValidationResult result)
     {
-        if (style.IsEmpty) result.Errors.Add($"{at} is empty: give background, pattern, frame, badge, badgeColor, motion or mirror.");
+        if (style.IsEmpty) result.Errors.Add($"{at} is empty: give background, pattern, frame, badge, badgeColor, motion, effect or mirror.");
         ValidateName<KeyBackgroundStyle>(style.Background, $"{at}.background", result);
         ValidateName<KeyPatternKind>(style.Pattern, $"{at}.pattern", result);
         ValidateName<KeyMotionKind>(style.Motion, $"{at}.motion", result);
+        ValidateName<KeyEffectKind>(style.Effect, $"{at}.effect", result);
 
         if (style.Frame != null && !KeyStyleChange.IsNone(style.Frame) && !ColorRegex().IsMatch(style.Frame))
             result.Errors.Add($"{at}.frame '{style.Frame}' is not a #rrggbb colour (or 'none').");

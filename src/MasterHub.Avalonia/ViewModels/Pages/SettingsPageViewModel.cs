@@ -629,6 +629,8 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
     public YourAppsCardViewModel? YourApps { get; set; }
     public StreamlabsCardViewModel? Streamlabs { get; set; }
 
+    public YouTubeCardViewModel? YouTube { get; set; }
+
     public SettingsPageViewModel(
         IMasterHubDeviceService deviceService,
         CanvasViewModel canvas,
@@ -702,7 +704,7 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
         var kick = _profileService.GetKickSettings();
         _kickChannel = kick.Channel;
         _kickBotUsername = kick.BotUsername;
-        _kickAuthToken = kick.AuthToken;
+        _kickAuthToken = _kickTokenShown = kick.AuthToken;
         _kickAutoConnect = kick.AutoConnect;
 
         var jet = _profileService.GetJetKvmSettings();
@@ -934,6 +936,20 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
     {
         _canvas.ApplyGestureTimes(HoldDurationMs, value);
         SaveAppSettings();
+    }
+
+    /// <summary>T-34 #18: a pressed key lights up for a moment.</summary>
+    public bool FlashPressedKeys
+    {
+        get => _profileService.GetAppSettings().FlashPressedKeys;
+        set
+        {
+            var settings = _profileService.GetAppSettings();
+            if (settings.FlashPressedKeys == value) return;
+            settings.FlashPressedKeys = value;
+            _profileService.SaveAppSettings(settings);
+            OnPropertyChanged();
+        }
     }
 
     /// <summary>T-17 g: a fader on the main volume also shows the Windows volume popup.</summary>
@@ -1314,7 +1330,9 @@ public partial class SettingsPageViewModel : ObservableObject, IDisposable
         {
             Channel = KickChannel?.Trim() ?? "",
             BotUsername = KickBotUsername?.Trim() ?? "",
-            AuthToken = KickAuthToken?.Trim() ?? "",
+            AuthToken = KickTokenToSave(),
+            ClientId = KickSignIn?.ClientId.Trim() ?? _profileService.GetKickSettings().ClientId,
+            ClientSecret = KickSignIn?.ClientSecret.Trim() ?? _profileService.GetKickSettings().ClientSecret,
             AutoConnect = KickAutoConnect
         });
         KickStatusMessage = LocalizationService.Instance.GetString("Kick_SavedMsg", "Ustawienia Kick zostały zapisane.");

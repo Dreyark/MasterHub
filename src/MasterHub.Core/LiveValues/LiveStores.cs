@@ -18,7 +18,7 @@ public sealed class LiveCommandApprovalStore
 
     public LiveCommandApprovalStore(string? path = null)
     {
-        _path = path ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub", "live-commands.json");
+        _path = path ?? AppFolder.At("live-commands.json");
     }
 
     public IReadOnlyList<string> All()
@@ -87,7 +87,7 @@ public sealed class LiveTokenStore
     public LiveTokenStore(ISecretProtectionService secrets, string? path = null)
     {
         _secrets = secrets ?? throw new ArgumentNullException(nameof(secrets));
-        _path = path ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub", "live-tokens.json");
+        _path = path ?? AppFolder.At("live-tokens.json");
     }
 
     public string? Get(string name)

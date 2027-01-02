@@ -56,7 +56,7 @@ d:\MasterHub\
     │   ├── Media\                         # Windows Now Playing Media Session service (GSMTC)
     │   ├── Models\                        # Hardware models, device descriptors & enums
     │   ├── Monitoring\                    # System monitor (DXGI, NVML, AMD ADL2, PDH, RTSS 3D FPS)
-    │   ├── Native\                        # Pure Win32 USB HID Transport (MasterHubUsbTransport)
+    │   ├── Native\                        # Pure Win32 USB HID Transport (MasterHubUsbTransport); HidDevices for the Razer mouse and the Wooting keyboard
     │   ├── Profiles\                      # ProfileService, SmartProfileService, CoolerMasterMhzImporter
     │   ├── Razer\                         # Universal 90-byte Feature Report mouse driver
     │   ├── Rendering\                     # ButtonImageRenderer, WindowsAppIconExtractor, SvgRasterizer, AnimatedKeyRenderer
@@ -150,7 +150,11 @@ All core components are registered as singletons in [App.axaml.cs](../src/Master
 ### 4.1a. Scenes and pausing
 - **Scenes (`Core/Rendering/Scenes`)**: `DeckScene` draws one 480×272 picture per tick; `PanoramaDeck` lays the keys' own text and icons over it and sends the panel as one picture. A frame is skipped while the previous one is still being sent.
 - **Pause (`MasterHubManager.Pause.cs`)**: `PauseDeck` puts the modules back in hardware mode and closes them; discovery, hot-plug, resume and unlock leave them alone until `ResumeDeck`.
-- **Silent modules (`SilentModules`)**: a module that fails the software-mode handshake is reported by name and asked again only every 30 s.
+- **Silent modules (`SilentModules`)**: a module that fails the software-mode handshake is reported by name and asked again only every 30 s. The button in its banner calls `RestartModuleAsync`: `DeviceRestart` runs `pnputil /restart-device` elevated for exactly that device (vendor `0x2516`, plain serial number), then the module is looked for for 10 s. Never automatic, never through the API or MCP (`SourceIntegrityTests` guards both).
+- **Light on a pressed key (`FlashKey`)**: one `0x03 0x37` colour command, and after 160 ms what was there before. `SentKeyImages` remembers the picture of each key and of the panel under it; a key whose content is not known is never covered.
+- **Another version of the app**: `ProfileService` compares `LastRunVersion` before it reads anything and keeps a `last-state-of-x-y-z` backup. A profile file from outside goes through `ProfileMigrator.ReadImport`, which upgrades old formats and refuses newer ones. Bump `ProfileMigrator.CurrentVersion` when a change would lose data in an older version.
+- **Key positions (`KeyLayout`)**: the one place that knows where the 15 keys lie on the 480×272 panel. `KeyPositionTest` shows on a real deck whether the numbers are right.
+- **Two ways to send a picture**: part by part (`WriteOutputReport`, the default) or with 8 parts on their way at once (`OverlappedWrites`, switch `OverlapPictures`). The fast way holds the picture lock and the write lock until the last part has arrived, and `OverlappedWrites.Dispose` calls back and waits for every write before it frees their memory: Windows may write into it until then.
 
 ### 4.2. Stream Deck Plugin Runtime Subsystem
 - **Loopback WebSocket Server (`StreamDeckWebSocketServer`)**: Runs on port 28123 (with automatic fallback), implementing the official Elgato Stream Deck WebSocket protocol (`registerPlugin`, `willAppear`, `willDisappear`, `keyDown`, `keyUp`, `setImage`, `setTitle`, `setState`, `showAlert`, `showOk`, `openUrl`, `getSettings`, `setSettings`).
@@ -161,6 +165,11 @@ All core components are registered as singletons in [App.axaml.cs](../src/Master
   3. *Native Binaries*: Executed directly (`*.exe`).
 - **Elgato DRM Auto-Reconstruction**: Detects encrypted manifests and synthesizes valid `manifest.json` configurations dynamically from JS/HTML entry points.
 - **Catalog & Marketplace Service (`PluginCatalogService`)**: Connects to the open-source plugin catalog for one-click downloading, unzipping, and installation in the **Plugin Catalog** tab.
+
+### 4.2a. Test copy and virtual deck (`TestCopy`, `Devices/Virtual`)
+- `--test-copy` is read first in `Program.Main` and cannot be undone. It gives the process its own data folder (`AppFolder`), ports, single-instance lock and file channel, and closes `MasterHubUsbTransport` (scan and open), the search for a Razer mouse or a Wooting keyboard (`WindowsHidDevices`), the hardware watchdog and the update check. `App.ConfigureTestCopy` replaces the services that reach outside.
+- `VirtualDeck` is `MasterHubManager` with six `VirtualModule`s behind its two seams (`ScanUsbDevices`, `OpenModule`). Each is a named pipe, so the real driver code, its safety guard and its report parsing run unchanged. The modules remember pictures, backlight and lights; they do not imitate firmware timing or faults.
+- `/api/virtual` (404 outside the test copy; pressing is refused to assistants) and `masterhub-cli virtual` are the hands and eyes.
 
 ### 4.3. Profiles, Pages & Folders (`ProfileService`)
 - **Storage Isolation**: User profiles and settings persist in `%APPDATA%\MasterHub\profiles\` and `settings.json`.
@@ -185,19 +194,21 @@ All core components are registered as singletons in [App.axaml.cs](../src/Master
   - **Win32 PDH (`pdh.dll`)**: CPU utility, PhysicalDisk read/write MB/s, and GPU Engine 3D usage.
   - **RTSS Shared Memory (`RTSSSharedMemoryV2`)**: Accurate real-time 3D game FPS counter with desktop non-game process filtering (0 FPS on desktop).
   - **Win32 APIs**: `GlobalMemoryStatusEx` for RAM and `GetSystemTimes` for CPU load.
+  - **Live value "this computer"**: `PcStatReader` reads the monitor (drives directly, with a time limit); `UpdateMonitoringDemand` samples only what a shown key or the dial needs. `CpuTemperatureIsMeasured` and `FpsIsMeasured` tell a measurement from the estimate the older keys fall back on.
   - **Local HTTP Endpoint Fallback**: Connects to LibreHardwareMonitor / OpenHardwareMonitor (`http://127.0.0.1:8085/data.json`) when available.
 
 ### 4.6. Software & Stream Integrations Suite
-- **OBS Studio (`ObsService`)**: obs-websocket v5 client (Stream, Record, Virtual Cam, Replay Buffer, Scene Switch, Studio Mode Toggle, Studio Mode Transition).
+- **OBS Studio (`ObsService`)**: obs-websocket v5 client (Stream, Record, Virtual Cam, Replay Buffer, Scene Switch, Studio Mode Toggle, Studio Mode Transition). `ObsStatReader` feeds the OBS live value (`GetStreamStatus`, `GetRecordStatus`, `GetStats`).
 - **Streamlabs Desktop (`StreamlabsService`)**: JSON-RPC 2.0 via WebSocket port 59650 and Named Pipe `\\.\pipe\slobs` for scene switching.
-- **Twitch (`TwitchService`)**: Helix API & chat client (Emote-Only, Slow Mode, Sub-Only, Clear Chat, Send Message, Clips, Markers, Raids, Commercials).
-- **Kick (`KickService`)**: Pusher WebSocket & Kick API (Chat modes, clear chat, send message, create clip).
-- **YouTube Live (`YouTubeService`)**: Official YouTube Data API v3 + keyless public scraping fallback for live status and concurrent viewer count.
+- **Twitch (`TwitchService`)**: Helix API & chat client (Emote-Only, Slow Mode, Sub-Only, Clear Chat, Send Message, Clips, Markers, Raids, Commercials, snoozing the next ad, Followers-Only). `Raid` and `Ad` (also `Ad` of Kick) are `StreamCountdown`s that the keys show on the clock of the timer keys.
+- **Kick (`KickService`)**: Pusher WebSocket & Kick API (send message, title, category, ad break; chat modes are only read). `KickSignIn` is the OAuth code flow with PKCE through a page on `localhost`; `KickTokenSource` and `RenewingTokenHandler` (shared with Twitch) renew the token.
+- **YouTube Live (`YouTubeService`)**: Official YouTube Data API v3 + keyless public scraping fallback for live status and concurrent viewer count. `GetAudienceAsync` (also in the Twitch and Kick services) feeds the viewers live value without changing the state the keys show.
 - **Discord (`DiscordService`)**: Local IPC RPC (Mute Toggle, Deafen Toggle, Camera Toggle, Screen Share / Go Live, Push-To-Talk, Join Voice Channel).
 - **Microsoft Teams (`TeamsService`)**: Desktop meeting shortcuts (Mute, Camera, Raise Hand, Leave Meeting) with active window focus restoration.
-- **Spotify (`SpotifyService`)**: Web API with PKCE authentication (Playback, Shuffle, Repeat, Like Track, Add to Queue, Play URI).
+- **Spotify (`SpotifyService`)**: Web API with PKCE authentication (Playback, Shuffle, Repeat, Like Track, Add to Queue, playlists, Play URI; songs are saved through `/me/library`, because `/me/tracks` was removed for personal apps in 2026).
 - **Voicemod (`VoicemodService`)**: Official Control API 1.0.0 (Voice select, voice changer toggle, mic mute, hear myself, background FX, soundboard play/stop).
-- **Home Assistant (`HomeAssistantService`)**: REST API & bidirectional WebSocket client (Toggle, turn on, turn off, call service, and dial brightness control).
+- **Names to choose from (`NameLists`, `NameKinds`)**: which name an action, a turn job or a fader target asks for, and how to read the list from OBS, Streamlabs, Home Assistant, Spotify or Discord. `NameFieldView` shows it next to the text field.
+- **Home Assistant (`HomeAssistantService`)**: REST API & bidirectional WebSocket client (Toggle, turn on, turn off, call service). `HomeAssistantLevels` maps faders and turns to the level of a light, media player, cover, fan, thermostat or number.
 - **JetKVM (`JetKvmService`)**: Remote KVM ATX power control (Short press, Long press 5s, Reset, Power status).
 - **VLC Media Player (`VlcService`)**: HTTP remote control (Play/Pause, Stop, Next, Previous, Fullscreen).
 - **Windows Media (`NowPlayingService`)**: GSMTC media transport controls & window title tracking for Spotify, YouTube, VLC, browser players (extracts track, artist, album, and artwork).

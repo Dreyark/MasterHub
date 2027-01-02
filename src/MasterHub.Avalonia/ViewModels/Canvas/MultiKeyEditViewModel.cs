@@ -52,6 +52,12 @@ public sealed partial class MultiKeyEditViewModel : ObservableObject
         set { if (value >= 0) Change(nameof(PatternIndex), value == PatternIndex, k => k.PatternIndex = value); }
     }
 
+    public int EffectIndex
+    {
+        get => First?.EffectIndex ?? 0;
+        set { if (value >= 0) Change(nameof(EffectIndex), value == EffectIndex, k => k.EffectIndex = value); }
+    }
+
     public bool HasFrame
     {
         get => First?.HasFrame ?? false;

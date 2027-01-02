@@ -16,7 +16,7 @@ using System.Threading.Tasks;
 using MasterHub.Core.Profiles;
 using MasterHub.Core.SystemControl;
 
-public class SpotifyService : ISpotifyService
+public partial class SpotifyService : ISpotifyService
 {
     private const string AccountsBaseUrl = "https://accounts.spotify.com";
     private const string ApiBaseUrl = "https://api.spotify.com/v1";
@@ -64,11 +64,17 @@ public class SpotifyService : ISpotifyService
     private const string DesktopProcess = "Spotify";
 
     public SpotifyService(IProfileService profileService, ISystemControlService systemControl)
+        : this(profileService, systemControl, new HttpClientHandler())
+    {
+    }
+
+    /// <summary>Tests answer the requests themselves.</summary>
+    internal SpotifyService(IProfileService profileService, ISystemControlService systemControl, HttpMessageHandler http)
     {
         _profileService = profileService ?? throw new ArgumentNullException(nameof(profileService));
         _systemControl = systemControl ?? throw new ArgumentNullException(nameof(systemControl));
 
-        _httpClient = new HttpClient
+        _httpClient = new HttpClient(http)
         {
             Timeout = TimeSpan.FromSeconds(8)
         };
@@ -111,7 +117,7 @@ public class SpotifyService : ISpotifyService
             listener.Prefixes.Add(DefaultRedirectUri);
             listener.Start();
 
-            string scope = Uri.EscapeDataString("user-modify-playback-state user-read-playback-state user-read-currently-playing user-library-read user-library-modify playlist-read-private playlist-read-collaborative");
+            string scope = Uri.EscapeDataString("user-modify-playback-state user-read-playback-state user-read-currently-playing user-library-read user-library-modify playlist-read-private playlist-read-collaborative playlist-modify-public playlist-modify-private");
             string authUrl = $"{AccountsBaseUrl}/authorize?client_id={Uri.EscapeDataString(clientId)}&response_type=code&redirect_uri={Uri.EscapeDataString(DefaultRedirectUri)}&code_challenge_method=S256&code_challenge={Uri.EscapeDataString(codeChallenge)}&state={Uri.EscapeDataString(oauthState)}&scope={scope}";
 
             openBrowserCallback?.Invoke(authUrl);
@@ -296,7 +302,7 @@ public class SpotifyService : ISpotifyService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[SpotifyService] Błąd odświeżania tokena: {ex.Message}");
+            Debug.WriteLine($"[SpotifyService] Could not refresh the token: {ex.Message}");
             return false;
         }
     }
@@ -383,10 +389,7 @@ public class SpotifyService : ISpotifyService
                 };
             }
 
-            if (root.TryGetProperty("device", out var dev) && dev.TryGetProperty("volume_percent", out var vol))
-            {
-                VolumePercent = vol.GetInt32();
-            }
+            ReadVolume(root);
 
             _progressMs = root.TryGetProperty("progress_ms", out var prog) && prog.ValueKind == JsonValueKind.Number && prog.TryGetInt64(out long p) ? p : 0;
             _durationMs = 0;
@@ -431,7 +434,7 @@ public class SpotifyService : ISpotifyService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[SpotifyService] Błąd RefreshPlaybackState: {ex.Message}");
+            Debug.WriteLine($"[SpotifyService] Failed: RefreshPlaybackState: {ex.Message}");
             return CurrentState;
         }
     }
@@ -452,7 +455,7 @@ public class SpotifyService : ISpotifyService
 
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, $"{ApiBaseUrl}/me/tracks/contains?ids={Uri.EscapeDataString(trackId)}");
+            using var req = new HttpRequestMessage(HttpMethod.Get, $"{ApiBaseUrl}/me/library/contains?uris={TrackUri(trackId)}");
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _settings.AccessToken);
 
             using var resp = await _httpClient.SendAsync(req, ct);
@@ -494,7 +497,7 @@ public class SpotifyService : ISpotifyService
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[SpotifyService] Błąd API ToggleShuffle: {ex.Message}");
+                Debug.WriteLine($"[SpotifyService] API failed: ToggleShuffle: {ex.Message}");
             }
         }
 
@@ -550,7 +553,7 @@ public class SpotifyService : ISpotifyService
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[SpotifyService] Błąd API ToggleRepeat: {ex.Message}");
+                Debug.WriteLine($"[SpotifyService] API failed: ToggleRepeat: {ex.Message}");
             }
         }
 
@@ -574,6 +577,7 @@ public class SpotifyService : ISpotifyService
 
     public async Task<bool> ToggleLikeTrackAsync(CancellationToken ct = default)
     {
+        await RefreshPlaybackStateAsync(ct);   // the last look may be from before the song changed
         if (IsCurrentTrackLiked)
         {
             return await UnlikeCurrentTrackAsync(ct);
@@ -592,9 +596,8 @@ public class SpotifyService : ISpotifyService
 
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Put, $"{ApiBaseUrl}/me/tracks?ids={Uri.EscapeDataString(CurrentTrackId)}");
+            using var req = new HttpRequestMessage(HttpMethod.Put, $"{ApiBaseUrl}/me/library?uris={TrackUri(CurrentTrackId)}");
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _settings.AccessToken);
-            req.Content = new StringContent("{}", Encoding.UTF8, "application/json");
 
             using var resp = await _httpClient.SendAsync(req, ct);
             if (resp.IsSuccessStatusCode)
@@ -606,7 +609,7 @@ public class SpotifyService : ISpotifyService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[SpotifyService] Błąd LikeTrack: {ex.Message}");
+            Debug.WriteLine($"[SpotifyService] Failed: LikeTrack: {ex.Message}");
         }
 
         return false;
@@ -620,7 +623,7 @@ public class SpotifyService : ISpotifyService
 
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Delete, $"{ApiBaseUrl}/me/tracks?ids={Uri.EscapeDataString(CurrentTrackId)}");
+            using var req = new HttpRequestMessage(HttpMethod.Delete, $"{ApiBaseUrl}/me/library?uris={TrackUri(CurrentTrackId)}");
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _settings.AccessToken);
 
             using var resp = await _httpClient.SendAsync(req, ct);
@@ -633,7 +636,7 @@ public class SpotifyService : ISpotifyService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[SpotifyService] Błąd UnlikeTrack: {ex.Message}");
+            Debug.WriteLine($"[SpotifyService] Failed: UnlikeTrack: {ex.Message}");
         }
 
         return false;
@@ -733,6 +736,7 @@ public class SpotifyService : ISpotifyService
              uri.Host.EndsWith(".spotify.com", StringComparison.OrdinalIgnoreCase)))
         {
             var segments = uri.AbsolutePath.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (segments.Length > 0 && segments[0].StartsWith("intl-", StringComparison.OrdinalIgnoreCase)) segments = segments[1..];   // the page's language
             if (segments.Length >= 2)
             {
                 string type = segments[0].ToLowerInvariant();
@@ -781,7 +785,7 @@ public class SpotifyService : ISpotifyService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[SpotifyService] Błąd AddToQueueAsync: {ex.Message}");
+            Debug.WriteLine($"[SpotifyService] Failed: AddToQueueAsync: {ex.Message}");
         }
 
         return false;
@@ -824,11 +828,11 @@ public class SpotifyService : ISpotifyService
                     return true;
                 }
 
-                Debug.WriteLine($"[SpotifyService] PlayUriAsync Web API zwróciło {(int)resp.StatusCode}: {await resp.Content.ReadAsStringAsync(ct)}");
+                Debug.WriteLine($"[SpotifyService] PlayUriAsync: the Web API answered {(int)resp.StatusCode}: {await resp.Content.ReadAsStringAsync(ct)}");
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[SpotifyService] Błąd PlayUriAsync Web API: {ex.Message}");
+                Debug.WriteLine($"[SpotifyService] Failed: PlayUriAsync Web API: {ex.Message}");
             }
         }
 
@@ -846,7 +850,7 @@ public class SpotifyService : ISpotifyService
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[SpotifyService] Błąd fallback PlayUri: {ex.Message}");
+                Debug.WriteLine($"[SpotifyService] Failed: fallback PlayUri: {ex.Message}");
             }
         }
 
@@ -886,7 +890,8 @@ public class SpotifyService : ISpotifyService
                 string name = elem.TryGetProperty("name", out var nProp) ? nProp.GetString() ?? "" : "";
                 string uri = elem.TryGetProperty("uri", out var uProp) ? uProp.GetString() ?? "" : "";
                 int count = 0;
-                if (elem.TryGetProperty("tracks", out var tr) && tr.TryGetProperty("total", out var tot))
+                // "items" since February 2026; "tracks" before that
+                if ((elem.TryGetProperty("items", out var tr) || elem.TryGetProperty("tracks", out tr)) && tr.ValueKind == JsonValueKind.Object && tr.TryGetProperty("total", out var tot))
                 {
                     count = tot.GetInt32();
                 }
@@ -907,7 +912,7 @@ public class SpotifyService : ISpotifyService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[SpotifyService] Błąd GetUserPlaylistsAsync: {ex.Message}");
+            Debug.WriteLine($"[SpotifyService] Failed: GetUserPlaylistsAsync: {ex.Message}");
             return Array.Empty<SpotifyPlaylistItem>();
         }
     }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -8,6 +9,11 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using MasterHub.Core.Integrations.Obs;
+using MasterHub.Core.Monitoring;
+using MasterHub.Core.Integrations;
+using MasterHub.Core.Localization;
+using MasterHub.Core.Razer;
 
 namespace MasterHub.Core.LiveValues;
 
@@ -49,6 +55,9 @@ public sealed class LiveValueService : ILiveValueService
     public static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(10);
     public static readonly TimeSpan CalendarDownloadEvery = TimeSpan.FromMinutes(5);
 
+    /// <summary>The timer is not exact: a value due every second must not wait for the tick after next.</summary>
+    private static readonly TimeSpan TickSlack = TimeSpan.FromMilliseconds(200);
+
     private sealed class Entry
     {
         public required LiveValueSettings Settings { get; set; }
@@ -67,6 +76,10 @@ public sealed class LiveValueService : ILiveValueService
     private readonly LiveTokenStore? _tokens;
     private readonly LiveCommandApprovalStore _approvals;
     private readonly Func<string, string?>? _homeAssistantState;
+    private readonly Func<RazerBattery?>? _mouseBattery;
+    private readonly Func<LiveValueSourceKind, string, CancellationToken, Task<StreamAudience?>>? _audience;
+    private readonly Func<ObsStat, CancellationToken, Task<LiveReading?>>? _obs;
+    private readonly Func<PcStat, string, CancellationToken, Task<LiveReading?>>? _computer;
     private readonly Func<DateTimeOffset> _now;
     private readonly Func<string, CancellationToken, Task<string?>> _runCommand;
     private readonly Timer _timer;
@@ -81,8 +94,16 @@ public sealed class LiveValueService : ILiveValueService
         Func<string, string?>? homeAssistantState = null,
         HttpMessageHandler? handler = null,
         Func<DateTimeOffset>? now = null,
-        Func<string, CancellationToken, Task<string?>>? runCommand = null)
+        Func<string, CancellationToken, Task<string?>>? runCommand = null,
+        Func<RazerBattery?>? mouseBattery = null,
+        Func<LiveValueSourceKind, string, CancellationToken, Task<StreamAudience?>>? audience = null,
+        Func<ObsStat, CancellationToken, Task<LiveReading?>>? obs = null,
+        Func<PcStat, string, CancellationToken, Task<LiveReading?>>? computer = null)
     {
+        _obs = obs;
+        _computer = computer;
+        _audience = audience;
+        _mouseBattery = mouseBattery;
         _tokens = tokens;
         _approvals = approvals ?? new LiveCommandApprovalStore();
         _homeAssistantState = homeAssistantState;
@@ -187,7 +208,7 @@ public sealed class LiveValueService : ILiveValueService
             {
                 if (_paused || _disposed) return;
                 var now = _now();
-                due = _entries.Values.Where(e => e.Demanded && e.NextDue <= now).ToList();
+                due = _entries.Values.Where(e => e.Demanded && e.NextDue - now <= TickSlack).ToList();
             }
 
             foreach (var entry in due)
@@ -266,6 +287,25 @@ public sealed class LiveValueService : ILiveValueService
                 string? line = await _runCommand(s.Command, ct).ConfigureAwait(false);
                 return line == null ? LiveReading.Error : new LiveReading(LiveReadingState.Ok, line, LiveValueFormatter.TryNumber(line));
             }
+
+            case LiveValueSourceKind.MouseBattery when _mouseBattery != null:
+                return await Task.Run(_mouseBattery, ct).ConfigureAwait(false) is { } battery
+                    ? new LiveReading(LiveReadingState.Ok, $"{battery.Percent}%", battery.Percent, battery.IsCharging ? "⚡" : null)
+                    : LiveReading.Error;
+
+            case LiveValueSourceKind.TwitchViewers or LiveValueSourceKind.KickViewers or LiveValueSourceKind.YouTubeViewers when _audience != null:
+                return await _audience(s.Kind, s.Channel.Trim(), ct).ConfigureAwait(false) switch
+                {
+                    null => LiveReading.Error,
+                    { IsLive: true, Viewers: var viewers } => new LiveReading(LiveReadingState.Ok, viewers.ToString(CultureInfo.InvariantCulture), viewers),
+                    _ => new LiveReading(LiveReadingState.Ok, "–", null, LocalizationService.Instance.GetString("Live_Offline", "offline"))   // no number: no limit is reached
+                };
+
+            case LiveValueSourceKind.Obs when _obs != null:
+                return await _obs(s.ObsStat, ct).ConfigureAwait(false) ?? LiveReading.Error;
+
+            case LiveValueSourceKind.Computer when _computer != null:
+                return await _computer(s.PcStat, s.Drive, ct).ConfigureAwait(false) ?? LiveReading.Error;
         }
 
         return LiveReading.SetUp;

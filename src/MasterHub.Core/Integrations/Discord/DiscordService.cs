@@ -20,7 +20,7 @@ namespace MasterHub.Core.Integrations.Discord;
 /// Handshake JSON-RPC (READY), opcjonalną autoryzację OAuth2 (AUTHENTICATE), pobieranie stanu głosu
 /// (GET_VOICE_SETTINGS) oraz subskrypcję zmian wyciszenia w czasie rzeczywistym (VOICE_SETTINGS_UPDATE).
 /// </summary>
-public sealed class DiscordService : IDiscordService
+public sealed partial class DiscordService : IDiscordService
 {
     /// <summary>
     /// Domyślny identyfikator aplikacji Discord RPC (kompatybilny z lokalnym Handshake IPC).
@@ -40,6 +40,10 @@ public sealed class DiscordService : IDiscordService
     private readonly Func<DiscordIpcOpcode, string, CancellationToken, Task<(DiscordIpcOpcode Opcode, string JsonPayload)?>>? _customIpcHandler;
     private readonly ConcurrentDictionary<string, TaskCompletionSource<JsonElement?>> _pendingRequests = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _writeLock = new(1, 1);
+
+    /// <summary>The name of Discord's pipes without the number. A test gives a name of its own, so that it never talks to a running Discord.</summary>
+    internal string PipePrefix { get; set; } = DefaultPipePrefix;
+    private const string DefaultPipePrefix = "discord-ipc-";
 
     private NamedPipeClientStream? _pipeStream;
     private CancellationTokenSource? _receiveCts;
@@ -181,7 +185,7 @@ public sealed class DiscordService : IDiscordService
         // Sprawdź czy Discord jest w ogóle uruchomiony w systemie przed odpytywaniem potoków
         try
         {
-            if (!MasterHub.Core.SystemControl.ProcessHelper.IsAnyProcessRunning("Discord", "DiscordCanary", "DiscordPTB"))
+            if (PipePrefix == DefaultPipePrefix && !MasterHub.Core.SystemControl.ProcessHelper.IsAnyProcessRunning("Discord", "DiscordCanary", "DiscordPTB"))
             {
                 SetConnectedState(false);
                 return false;
@@ -194,7 +198,7 @@ public sealed class DiscordService : IDiscordService
         {
             if (cancellationToken.IsCancellationRequested) break;
 
-            string pipeName = $"discord-ipc-{i}";
+            string pipeName = $"{PipePrefix}{i}";
             if (!IsNamedPipeAvailable(pipeName) && i > 0)
             {
                 continue;
@@ -239,14 +243,14 @@ public sealed class DiscordService : IDiscordService
                 var (respOpcode, respJson) = firstFrame.Value;
                 if (respOpcode == DiscordIpcOpcode.Close)
                 {
-                    LogMessage?.Invoke($"[Discord] Potok {pipeName} odrzucił Handshake: {respJson}");
+                    LogMessage?.Invoke($"[Discord] Pipe {pipeName} refused the handshake: {respJson}");
                     candidatePipe.Dispose();
                     continue;
                 }
 
                 if (!TryParseReadyDispatch(respJson, out string? userId, out string? username, out string? errorMsg))
                 {
-                    LogMessage?.Invoke($"[Discord] Nieprawidłowa odpowiedź Handshake na {pipeName}: {errorMsg ?? respJson}");
+                    LogMessage?.Invoke($"[Discord] Unexpected handshake answer on {pipeName}: {errorMsg ?? respJson}");
                     candidatePipe.Dispose();
                     continue;
                 }
@@ -261,7 +265,7 @@ public sealed class DiscordService : IDiscordService
                 _receiveLoopTask = Task.Run(() => ReceiveLoopAsync(_receiveCts.Token));
 
                 SetConnectedState(true);
-                LogMessage?.Invoke($"[Discord] Połączono z lokalnym potokiem {pipeName} (Użytkownik: {_currentUsername ?? "nieznany"}).");
+                LogMessage?.Invoke($"[Discord] Connected to the local pipe {pipeName} (user: {_currentUsername ?? "unknown"}).");
 
                 // Opcjonalna autoryzacja OAuth2 + pobranie stanu wyciszenia
                 if (!string.IsNullOrEmpty(trimmedToken))
@@ -271,7 +275,7 @@ public sealed class DiscordService : IDiscordService
 
                 // Spróbuj pobrać bieżący stan głosu i zasubskrybować zdarzenie VOICE_SETTINGS_UPDATE
                 await GetVoiceSettingsAsync(cancellationToken).ConfigureAwait(false);
-                await SubscribeVoiceSettingsUpdateAsync(cancellationToken).ConfigureAwait(false);
+                await SubscribeVoiceEventsAsync(cancellationToken).ConfigureAwait(false);
 
                 return true;
             }
@@ -282,11 +286,11 @@ public sealed class DiscordService : IDiscordService
             catch (Exception ex)
             {
                 candidatePipe?.Dispose();
-                LogMessage?.Invoke($"[Discord] Próba połączenia z {pipeName} nie powiodła się: {ex.Message}");
+                LogMessage?.Invoke($"[Discord] Could not connect to {pipeName}: {ex.Message}");
             }
         }
 
-        LogMessage?.Invoke("[Discord] Nie wykryto uruchomionej aplikacji Discord Desktop (brak potoku discord-ipc-0..9).");
+        LogMessage?.Invoke("[Discord] Discord Desktop is not running (no pipe discord-ipc-0..9).");
         SetConnectedState(false);
         return false;
     }
@@ -328,13 +332,13 @@ public sealed class DiscordService : IDiscordService
             }
 
             await GetVoiceSettingsAsync(cancellationToken).ConfigureAwait(false);
-            await SubscribeVoiceSettingsUpdateAsync(cancellationToken).ConfigureAwait(false);
+            await SubscribeVoiceEventsAsync(cancellationToken).ConfigureAwait(false);
 
             return true;
         }
         catch (Exception ex)
         {
-            LogMessage?.Invoke($"[Discord] Błąd połączenia w trybie niestandardowego handlera: {ex.Message}");
+            LogMessage?.Invoke($"[Discord] Connection through the custom handler failed: {ex.Message}");
             SetConnectedState(false);
             return false;
         }
@@ -422,8 +426,25 @@ public sealed class DiscordService : IDiscordService
         }
         catch (Exception ex)
         {
-            LogMessage?.Invoke($"[Discord] Błąd pobierania GET_VOICE_SETTINGS: {ex.Message}");
+            LogMessage?.Invoke($"[Discord] GET_VOICE_SETTINGS failed: {ex.Message}");
             return null;
+        }
+    }
+
+    public async Task<bool> SetVoiceVolumeAsync(bool microphone, double percent, CancellationToken cancellationToken = default)
+    {
+        if (!_isConnected || _disposed) return false;
+
+        var level = new { volume = Math.Clamp(percent, 0, microphone ? 100 : 200) };
+        try
+        {
+            var answer = await SendRpcCommandAsync("SET_VOICE_SETTINGS", microphone ? new { input = level } : new { output = level }, null, cancellationToken).ConfigureAwait(false);
+            return answer is { ValueKind: JsonValueKind.Object };
+        }
+        catch (Exception ex)
+        {
+            LogMessage?.Invoke($"[Discord] Setting the volume failed (SET_VOICE_SETTINGS): {ex.Message}");
+            return false;
         }
     }
 
@@ -441,12 +462,12 @@ public sealed class DiscordService : IDiscordService
 
             var settings = ParseVoiceSettingsData(dataElement.Value);
             UpdateVoiceState(settings.IsMuted, settings.IsDeafened);
-            LogMessage?.Invoke($"[Discord] Mikrofon: {(_isMuted ? "WYCISZONY (Muted)" : "AKTYWNY (Unmuted)")}");
+            LogMessage?.Invoke($"[Discord] Microphone: {(_isMuted ? "muted" : "unmuted")}");
             return true;
         }
         catch (Exception ex)
         {
-            LogMessage?.Invoke($"[Discord] Błąd zmiany wyciszenia mikrofonu (SET_VOICE_SETTINGS): {ex.Message}");
+            LogMessage?.Invoke($"[Discord] Muting the microphone failed (SET_VOICE_SETTINGS): {ex.Message}");
             return false;
         }
     }
@@ -471,12 +492,12 @@ public sealed class DiscordService : IDiscordService
 
             var settings = ParseVoiceSettingsData(dataElement.Value);
             UpdateVoiceState(settings.IsMuted, settings.IsDeafened);
-            LogMessage?.Invoke($"[Discord] Odsłuch: {(_isDeafened ? "WYCISZONY (Deafened)" : "AKTYWNY (Undeafened)")}");
+            LogMessage?.Invoke($"[Discord] Sound: {(_isDeafened ? "deafened" : "undeafened")}");
             return true;
         }
         catch (Exception ex)
         {
-            LogMessage?.Invoke($"[Discord] Błąd zmiany wyciszenia odsłuchu (SET_VOICE_SETTINGS): {ex.Message}");
+            LogMessage?.Invoke($"[Discord] Deafening failed (SET_VOICE_SETTINGS): {ex.Message}");
             return false;
         }
     }
@@ -492,7 +513,7 @@ public sealed class DiscordService : IDiscordService
         if (!_isConnected || _disposed) return Task.FromResult(false);
 
         // Discord RPC has no TOGGLE_VIDEO command: the caller falls back to the configured hotkey.
-        LogMessage?.Invoke("[Discord] RPC nie obsługuje przełączania kamery (brak komendy TOGGLE_VIDEO) - użyj skrótu klawiszowego.");
+        LogMessage?.Invoke("[Discord] RPC cannot switch the camera (there is no TOGGLE_VIDEO); use the keyboard shortcut.");
         return Task.FromResult(false);
     }
 
@@ -507,7 +528,7 @@ public sealed class DiscordService : IDiscordService
         if (!_isConnected || _disposed) return Task.FromResult(false);
 
         // Discord RPC has no TOGGLE_SCREENSHARE command: the caller falls back to the configured hotkey.
-        LogMessage?.Invoke("[Discord] RPC nie obsługuje udostępniania ekranu (brak komendy TOGGLE_SCREENSHARE) - użyj skrótu klawiszowego.");
+        LogMessage?.Invoke("[Discord] RPC cannot share the screen (there is no TOGGLE_SCREENSHARE); use the keyboard shortcut.");
         return Task.FromResult(false);
     }
 
@@ -537,12 +558,14 @@ public sealed class DiscordService : IDiscordService
                 var settings = ParseVoiceSettingsData(dataElement.Value);
                 UpdateVoiceState(settings.IsMuted, settings.IsDeafened);
             }
-            LogMessage?.Invoke($"[Discord] Push-To-Talk: {(active ? "NADAWANIE (Active)" : "CISZA (Muted)")}");
-            return true;
+            LogMessage?.Invoke(dataElement.HasValue
+                ? $"[Discord] Push-to-talk: {(active ? "talking" : "silent")}"
+                : "[Discord] Push-to-talk: Discord refused it or did not answer.");
+            return dataElement.HasValue;
         }
         catch (Exception ex)
         {
-            LogMessage?.Invoke($"[Discord] Błąd Push-To-Talk (SET_VOICE_SETTINGS): {ex.Message}");
+            LogMessage?.Invoke($"[Discord] Push-to-talk failed (SET_VOICE_SETTINGS): {ex.Message}");
             return false;
         }
     }
@@ -569,7 +592,13 @@ public sealed class DiscordService : IDiscordService
                 null,
                 cancellationToken).ConfigureAwait(false);
 
-            if (dataElement.HasValue && dataElement.Value.ValueKind == JsonValueKind.Object)
+            if (!dataElement.HasValue)
+            {
+                LogMessage?.Invoke("[Discord] Selecting the voice channel: Discord refused it or did not answer.");
+                return false;
+            }
+
+            if (dataElement.Value.ValueKind == JsonValueKind.Object)
             {
                 var data = dataElement.Value;
                 string? resolvedId = data.TryGetProperty("id", out var idProp) && idProp.ValueKind == JsonValueKind.String
@@ -583,25 +612,25 @@ public sealed class DiscordService : IDiscordService
                     : null;
 
                 UpdateVoiceChannelState(resolvedId, resolvedName, resolvedGuild);
-                LogMessage?.Invoke($"[Discord] Dołączono do kanału głosowego: {resolvedName ?? resolvedId ?? "Kanał"} (ID: {resolvedId})");
+                LogMessage?.Invoke($"[Discord] Joined the voice channel: {resolvedName ?? resolvedId ?? "?"} (ID: {resolvedId})");
                 return true;
             }
             else if (string.IsNullOrWhiteSpace(cleanChannelId))
             {
                 UpdateVoiceChannelState(null, null, null);
-                LogMessage?.Invoke("[Discord] Rozłączono z kanału głosowego.");
+                LogMessage?.Invoke("[Discord] Left the voice channel.");
                 return true;
             }
             else
             {
                 UpdateVoiceChannelState(cleanChannelId, null, null);
-                LogMessage?.Invoke($"[Discord] Wybrano kanał głosowy: {cleanChannelId}");
+                LogMessage?.Invoke($"[Discord] Voice channel selected: {cleanChannelId}");
                 return true;
             }
         }
         catch (Exception ex)
         {
-            LogMessage?.Invoke($"[Discord] Błąd dołączania do kanału głosowego (SELECT_VOICE_CHANNEL): {ex.Message}");
+            LogMessage?.Invoke($"[Discord] Joining the voice channel failed (SELECT_VOICE_CHANNEL): {ex.Message}");
             return false;
         }
     }
@@ -675,7 +704,7 @@ public sealed class DiscordService : IDiscordService
     {
         if (opcode == DiscordIpcOpcode.Close)
         {
-            LogMessage?.Invoke("[Discord] Serwer Discord IPC zamknął połączenie.");
+            LogMessage?.Invoke("[Discord] Discord closed the IPC connection.");
             SetConnectedState(false);
             return;
         }
@@ -771,7 +800,7 @@ public sealed class DiscordService : IDiscordService
         }
         catch (Exception ex)
         {
-            LogMessage?.Invoke($"[Discord] Błąd parsowania ramki IPC: {ex.Message}");
+            LogMessage?.Invoke($"[Discord] Could not read an IPC frame: {ex.Message}");
         }
     }
 
@@ -795,7 +824,7 @@ public sealed class DiscordService : IDiscordService
         }
         catch (Exception ex)
         {
-            LogMessage?.Invoke($"[Discord] Błąd uwierzytelniania OAuth2: {ex.Message}");
+            LogMessage?.Invoke($"[Discord] OAuth2 sign-in failed: {ex.Message}");
         }
 
         _isAuthenticated = false;
@@ -818,7 +847,7 @@ public sealed class DiscordService : IDiscordService
 
         try
         {
-            LogMessage?.Invoke("[Discord] Wysyłanie żądania AUTHORIZE do Discord Desktop...");
+            LogMessage?.Invoke("[Discord] Sending AUTHORIZE to Discord Desktop...");
             var authData = await SendRpcCommandAsync("AUTHORIZE", new
             {
                 client_id = _clientId,
@@ -837,7 +866,7 @@ public sealed class DiscordService : IDiscordService
             }
 
             string code = codeProp.GetString()!;
-            LogMessage?.Invoke("[Discord] Otrzymano kod autoryzacyjny. Wymiana na token OAuth2...");
+            LogMessage?.Invoke("[Discord] Authorization code received. Exchanging it for an OAuth2 token...");
 
             var httpClient = _tokenClient;
             var dict = new Dictionary<string, string>
@@ -859,7 +888,7 @@ public sealed class DiscordService : IDiscordService
 
             if (!resp.IsSuccessStatusCode)
             {
-                LogMessage?.Invoke($"[Discord] Błąd wymiany tokenu OAuth2: {resp.StatusCode} - {respContent}");
+                LogMessage?.Invoke($"[Discord] The OAuth2 token exchange failed: {resp.StatusCode} - {respContent}");
                 return (false, null, ServiceText.Of("DiscordToken", resp.StatusCode, respContent));
             }
 
@@ -870,14 +899,14 @@ public sealed class DiscordService : IDiscordService
             }
 
             string accessToken = tokenProp.GetString()!;
-            LogMessage?.Invoke("[Discord] Uzyskano Access Token. Uwierzytelnianie sesji IPC...");
+            LogMessage?.Invoke("[Discord] Access token received. Signing the IPC session in...");
 
             bool authSuccess = await AuthenticateAsync(accessToken, cancellationToken).ConfigureAwait(false);
             if (authSuccess)
             {
                 await GetVoiceSettingsAsync(cancellationToken).ConfigureAwait(false);
-                await SubscribeVoiceSettingsUpdateAsync(cancellationToken).ConfigureAwait(false);
-                LogMessage?.Invoke("[Discord] Pomyślnie zautoryzowano i uwierzytelniono natywną integrację głosową!");
+                await SubscribeVoiceEventsAsync(cancellationToken).ConfigureAwait(false);
+                LogMessage?.Invoke("[Discord] The voice integration is authorized and signed in.");
                 return (true, accessToken, null);
             }
 
@@ -885,22 +914,30 @@ public sealed class DiscordService : IDiscordService
         }
         catch (Exception ex)
         {
-            LogMessage?.Invoke($"[Discord] Wyjątek podczas autoryzacji: {ex.Message}");
+            LogMessage?.Invoke($"[Discord] Error during the authorization: {ex.Message}");
             return (false, null, ex.Message);
         }
     }
 
-    private async Task SubscribeVoiceSettingsUpdateAsync(CancellationToken cancellationToken)
+    private async Task SubscribeVoiceEventsAsync(CancellationToken cancellationToken)
     {
         try
         {
             await SendRpcCommandAsync("SUBSCRIBE", new { }, "VOICE_SETTINGS_UPDATE", cancellationToken).ConfigureAwait(false);
+            await SendRpcCommandAsync("SUBSCRIBE", new { }, "VOICE_CHANNEL_SELECT", cancellationToken).ConfigureAwait(false);
+
+            // the event only tells about changes: the channel the user is already in has to be asked for
+            var channel = await SendRpcCommandAsync("GET_SELECTED_VOICE_CHANNEL", new { }, null, cancellationToken).ConfigureAwait(false);
+            if (channel is { ValueKind: JsonValueKind.Object } c && Word(c, "id") is { } id) UpdateVoiceChannelState(id, Word(c, "name"), Word(c, "guild_id"));
         }
         catch
         {
             // Subskrypcja może wymagać autoryzacji OAuth2 - bezpiecznie ignorujemy błąd
         }
     }
+
+    private static string? Word(JsonElement data, string name) =>
+        data.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     private async Task<JsonElement?> SendRpcCommandAsync(
         string command,
@@ -1021,7 +1058,7 @@ public sealed class DiscordService : IDiscordService
         }
         catch (Exception ex)
         {
-            LogMessage?.Invoke($"[Discord] Przerwano pętlę odczytu IPC: {ex.Message}");
+            LogMessage?.Invoke($"[Discord] The IPC read loop stopped: {ex.Message}");
         }
         finally
         {
@@ -1223,8 +1260,8 @@ public sealed class DiscordService : IDiscordService
     {
         bool changed = !string.Equals(_currentVoiceChannelId, channelId, StringComparison.OrdinalIgnoreCase) ||
                        !string.Equals(_currentGuildId, guildId, StringComparison.OrdinalIgnoreCase);
+        _currentVoiceChannelName = channelName ?? (channelId == _currentVoiceChannelId ? _currentVoiceChannelName : null);
         _currentVoiceChannelId = channelId;
-        _currentVoiceChannelName = channelName ?? (string.IsNullOrWhiteSpace(channelId) ? null : _currentVoiceChannelName);
         _currentGuildId = guildId ?? (string.IsNullOrWhiteSpace(channelId) ? null : _currentGuildId);
 
         if (changed)

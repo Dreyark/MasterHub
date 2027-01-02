@@ -106,10 +106,10 @@ public static class ModuleSketch
     {
         profile.Dial ??= new DialAssignmentModel();
         // an image the user chose is theirs; only an unused dial gets a clock
-        if (profile.Dial.DisplayWidget != "Image" || !string.IsNullOrWhiteSpace(profile.Dial.ImagePath)) return null;
+        if (profile.Dial.DisplayWidget != DialWidgets.Image || !string.IsNullOrWhiteSpace(profile.Dial.ImagePath)) return null;
         if (profile.Dial.RotateAction != RollerActionType.None || profile.Dial.PressAction != DeckActionType.None) return null;
 
-        profile.Dial.DisplayWidget = "Clock";
+        profile.Dial.DisplayWidget = DialWidgets.Clock;
         profile.Dial.RotateAction = RollerActionType.MasterVolume;
         return profile;
     }

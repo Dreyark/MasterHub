@@ -34,7 +34,7 @@ public interface ILocalApiServer : IDisposable
 public sealed class LocalApiOptions
 {
     /// <summary>First port to try; 0 = pick a free port (tests).</summary>
-    public int PreferredPort { get; set; } = 28900;
+    public int PreferredPort { get; set; } = TestCopy.ApiPort;
 
     /// <summary>How many consecutive ports are tried when the preferred one is taken.</summary>
     public int PortRange { get; set; } = 20;
@@ -103,8 +103,7 @@ public sealed partial class LocalApiServer : ILocalApiServer
         {
             if (_listener != null) return;
 
-            string baseDir = _options.BaseDirectory ?? Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub");
+            string baseDir = _options.BaseDirectory ?? AppFolder.Path;
             Directory.CreateDirectory(baseDir);
             _portFile = Path.Combine(baseDir, "api-port");
             _tokenFile = Path.Combine(baseDir, "api-token");
@@ -279,7 +278,9 @@ public sealed partial class LocalApiServer : ILocalApiServer
 
         var segments = request.Url!.AbsolutePath.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
         var assistant = AssistantLimits.FromHeader(request.Headers[AssistantLimits.Header]);
-        return Route(request.HttpMethod.ToUpperInvariant(), segments, body, assistant);
+        string method = request.HttpMethod.ToUpperInvariant();
+        if (segments is ["api", "virtual", ..]) return await RouteVirtualAsync(method, segments, body, assistant, ct).ConfigureAwait(false);
+        return Route(method, segments, body, assistant);
     }
 
     private static async Task<(byte[]? Bytes, bool TooLarge)> ReadBodyAsync(HttpListenerRequest request, long max, CancellationToken ct)
@@ -381,6 +382,9 @@ public sealed partial class LocalApiServer : ILocalApiServer
         if (seg.Length == 4 && seg[3] == "controls" && method == "POST")
             return PostControls(profile, body, assistant);
 
+        if (seg.Length == 4 && seg[3] == "scene" && method == "POST")
+            return PostScene(profile, body);
+
         if (seg.Length == 4 && seg[3] == "pages" && method == "POST")
             return PostPage(profile, body);
 
@@ -404,9 +408,11 @@ public sealed partial class LocalApiServer : ILocalApiServer
         // Flush the Studio first, snapshot, then write: all-or-nothing and always undoable from Settings > Backups.
         Host?.FlushActiveProfile();
         profile = _profiles.GetAllProfiles().FirstOrDefault(p => p.Id == profile.Id) ?? profile;
+        foreach (var change in request!.Controls) DrawIcon(change, profile);
         _profiles.Backups.CreateSnapshot("before-replace");
 
-        ProfileValidator.Apply(profile, request!.Controls);
+        ProfileValidator.Apply(profile, request.Controls);
+        if (ProfileValidator.UnreachedFaces(profile.Dial, request.Controls) is { } unreached) validation.Warnings.Add(unreached);
         _profiles.SaveProfile(profile);
         Host?.ProfileChanged(profile.Id);
 

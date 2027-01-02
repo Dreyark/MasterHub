@@ -43,7 +43,7 @@ public partial class MasterHubManager : IDiagnosticsHardware
             return TestableModules.Select(m =>
             {
                 string serial = known.FirstOrDefault(d => d != null && d.ModuleType == m)?.SerialNumber ?? "";
-                return new ModuleStatus(m, ModuleHandle(m) is { IsValid: true }, serial);
+                return new ModuleStatus(m, ModuleHandle(m) is { IsValid: true }, serial, _silent.NameOf(serial));
             }).ToList();
         }
     }

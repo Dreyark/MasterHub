@@ -179,288 +179,50 @@ public static partial class ButtonImageRenderer
             subCol = isPressed ? new SKColor(0x00, 0xFF, 0xCC) : fallbackSub;
         }
 
-        float maxAllowedWidth = ButtonWidth - 10;
-        float ringInset = leavesRoomForRing || StyleRingColor(style, bg) != null ? 3f : 0f;   // text at the top or bottom stays clear of the ring
-        var titleLines = new List<string>();
-        var subLines = new List<string>();
+        var effect = style?.Effect ?? KeyEffectKind.None;
+        var styleRing = StyleRingColor(style, bg);
+        // text at the top or bottom stays clear of the ring
+        float ringInset = effect == KeyEffectKind.Neon ? NeonInset : leavesRoomForRing || styleRing != null ? 3f : 0f;
 
-        // Typografia tytułu
-        string chosenTitleFont = !string.IsNullOrWhiteSpace(titleFontFamily) ? titleFontFamily : (!string.IsNullOrWhiteSpace(fontFamily) ? fontFamily : "Segoe UI");
-        var titleWeight = titleIsBold ? SKFontStyleWeight.Bold : (isBold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal);
-        var titleSlant = (titleIsItalic || isItalic) ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright;
-        using var titleStyle = new SKFontStyle(titleWeight, SKFontStyleWidth.Normal, titleSlant);
-        SKTypeface titleTypeface = GetOrCreateTypeface(chosenTitleFont, titleStyle);
+        // 5. Układ tekstu: tytuł i podtytuł dzielone na wiersze i dopasowane do szerokości klawisza
+        static string Font(string? own, string? common) =>
+            !string.IsNullOrWhiteSpace(own) ? own : (!string.IsNullOrWhiteSpace(common) ? common : "Segoe UI");
 
-        float effectiveTitleSize;
-        if (titleFontSize > 0)
+        bool titleIsAuto = titleFontSize <= 0 && fontSize <= 0;
+        float titleSize = titleFontSize > 0 ? Math.Clamp(titleFontSize, 6, 96)
+            : fontSize > 0 ? Math.Clamp(fontSize, 6, 96)
+            : !string.IsNullOrWhiteSpace(finalSub) ? 11.5f
+            : !string.IsNullOrWhiteSpace(finalTitle) && IsEmojiOrSymbol(finalTitle) ? 26f : 13.5f;
+        using var titleStyle = new SKFontStyle(titleIsBold || isBold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal, SKFontStyleWidth.Normal,
+            titleIsItalic || isItalic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright);
+        var title = LayOutKeyText(finalTitle, Font(titleFontFamily, fontFamily), titleStyle, titleIsBold, titleIsItalic, titleSize, titleIsAuto,
+            titleIsTextWrappingEnabled && isTextWrappingEnabled);
+
+        using var subStyle = new SKFontStyle(subtitleIsBold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal, SKFontStyleWidth.Normal,
+            subtitleIsItalic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright);
+        var subtitle = LayOutKeyText(finalSub, Font(subtitleFontFamily, fontFamily), subStyle, subtitleIsBold, subtitleIsItalic,
+            subtitleFontSize > 0 ? Math.Clamp(subtitleFontSize, 6, 96) : 9.5f, subtitleFontSize <= 0, subtitleIsTextWrappingEnabled && isTextWrappingEnabled);
+
+        // a centred title sits in what a subtitle at the bottom leaves free
+        bool subtitleTakesBottom = !subtitle.IsEmpty && subtitleVerticalPosition.Equals("Bottom", StringComparison.OrdinalIgnoreCase);
+        float titleRoom = subtitleTakesBottom ? ButtonHeight - 4f - ringInset - subtitle.Height : ButtonHeight;
+        title.StartY = KeyTextStart(title, titleVerticalPosition, ringInset, titleRoom, titleOffsetY);
+        bool isKnownPosition = subtitleVerticalPosition.Equals("Top", StringComparison.OrdinalIgnoreCase) || subtitleVerticalPosition.Equals("Center", StringComparison.OrdinalIgnoreCase);
+        subtitle.StartY = KeyTextStart(subtitle, isKnownPosition ? subtitleVerticalPosition : "Bottom", ringInset, ButtonHeight, subtitleOffsetY);
+
+        (title.Color, title.Alignment, title.OffsetX, title.IsStruckThrough) = (titleCol, titleAlignment, titleOffsetX, titleIsStrikeThrough || isStrikeThrough);
+        (subtitle.Color, subtitle.Alignment, subtitle.OffsetX, subtitle.IsStruckThrough) = (subCol, subtitleAlignment, subtitleOffsetX, subtitleIsStrikeThrough);
+        var tubeColor = NeonColor(styleRing, titleCol);
+        if (effect == KeyEffectKind.Neon)
         {
-            effectiveTitleSize = Math.Clamp(titleFontSize, 6, 96);
+            DrawNeonTextGlow(canvas, title, tubeColor, Scale);
+            DrawNeonTextGlow(canvas, subtitle, tubeColor, Scale);
         }
-        else if (fontSize > 0)
-        {
-            effectiveTitleSize = Math.Clamp(fontSize, 6, 96);
-        }
-        else
-        {
-            effectiveTitleSize = (!string.IsNullOrWhiteSpace(finalTitle) && IsEmojiOrSymbol(finalTitle) && string.IsNullOrWhiteSpace(finalSub))
-                ? 26f
-                : (string.IsNullOrWhiteSpace(finalSub) ? 13.5f : 11.5f);
-        }
-
-        if (titleIsTextWrappingEnabled && isTextWrappingEnabled)
-        {
-            using var measureFont = new SKFont(WithGlyphFallback(titleTypeface, finalTitle, titleStyle), effectiveTitleSize);
-            if (!string.IsNullOrWhiteSpace(finalTitle))
-            {
-                if (titleFontSize <= 0 && fontSize <= 0) effectiveTitleSize = SizeForWholeWords(finalTitle, measureFont, maxAllowedWidth);
-                titleLines.AddRange(WrapTextLines(finalTitle, measureFont, maxAllowedWidth));
-            }
-        }
-        else
-        {
-            if (!string.IsNullOrWhiteSpace(finalTitle))
-            {
-                var split = finalTitle.Replace("\r\n", "\n").Split('\n');
-                foreach (var s in split)
-                {
-                    var t = s.Trim();
-                    if (!string.IsNullOrEmpty(t)) titleLines.Add(t);
-                }
-            }
-        }
-
-        // Typografia podtytułu
-        string chosenSubFont = !string.IsNullOrWhiteSpace(subtitleFontFamily) ? subtitleFontFamily : (!string.IsNullOrWhiteSpace(fontFamily) ? fontFamily : "Segoe UI");
-        var subWeight = subtitleIsBold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal;
-        var subSlant = subtitleIsItalic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright;
-        using var subStyle = new SKFontStyle(subWeight, SKFontStyleWidth.Normal, subSlant);
-        SKTypeface subTypeface = GetOrCreateTypeface(chosenSubFont, subStyle);
-
-        float effectiveSubSize;
-        if (subtitleFontSize > 0)
-        {
-            effectiveSubSize = Math.Clamp(subtitleFontSize, 6, 96);
-        }
-        else
-        {
-            effectiveSubSize = 9.5f;
-        }
-
-        if (subtitleIsTextWrappingEnabled && isTextWrappingEnabled)
-        {
-            using var measureFont = new SKFont(WithGlyphFallback(subTypeface, finalSub, subStyle), effectiveSubSize);
-            if (!string.IsNullOrWhiteSpace(finalSub))
-            {
-                if (subtitleFontSize <= 0) effectiveSubSize = SizeForWholeWords(finalSub, measureFont, maxAllowedWidth);
-                subLines.AddRange(WrapTextLines(finalSub, measureFont, maxAllowedWidth));
-            }
-        }
-        else
-        {
-            if (!string.IsNullOrWhiteSpace(finalSub))
-            {
-                var split = finalSub.Replace("\r\n", "\n").Split('\n');
-                foreach (var s in split)
-                {
-                    var t = s.Trim();
-                    if (!string.IsNullOrEmpty(t)) subLines.Add(t);
-                }
-            }
-        }
-
-        // Dopasowanie rozmiarów tekstu, jeśli nie mieści się w kafelku (tylko w trybie Auto)
-        if (titleLines.Count > 0 && titleFontSize <= 0 && fontSize <= 0)
-        {
-            var primaryTypeface = ResolveTypeface(titleLines[0], chosenTitleFont, titleIsBold, titleIsItalic);
-            using var testFont = new SKFont(primaryTypeface, effectiveTitleSize);
-            while (effectiveTitleSize > 6.0f)
-            {
-                testFont.Size = effectiveTitleSize;
-                float maxW = 0;
-                foreach (var line in titleLines)
-                {
-                    float w = MeasureLine(line, testFont, titleTypeface);
-                    if (w > maxW) maxW = w;
-                }
-                if (maxW <= maxAllowedWidth) break;
-                effectiveTitleSize -= 0.5f;
-            }
-        }
-
-        if (subLines.Count > 0 && subtitleFontSize <= 0)
-        {
-            var primarySubTf = ResolveTypeface(subLines[0], chosenSubFont, subtitleIsBold, subtitleIsItalic);
-            using var testFont = new SKFont(primarySubTf, effectiveSubSize);
-            while (effectiveSubSize > 6.0f)
-            {
-                testFont.Size = effectiveSubSize;
-                float maxW = 0;
-                foreach (var line in subLines)
-                {
-                    float w = MeasureLine(line, testFont, subTypeface);
-                    if (w > maxW) maxW = w;
-                }
-                if (maxW <= maxAllowedWidth) break;
-                effectiveSubSize -= 0.5f;
-            }
-        }
-
-        using var textPaint = new SKPaint
-        {
-            Style = SKPaintStyle.Fill,
-            IsAntialias = true,
-            IsDither = true
-        };
-
-        // Rysowanie tytułu
-        if (titleLines.Count > 0)
-        {
-            textPaint.Color = titleCol;
-            float titleLineSpacing = effectiveTitleSize * 1.25f;
-            float titleBlockHeight = titleLines.Count * titleLineSpacing;
-            float titleStartY;
-
-            if (titleVerticalPosition.Equals("Top", StringComparison.OrdinalIgnoreCase))
-            {
-                titleStartY = 4f + ringInset + effectiveTitleSize * 0.88f + titleOffsetY;
-            }
-            else if (titleVerticalPosition.Equals("Bottom", StringComparison.OrdinalIgnoreCase))
-            {
-                titleStartY = ButtonHeight - 4f - ringInset - ((titleLines.Count - 1) * titleLineSpacing) - (effectiveTitleSize * 0.12f) + titleOffsetY;
-            }
-            else // Center
-            {
-                if (subLines.Count > 0 && subtitleVerticalPosition.Equals("Bottom", StringComparison.OrdinalIgnoreCase))
-                {
-                    float availableH = ButtonHeight - 4f - ringInset - (subLines.Count * (effectiveSubSize * 1.25f));
-                    titleStartY = (availableH - titleBlockHeight) / 2f + effectiveTitleSize * 0.88f + titleOffsetY;
-                }
-                else
-                {
-                    titleStartY = (ButtonHeight - titleBlockHeight) / 2f + effectiveTitleSize * 0.88f + titleOffsetY;
-                }
-            }
-
-            SKTextAlign hAlign = titleAlignment switch
-            {
-                "Left" => SKTextAlign.Left,
-                "Right" => SKTextAlign.Right,
-                _ => SKTextAlign.Center
-            };
-
-            float baseDrawX = titleAlignment switch
-            {
-                "Left" => 6f,
-                "Right" => ButtonWidth - 6f,
-                _ => ButtonWidth / 2f
-            };
-            float drawX = (baseDrawX + titleOffsetX) * Scale;
-
-            for (int i = 0; i < titleLines.Count; i++)
-            {
-                float lineY = (titleStartY + (i * titleLineSpacing)) * Scale;
-                if (lineY > -effectiveTitleSize * Scale && lineY < (ButtonHeight + effectiveTitleSize) * Scale)
-                {
-                    bool isEmoji = IsEmojiOrSymbol(titleLines[i]);
-                    var currentTf = ResolveTypeface(titleLines[i], chosenTitleFont, titleIsBold, titleIsItalic);
-                    using var currentFont = new SKFont(currentTf, effectiveTitleSize * Scale);
-
-                    DrawLine(canvas, titleLines[i], drawX, lineY, hAlign, currentFont, titleTypeface, textPaint);
-
-                    if ((titleIsStrikeThrough || isStrikeThrough) && !isEmoji)
-                    {
-                        float textWidth = MeasureLine(titleLines[i], currentFont, titleTypeface);
-                        float strikeStartX = titleAlignment switch
-                        {
-                            "Left" => drawX,
-                            "Right" => drawX - textWidth,
-                            _ => drawX - (textWidth / 2f)
-                        };
-                        float strikeY = lineY - (effectiveTitleSize * Scale * 0.32f);
-                        using var strikePaint = new SKPaint
-                        {
-                            Color = titleCol,
-                            Style = SKPaintStyle.Stroke,
-                            StrokeWidth = Math.Clamp(effectiveTitleSize * Scale * 0.09f, 1f * Scale, 2f * Scale),
-                            IsAntialias = true
-                        };
-                        canvas.DrawLine(strikeStartX, strikeY, strikeStartX + textWidth, strikeY, strikePaint);
-                    }
-                }
-            }
-        }
-
-        // Rysowanie podtytułu
-        if (subLines.Count > 0)
-        {
-            textPaint.Color = subCol;
-            float subLineSpacing = effectiveSubSize * 1.25f;
-            float subBlockHeight = subLines.Count * subLineSpacing;
-            float subStartY;
-
-            if (subtitleVerticalPosition.Equals("Top", StringComparison.OrdinalIgnoreCase))
-            {
-                subStartY = 4f + ringInset + effectiveSubSize * 0.88f + subtitleOffsetY;
-            }
-            else if (subtitleVerticalPosition.Equals("Center", StringComparison.OrdinalIgnoreCase))
-            {
-                subStartY = (ButtonHeight - subBlockHeight) / 2f + effectiveSubSize * 0.88f + subtitleOffsetY;
-            }
-            else // Bottom
-            {
-                subStartY = ButtonHeight - 4f - ringInset - ((subLines.Count - 1) * subLineSpacing) - (effectiveSubSize * 0.12f) + subtitleOffsetY;
-            }
-
-            SKTextAlign hAlign = subtitleAlignment switch
-            {
-                "Left" => SKTextAlign.Left,
-                "Right" => SKTextAlign.Right,
-                _ => SKTextAlign.Center
-            };
-
-            float baseSubDrawX = subtitleAlignment switch
-            {
-                "Left" => 6f,
-                "Right" => ButtonWidth - 6f,
-                _ => ButtonWidth / 2f
-            };
-            float drawX = (baseSubDrawX + subtitleOffsetX) * Scale;
-
-            for (int i = 0; i < subLines.Count; i++)
-            {
-                float lineY = (subStartY + (i * subLineSpacing)) * Scale;
-                if (lineY > -effectiveSubSize * Scale && lineY < (ButtonHeight + effectiveSubSize) * Scale)
-                {
-                    bool isEmoji = IsEmojiOrSymbol(subLines[i]);
-                    var currentTf = ResolveTypeface(subLines[i], chosenSubFont, subtitleIsBold, subtitleIsItalic);
-                    using var currentFont = new SKFont(currentTf, effectiveSubSize * Scale);
-
-                    DrawLine(canvas, subLines[i], drawX, lineY, hAlign, currentFont, subTypeface, textPaint);
-
-                    if (subtitleIsStrikeThrough && !isEmoji)
-                    {
-                        float textWidth = MeasureLine(subLines[i], currentFont, subTypeface);
-                        float strikeStartX = subtitleAlignment switch
-                        {
-                            "Left" => drawX,
-                            "Right" => drawX - textWidth,
-                            _ => drawX - (textWidth / 2f)
-                        };
-                        float strikeY = lineY - (effectiveSubSize * Scale * 0.32f);
-                        using var strikePaint = new SKPaint
-                        {
-                            Color = subCol,
-                            Style = SKPaintStyle.Stroke,
-                            StrokeWidth = Math.Clamp(effectiveSubSize * Scale * 0.09f, 1f * Scale, 2f * Scale),
-                            IsAntialias = true
-                        };
-                        canvas.DrawLine(strikeStartX, strikeY, strikeStartX + textWidth, strikeY, strikePaint);
-                    }
-                }
-            }
-        }
+        DrawKeyText(canvas, title, Scale);
+        DrawKeyText(canvas, subtitle, Scale);
 
         canvas.Restore();
+        ApplyKeyEffect(surface, frame, effect, overlay, Scale);
 
         // 6. Ramka na krawędzi – tylko karta (kolor + tekst) albo włączony stan klawisza z obrazkiem bez własnej drugiej grafiki
         // A key with nothing on it (no action, picture or text, black background) is plain black, like the LCD of a deck that has no
@@ -471,8 +233,12 @@ public static partial class ButtonImageRenderer
 
         // the ring of a pressed or switched-on key wins over the style's own: the state has to stay visible
         bool showsOutline = frame.ShouldDrawOutline(isPressed, isActiveState, showsActivePicture);
-        var styleRing = StyleRingColor(style, bg);
-        if (styleRing is { } ringColor && !((isPressed || isActiveState) && showsOutline))
+        bool showsState = (isPressed || isActiveState) && showsOutline;
+        if (effect == KeyEffectKind.Neon && !showsState)
+        {
+            DrawNeonTube(canvas, frame, tubeColor, Scale);
+        }
+        else if (styleRing is { } ringColor && !showsState)
         {
             DrawStyleRing(canvas, frame, ringColor, Scale);
         }
@@ -492,26 +258,20 @@ public static partial class ButtonImageRenderer
 
         DrawKeyBadge(canvas, frame, style, Scale);
 
-        // 7. Próbkowanie wstecz (Mitchell-Netravali) do natywnego 72x72
+        return EncodeKey(surface, overlay);
+    }
+
+    /// <summary>Próbkowanie wstecz (Mitchell-Netravali) do natywnego 72x72 i zapis: JPEG, a w trybie nakładki PNG z przezroczystością.</summary>
+    private static byte[] EncodeKey(SKSurface surface, bool overlay)
+    {
         using var finalSurface = SKSurface.Create(new SKImageInfo(ButtonWidth, ButtonHeight, SKColorType.Rgba8888, SKAlphaType.Premul));
-        var finalCanvas = finalSurface.Canvas;
         using var hiResSnapshot = surface.Snapshot();
-        using var downsamplePaint = new SKPaint
-        {
-            IsAntialias = true,
-            IsDither = true
-        };
-        finalCanvas.DrawImage(hiResSnapshot, new SKRect(0, 0, ButtonWidth, ButtonHeight), new SKSamplingOptions(SKCubicResampler.Mitchell), downsamplePaint);
+        using var downsamplePaint = new SKPaint { IsAntialias = true, IsDither = true };
+        finalSurface.Canvas.DrawImage(hiResSnapshot, new SKRect(0, 0, ButtonWidth, ButtonHeight), new SKSamplingOptions(SKCubicResampler.Mitchell), downsamplePaint);
 
         using var finalImage = finalSurface.Snapshot();
-        if (overlay)
-        {
-            using var png = finalImage.Encode(SKEncodedImageFormat.Png, 100);   // keeps the transparency
-            return png.ToArray();
-        }
-
         // Jakość 100: absolutny brak artefaktów DCT/Gibbsa ("mosquito noise") oraz subsamplingu 4:2:0 na ekranie LCD
-        using var data = MasterHub.Core.Rendering.JpegEncoding.Encode(finalImage, 100);
+        using var data = overlay ? finalImage.Encode(SKEncodedImageFormat.Png, 100) : JpegEncoding.Encode(finalImage, 100);
         return data.ToArray();
     }
 

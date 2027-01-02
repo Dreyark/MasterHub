@@ -19,7 +19,6 @@ using MasterHub.Core.Integrations.Spotify;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
 using MasterHub.Core.Integrations.Twitch;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Models;
 using MasterHub.Core.Monitoring;
@@ -66,7 +65,7 @@ public partial class CanvasViewModel
                     {
                         Index = 0,
                         Action = DeckActionType.GoBack,
-                        CustomTitle = "POWRÓT",
+                        CustomTitle = DefaultNames.BackTitle,
                         BackgroundColorHex = "#1E293B",
                         TextColorHex = "#FFFFFF"
                     }
@@ -110,6 +109,8 @@ public partial class CanvasViewModel
                 var k = sourceKeys.FirstOrDefault(x => x.Index == i);
                 if (k != null)
                 {
+                    // another key in this place starts dark; the same one (the page was only drawn again) keeps what it remembers
+                    if (targetKey.AssignedAction != k.Action || targetKey.ActionParameter != (k.ActionParameter ?? "")) targetKey.IsActiveToggleState = false;
                     targetKey.AssignedAction = k.Action;
                     targetKey.ActionParameter = k.ActionParameter ?? "";
                     if (k.Action == DeckActionType.ConditionalAction && k.ConditionalAction != null && string.IsNullOrWhiteSpace(targetKey.ActionParameter))
@@ -179,7 +180,7 @@ public partial class CanvasViewModel
                     targetKey.SubtitleVerticalPosition = !string.IsNullOrWhiteSpace(k.SubtitleVerticalPosition) ? k.SubtitleVerticalPosition : "Bottom";
                     targetKey.SubtitleOffsetX = k.SubtitleOffsetX;
                     targetKey.SubtitleOffsetY = k.SubtitleOffsetY;
-                    targetKey.ObsSceneName = k.ObsSceneName ?? "";
+                    targetKey.ObsSceneName = k.SceneToShow();
                     targetKey.StreamDeckPluginUuid = k.StreamDeckPluginUuid ?? "";
                     targetKey.StreamDeckActionUuid = k.StreamDeckActionUuid ?? "";
                     targetKey.StreamDeckSettingsJson = k.StreamDeckSettingsJson ?? "";
@@ -189,11 +190,15 @@ public partial class CanvasViewModel
                     {
                         _ = SendStreamDeckWillAppearAsync(targetKey);
                     }
-                    if (ReportedState(targetKey.AssignedAction) is { } reported)
+                    if (ReportedState(targetKey) is { } reported)
                     {
-                        targetKey.IsActiveToggleState = reported;   // not what the key in this place showed on the page before
+                        targetKey.IsActiveToggleState = reported;
                     }
-                    if (targetKey.AssignedAction == DeckActionType.JetKvmPowerStatus ||
+                    if (targetKey.IsSoundAction)
+                    {
+                        targetKey.IsActiveToggleState = targetKey.SoundSettings.IsConfigured && _soundboard.IsPlaying(targetKey.SoundSettings);
+                    }
+                    else if (targetKey.AssignedAction == DeckActionType.JetKvmPowerStatus ||
                         targetKey.AssignedAction == DeckActionType.JetKvmPowerShort)
                     {
                         targetKey.IsActiveToggleState = _jetKvmService.LastPowerState;
@@ -361,66 +366,63 @@ public partial class CanvasViewModel
             ForgetControlClicks();
             LoadCurrentViewKeys(profile);
 
-            foreach (var s in profile.Sliders)
+            // A control the profile says nothing about is empty and dark, as on a new profile: it must not keep what the one before bound
+            var blank = ProfileModel.CreateEmpty(profile.Name);
+
+            foreach (var targetSlider in Sliders)
             {
-                if (s.Index >= 0 && s.Index < Sliders.Count)
-                {
-                    var targetSlider = Sliders[s.Index];
-                    // The saved type decides. Only a file without one is read from the name on screen, as before.
-                    if (s.TargetType != AudioTargetType.None) targetSlider.SetTarget(s.TargetType, s.TargetProcessName ?? "", s.DisplayTarget);
-                    else targetSlider.SelectedTarget = s.DisplayTarget;
-                    targetSlider.ColorHex = string.IsNullOrEmpty(s.ColorHex) ? "#38BDF8" : s.ColorHex;
-                    targetSlider.Brightness = (byte)Math.Clamp(s.Brightness, 0, 100);
-                    targetSlider.LedFollowsValue = s.LedFollowsValue;
-                }
+                var s = profile.Sliders?.LastOrDefault(x => x.Index == targetSlider.Index);
+                // The saved type decides. Only a file without one is read from the name on screen, as before.
+                if (s == null) targetSlider.ClearTarget();
+                else if (s.TargetType != AudioTargetType.None) targetSlider.SetTarget(s.TargetType, s.TargetProcessName ?? "", s.DisplayTarget);
+                else targetSlider.SelectedTarget = s.DisplayTarget;
+                s ??= blank.Sliders[targetSlider.Index];
+                targetSlider.ColorHex = string.IsNullOrEmpty(s.ColorHex) ? "#38BDF8" : s.ColorHex;
+                targetSlider.Brightness = (byte)Math.Clamp(s.Brightness, 0, 100);
+                targetSlider.LedFollowsValue = s.LedFollowsValue;
             }
 
-            foreach (var r in profile.Rollers)
+            foreach (var targetRoller in Rollers)
             {
-                if (r.Index >= 0 && r.Index < Rollers.Count)
-                {
-                    var targetRoller = Rollers[r.Index];
-                    targetRoller.AssignedAction = r.Action;
-                    targetRoller.Parameter = r.Parameter ?? "";
-                    if (!string.IsNullOrEmpty(r.ColorHex)) targetRoller.ColorHex = r.ColorHex;
-                    targetRoller.Brightness = (byte)Math.Clamp(r.Brightness, 0, 100);
-                }
+                var r = profile.Rollers?.LastOrDefault(x => x.Index == targetRoller.Index) ?? blank.Rollers[targetRoller.Index];
+                targetRoller.AssignedAction = r.Action;
+                targetRoller.Parameter = r.Parameter ?? "";
+                if (!string.IsNullOrEmpty(r.ColorHex)) targetRoller.ColorHex = r.ColorHex;
+                targetRoller.Brightness = (byte)Math.Clamp(r.Brightness, 0, 100);
             }
 
-            if (profile.Knobs != null && profile.Knobs.Count > 0)
+            foreach (var targetKnob in Knobs)
             {
-                foreach (var k in profile.Knobs)
-                {
-                    if (k.Index >= 0 && k.Index < Knobs.Count)
-                    {
-                        var targetKnob = Knobs[k.Index];
-                        targetKnob.RotateAction = k.RotateAction;
-                        targetKnob.RotateModes = k.RotateModes ?? "";
-                        targetKnob.PressAction = k.PressAction;
-                        targetKnob.PressActionParameter = k.PressActionParameter;
-                        targetKnob.Gestures.Load(k.Gestures);
-                        targetKnob.Looks.Load(k.LookRules);
-                        targetKnob.LedFollowsValue = k.LedFollowsValue;
-                        targetKnob.LedMode = k.LedMode;
-                        if (!string.IsNullOrEmpty(k.ColorHex)) targetKnob.ColorHex = k.ColorHex;
-                        targetKnob.Brightness = (byte)Math.Clamp(k.Brightness, 0, 100);
-                        targetKnob.Speed = (byte)Math.Clamp(k.Speed, 0, 100);
-                    }
-                }
+                var k = profile.Knobs?.LastOrDefault(x => x.Index == targetKnob.Index) ?? blank.Knobs[targetKnob.Index];
+                targetKnob.RotateAction = k.RotateAction;
+                targetKnob.RotateModes = k.RotateModes ?? "";
+                targetKnob.PressAction = k.PressAction;
+                targetKnob.PressActionParameter = k.PressActionParameter;
+                targetKnob.Gestures.Load(k.Gestures);
+                targetKnob.Looks.Load(k.LookRules);
+                targetKnob.LedFollowsValue = k.LedFollowsValue;
+                targetKnob.LedMode = k.LedMode;
+                if (!string.IsNullOrEmpty(k.ColorHex)) targetKnob.ColorHex = k.ColorHex;
+                targetKnob.Brightness = (byte)Math.Clamp(k.Brightness, 0, 100);
+                targetKnob.Speed = (byte)Math.Clamp(k.Speed, 0, 100);
             }
 
-            if (profile.Dial != null && Dial != null)
+            if (Dial != null)
             {
-                Dial.RotateAction = profile.Dial.RotateAction;
-                Dial.RotateModes = profile.Dial.RotateModes ?? "";
-                Dial.PressAction = profile.Dial.PressAction;
-                Dial.PressActionParameter = profile.Dial.PressActionParameter;
-                Dial.Gestures.Load(profile.Dial.Gestures);
-                Dial.Looks.Load(profile.Dial.LookRules);
-                if (!string.IsNullOrEmpty(profile.Dial.ColorHex)) Dial.ColorHex = profile.Dial.ColorHex;
-                Dial.Brightness = (byte)Math.Clamp((int)profile.Dial.Brightness, 0, 100);
-                Dial.ImagePath = profile.Dial.ImagePath;
-                Dial.DisplayWidget = profile.Dial.DisplayWidget;
+                var d = profile.Dial ?? blank.Dial;
+                Dial.RotateAction = d.RotateAction;
+                Dial.RotateModes = d.RotateModes ?? "";
+                Dial.PressAction = d.PressAction;
+                Dial.PressActionParameter = d.PressActionParameter;
+                Dial.Gestures.Load(d.Gestures);
+                Dial.Looks.Load(d.LookRules);
+                if (!string.IsNullOrEmpty(d.ColorHex)) Dial.ColorHex = d.ColorHex;
+                Dial.Brightness = (byte)Math.Clamp((int)d.Brightness, 0, 100);
+                Dial.ImagePath = d.ImagePath;
+                Dial.LoadLiveValue(d.LiveValue);
+                Dial.DisplayWidget = d.DisplayWidget;
+                Dial.LoadMoreFaces(d.MoreFaces);
+                Dial.ShowTimers = d.ShowTimers;
             }
 
             if (!string.IsNullOrEmpty(profile.LedColorHex))
@@ -452,5 +454,7 @@ public partial class CanvasViewModel
         {
             _isApplyingProfile = false;
         }
+
+        UpdateMonitoringDemand();   // the knobs and the dial were loaded after the keys: their rules, clock or live value may need something too
     }
 }

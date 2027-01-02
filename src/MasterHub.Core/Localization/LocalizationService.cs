@@ -40,7 +40,14 @@ public class LocalizationService : ILocalizationService
         LoadSavedLanguage();
     }
 
-    public string GetString(string key, string fallback = "") => GetStringFor(_currentLanguageCode, key, fallback);
+    /// <summary>Another language for the current call only, for tests: nothing is saved and nobody else sees it.</summary>
+    internal static readonly System.Threading.AsyncLocal<string?> LanguageHere = new();
+
+    public string GetString(string key, string fallback = "") => GetStringFor(LanguageHere.Value ?? _currentLanguageCode, key, fallback);
+
+    /// <summary>The text of a key in every language loaded, the user's own language files included.</summary>
+    internal IReadOnlyList<string> InEveryLanguage(string key) =>
+        _translations.Values.Select(texts => texts.GetValueOrDefault(key)).OfType<string>().Distinct().ToList();
 
     /// <summary>The text of a key in a given language, with the same fallback (English, then Polish, then the fallback).</summary>
     internal string GetStringFor(string languageCode, string key, string fallback = "")
@@ -100,8 +107,7 @@ public class LocalizationService : ILocalizationService
     {
         try
         {
-            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            string dir = Path.Combine(appData, "MasterHub");
+            string dir = AppFolder.Path;
             Directory.CreateDirectory(dir);
             string path = Path.Combine(dir, "settings.json");
 
@@ -130,8 +136,7 @@ public class LocalizationService : ILocalizationService
     {
         try
         {
-            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            string path = Path.Combine(appData, "MasterHub", "settings.json");
+            string path = AppFolder.At("settings.json");
             if (File.Exists(path))
             {
                 string json = File.ReadAllText(path);
@@ -204,7 +209,7 @@ public class LocalizationService : ILocalizationService
 
     /// <summary>The folder of the user's own language files (T-34 #11): <c>%APPDATA%\MasterHub\Languages</c>.</summary>
     public static string UserLanguagesFolder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub", "Languages");
+        AppFolder.At("Languages");
 
     /// <summary>The name of the file "Make a language file" writes; it is never loaded as a language itself.</summary>
     public const string TemplateFileName = "template.json";

@@ -119,6 +119,11 @@ public static class AudioSwitchPlanner
 
         return new(a.IsDefault ? b : a, AudioSwitchProblem.None);
     }
+
+    /// <summary>Whether Windows uses the first of the two devices now; <c>null</c> for a key that is not set up.</summary>
+    public static bool? FirstIsDefault(IReadOnlyList<AudioDeviceInfo> devices, AudioSwitchParameter parameter) => parameter.IsComplete
+        ? AudioDeviceMatcher.Resolve(devices.Where(d => d.IsCapture == parameter.Capture).ToList(), parameter.A) is { IsDefault: true }
+        : null;
 }
 
 /// <summary>Lists audio endpoints and changes the Windows default device.</summary>

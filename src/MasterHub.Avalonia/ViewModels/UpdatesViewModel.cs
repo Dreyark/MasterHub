@@ -115,6 +115,31 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         finally { IsChecking = false; Refresh(); }
     }
 
+    /// <summary>Where the releases are: the repository entered on the card, otherwise the one this app was built from.</summary>
+    private string ReleasesPage => "https://github.com/" + (UpdateService.IsValidRepository(Repository) ? Repository.Trim() : HomeRepository) + "/releases";
+
+    internal const string HomeRepository = "Dreyark/MasterHub";
+
+    /// <summary>Which backup holds the state of the version before this one, and what to do with it.</summary>
+    public string EarlierVersionText
+    {
+        get
+        {
+            var backup = Core.Profiles.Backup.VersionBackup.Newest(_profiles.Backups.List());
+            if (backup == null) return Text("Update_EarlierNoBackup",
+                "Install the earlier version over this one. When another version starts for the first time, your profiles and settings are kept as a backup.");
+            string when = backup.CreatedLocal.ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+            return Core.Profiles.Backup.VersionBackup.VersionOf(backup.Reason) is { } version
+                ? string.Format(Text("Update_EarlierBackup",
+                    "Install the earlier version over this one, then restore the backup of {1} in the Backups section: it holds the last state of version {0}."), version, when)
+                : string.Format(Text("Update_EarlierBackupUnknown",
+                    "Install the earlier version over this one, then restore the backup of {0} in the Backups section: it holds the state before this version."), when);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenEarlierVersions() => _openUrl(ReleasesPage);
+
     [RelayCommand]
     private void OpenRelease()
     {
@@ -132,6 +157,8 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         HasUpdate = result?.IsUpdate == true;
         _releaseUrl = result?.IsUpdate == true ? result.Url ?? "" : "";
         Notes = result?.IsUpdate == true ? result.Notes ?? "" : "";
+
+        OnPropertyChanged(nameof(EarlierVersionText));
 
         if (IsChecking) return;
 

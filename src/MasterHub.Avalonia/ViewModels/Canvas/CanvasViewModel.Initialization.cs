@@ -19,7 +19,6 @@ using MasterHub.Core.Integrations.Spotify;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
 using MasterHub.Core.Integrations.Twitch;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Models;
 using MasterHub.Core.Monitoring;
@@ -59,7 +58,6 @@ public partial class CanvasViewModel
         ISpotifyService spotifyService,
         IVlcService vlcService,
         IVoicemodService voicemodService,
-        IYouTubeService youtubeService,
         IStreamlabsService streamlabsService,
         IProfileService profileService,
         IKeyInteractionEngine? keyInteractionEngine = null,
@@ -73,7 +71,8 @@ public partial class CanvasViewModel
         MasterHub.Core.Audio.ISoundboardService? soundboard = null,
         MasterHub.Core.Profiles.Auto.IPressCounter? pressCounter = null,
         MasterHub.Core.Status.IStatusBoard? statusBoard = null,
-        MasterHub.Core.Overlay.IDeckOverlayService? overlay = null)
+        MasterHub.Core.Overlay.IDeckOverlayService? overlay = null,
+        MasterHub.Core.Media.IAlbumCoverColorService? albumCover = null)
     {
         _overlay = overlay;
         _pressCounter = pressCounter;
@@ -86,6 +85,7 @@ public partial class CanvasViewModel
         _razerService = razerService ?? throw new ArgumentNullException(nameof(razerService));
         _wootingService = wootingService ?? throw new ArgumentNullException(nameof(wootingService));
         _systemMonitorService = systemMonitorService ?? throw new ArgumentNullException(nameof(systemMonitorService));
+        InitializeSceneInputs(albumCover);
         _nowPlayingService = nowPlayingService ?? throw new ArgumentNullException(nameof(nowPlayingService));
         _obsService = obsService ?? throw new ArgumentNullException(nameof(obsService));
         _discordService = discordService ?? throw new ArgumentNullException(nameof(discordService));
@@ -96,7 +96,6 @@ public partial class CanvasViewModel
         _spotifyService = spotifyService ?? throw new ArgumentNullException(nameof(spotifyService));
         _vlcService = vlcService ?? throw new ArgumentNullException(nameof(vlcService));
         _voicemodService = voicemodService ?? throw new ArgumentNullException(nameof(voicemodService));
-        _youtubeService = youtubeService ?? throw new ArgumentNullException(nameof(youtubeService));
         _streamlabsService = streamlabsService ?? throw new ArgumentNullException(nameof(streamlabsService));
         _profileService = profileService ?? throw new ArgumentNullException(nameof(profileService));
         _homeAssistantService = homeAssistantService;
@@ -333,10 +332,10 @@ public partial class CanvasViewModel
         }
 
         // 2 Rolki / Enkodery obrotowe (0 = Lewa, 1 = Prawa)
+        // Rolki, pokrętła i dial startują bez przypisań: wiąże je tylko profil albo użytkownik
         Rollers.Add(new RollerItemViewModel
         {
             Index = 0,
-            AssignedAction = RollerActionType.MasterVolume,
             ActionChangedCallback = OnRollerActionChanged,
             ColorChangedCallback = OnRollerColorChanged,
             BrightnessChangedCallback = OnRollerBrightnessChanged
@@ -344,7 +343,6 @@ public partial class CanvasViewModel
         Rollers.Add(new RollerItemViewModel
         {
             Index = 1,
-            AssignedAction = RollerActionType.ScrollVertical,
             ActionChangedCallback = OnRollerActionChanged,
             ColorChangedCallback = OnRollerColorChanged,
             BrightnessChangedCallback = OnRollerBrightnessChanged
@@ -365,8 +363,6 @@ public partial class CanvasViewModel
             var knob = new KnobItemViewModel
             {
                 Index = i,
-                RotateAction = RollerActionType.MasterVolume,
-                PressAction = DeckActionType.MasterMute,
                 ColorHex = "#A855F7",
                 Brightness = 100,
                 Speed = 50,
@@ -384,8 +380,6 @@ public partial class CanvasViewModel
         // 1 Dial IPS
         Dial = new DialItemViewModel
         {
-            RotateAction = RollerActionType.MasterVolume,
-            PressAction = DeckActionType.MediaPlayPause,
             Brightness = 100,
             ColorHex = "#06B6D4"
         };
@@ -394,5 +388,7 @@ public partial class CanvasViewModel
         Dial.BrightnessChangedCallback = OnDialBrightnessChanged;
         Dial.LooksChangedCallback = OnDialLooksChanged;
         Dial.ImageChangedCallback = OnDialImageChanged;
+        Dial.ShowTimersChangedCallback = OnDialShowTimersChanged;
+        Dial.FaceChangedCallback = OnDialFaceChanged;
     }
 }

@@ -54,21 +54,21 @@
         </Border>
 
         <!-- Hold / Double: the one setting of that slot -->
-        <TextBox Text="{Binding HoldParameter, Mode=TwoWay}" PlaceholderText="{loc:Loc Gesture_ParameterHint}">
-            <TextBox.IsVisible>
+        <ctl:NameFieldView Text="{Binding HoldParameter, Mode=TwoWay}" Hint="{loc:Loc Gesture_ParameterHint}" Kind="{Binding HoldAction, Converter={x:Static ctl:NameFieldView.KindOf}}">
+            <ctl:NameFieldView.IsVisible>
                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                     <Binding Path="IsHoldTab" />
                     <Binding Path="HasHold" />
                 </MultiBinding>
-            </TextBox.IsVisible>
-        </TextBox>
-        <TextBox Text="{Binding DoubleParameter, Mode=TwoWay}" PlaceholderText="{loc:Loc Gesture_ParameterHint}">
-            <TextBox.IsVisible>
+            </ctl:NameFieldView.IsVisible>
+        </ctl:NameFieldView>
+        <ctl:NameFieldView Text="{Binding DoubleParameter, Mode=TwoWay}" Hint="{loc:Loc Gesture_ParameterHint}" Kind="{Binding DoubleAction, Converter={x:Static ctl:NameFieldView.KindOf}}">
+            <ctl:NameFieldView.IsVisible>
                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                     <Binding Path="IsDoubleTab" />
                     <Binding Path="HasDouble" />
                 </MultiBinding>
-            </TextBox.IsVisible>
-        </TextBox>
+            </ctl:NameFieldView.IsVisible>
+        </ctl:NameFieldView>
     </StackPanel>
 </UserControl>

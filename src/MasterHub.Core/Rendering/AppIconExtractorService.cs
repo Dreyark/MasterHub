@@ -25,10 +25,7 @@ public partial class AppIconExtractorService : IAppIconExtractorService
 
     public AppIconExtractorService(string? customCacheDirectory = null)
     {
-        _cacheDirectory = customCacheDirectory ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MasterHub",
-            "ExtractedIcons");
+        _cacheDirectory = customCacheDirectory ?? AppFolder.At("ExtractedIcons");
 
         try
         {

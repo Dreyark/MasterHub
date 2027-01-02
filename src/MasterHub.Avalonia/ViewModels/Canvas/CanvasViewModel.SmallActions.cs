@@ -152,6 +152,9 @@ public partial class CanvasViewModel
     {
         switch (action)
         {
+            case RollerActionType.DialFaces:
+                TurnDialFace(direction);   // T-19
+                return true;
             case RollerActionType.TimerMinutes:
                 AdjustCountdownOnView(direction);   // T-13
                 return true;

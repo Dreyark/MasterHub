@@ -73,7 +73,7 @@ public static class ProfilePaths
         foreach (var folder in profile.Folders ?? new()) Keys(folder.Keys);
     }
 
-    /// <summary>Forgets which stored token each live-value key sends: the name in somebody else's profile may be the name of a token on this PC.</summary>
+    /// <summary>Forgets which stored token each live value (of a key or of the dial) sends: the name in somebody else's profile may be the name of a token on this PC.</summary>
     public static void ClearTokenNames(ProfileModel profile)
     {
         var keys = (profile.Keys ?? new())
@@ -81,6 +81,7 @@ public static class ProfilePaths
             .Concat((profile.Folders ?? new()).SelectMany(f => f.Keys ?? new()));
         foreach (var key in keys)
             if (key.LiveValue != null) key.LiveValue.TokenName = "";
+        foreach (var onDial in profile.Dial?.AllLiveValues() ?? []) onDial.TokenName = "";
     }
 
     /// <summary>Every distinct non-empty picture path of the profile.</summary>
@@ -252,12 +253,16 @@ public sealed partial class ProfilePackageService
             ProfileModel profile;
             try
             {
-                profile = JsonSerializer.Deserialize<ProfileModel>(profileJson, JsonOptions)
+                profile = Backup.ProfileMigrator.Default.ReadImport(profileJson, JsonOptions)
                           ?? throw new PackageException("The profile in the package is empty.");
             }
             catch (JsonException)
             {
                 throw new PackageException("The profile in the package is not valid.");
+            }
+            catch (Backup.NewerProfileException ex)
+            {
+                throw new PackageException(ex.Message);
             }
 
             ProfilePaths.ClearSounds(profile);   // a hand-made package must not point a key at a file on this PC
@@ -379,6 +384,16 @@ public static class ProgramScanner
             Check(risks, page, number, gestures?.Double?.Action ?? DeckActionType.None, gestures?.Double?.ActionParameter, null, control);
         }
 
+        // a live value may run a command, or call an address with a token
+        void Source(string page, int number, LiveValues.LiveValueSettings live, RiskControl control)
+        {
+            if (live.Kind == LiveValues.LiveValueSourceKind.Command && !string.IsNullOrWhiteSpace(live.Command))
+                risks.Add(new ProgramRisk(page, number, DeckActionType.LiveValue, "command: " + Shorten(live.Command), control));
+            if (live.Kind is LiveValues.LiveValueSourceKind.WebAddress or LiveValues.LiveValueSourceKind.CalendarNext
+                && !string.IsNullOrWhiteSpace(live.TokenName) && !string.IsNullOrWhiteSpace(live.Url))
+                risks.Add(new ProgramRisk(page, number, DeckActionType.LiveValue, "token to: " + Shorten(live.Url), control));
+        }
+
         void Keys(string page, IEnumerable<KeyAssignmentModel>? keys)
         {
             if (keys == null) return;
@@ -387,15 +402,10 @@ public static class ProgramScanner
                 Check(risks, page, k.Index + 1, k.Action, k.ActionParameter, k);
                 Gestures(page, k.Index + 1, k.Gestures, RiskControl.Key);
 
-                // a live-value key may run a command, call an address with a token, or open something when pressed
                 if (k.Action == DeckActionType.LiveValue && k.LiveValue is { } live)
                 {
-                    void Live(string what, string value) => risks.Add(new ProgramRisk(page, k.Index + 1, k.Action, what + Shorten(value)));
-
-                    if (live.Kind == LiveValues.LiveValueSourceKind.Command && !string.IsNullOrWhiteSpace(live.Command)) Live("command: ", live.Command);
-                    if (live.Kind is LiveValues.LiveValueSourceKind.WebAddress or LiveValues.LiveValueSourceKind.CalendarNext
-                        && !string.IsNullOrWhiteSpace(live.TokenName) && !string.IsNullOrWhiteSpace(live.Url)) Live("token to: ", live.Url);
-                    if (!string.IsNullOrWhiteSpace(live.PressOpens)) Live("opens: ", live.PressOpens);
+                    Source(page, k.Index + 1, live, RiskControl.Key);
+                    if (!string.IsNullOrWhiteSpace(live.PressOpens)) risks.Add(new ProgramRisk(page, k.Index + 1, k.Action, "opens: " + Shorten(live.PressOpens)));
                 }
             }
         }
@@ -415,6 +425,7 @@ public static class ProgramScanner
         {
             Check(risks, "", 1, dial.PressAction, dial.PressActionParameter, null, RiskControl.Dial);
             Gestures("", 1, dial.Gestures, RiskControl.Dial);
+            foreach (var value in dial.AllLiveValues()) Source("", 1, value, RiskControl.Dial);
         }
         return risks.Distinct().ToList();
     }

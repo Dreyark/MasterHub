@@ -57,6 +57,28 @@ public sealed class UpdatesUiTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void TheWayBack_OpensTheReleases_AndNamesTheBackup()
+    {
+        var opened = new List<string>();
+        var vm = new UpdatesViewModel(new FakeService(), _profiles, opened.Add);
+        string without = vm.EarlierVersionText;
+        vm.OpenEarlierVersionsCommand.Execute(null);
+        vm.Repository = "acme/deck";
+        vm.OpenEarlierVersionsCommand.Execute(null);
+        vm.Repository = "https://evil.example/x";
+        vm.OpenEarlierVersionsCommand.Execute(null);
+        Assert.Equal(new[] { "https://github.com/Dreyark/MasterHub/releases", "https://github.com/acme/deck/releases", "https://github.com/Dreyark/MasterHub/releases" }, opened);
+
+        _profiles.Backups.CreateSnapshot(MasterHub.Core.Profiles.Backup.VersionBackup.ReasonFor("0.4.0"));
+        Assert.Contains("0.4.0", vm.EarlierVersionText);
+        Assert.NotEqual(without, vm.EarlierVersionText);
+        var card = new MasterHub.Avalonia.ViewModels.Pages.BackupsCardViewModel(_profiles);
+        Assert.Contains(card.Items, i => i.Reason.Contains("0.4.0") && !i.Reason.Contains("last-state"));
+        Shot.Render(new UpdatesCardView { DataContext = vm }, "updates_earlier", 560, 380);
+        vm.Dispose();
+    }
+
+    [AvaloniaFact]
     public void TheSwitchAndTheRepository_AreSaved()
     {
         var vm = new UpdatesViewModel(new FakeService(), _profiles, _ => { });

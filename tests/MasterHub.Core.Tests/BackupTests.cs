@@ -225,6 +225,130 @@ public sealed class BackupTests : IDisposable
         Assert.Contains(svc.GetAllProfiles(), x => x.Id == p.Id);
     }
 
+    // ── files another program holds ─────────────────────────────────────────────────────────
+
+    [Fact]
+    public void AProfileThatCannotBeReadRightNow_IsNeverReplacedByAnEmptyOne()
+    {
+        var svc = Create();
+        var mine = svc.GetActiveProfile();
+        mine.Name = "Mine";
+        svc.SaveProfile(mine);
+        string path = ProfilePath(mine.Id);
+        string before = File.ReadAllText(path);
+
+        ProfileModel standIn, atStart;
+        // a virus scanner or a sync program: nobody else may read, but the file may be replaced
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Delete))
+        {
+            standIn = svc.GetActiveProfile();
+            atStart = Create().GetActiveProfile();
+        }
+
+        Assert.NotEqual(mine.Id, standIn.Id);   // saving the stand-in would not touch the real one either
+        Assert.NotEqual(mine.Id, atStart.Id);
+        Assert.Equal(before, File.ReadAllText(path));
+        Assert.Equal("Mine", svc.GetActiveProfile().Name);
+        Assert.Equal("Mine", Create().GetActiveProfile().Name);
+        Assert.Single(svc.GetAllProfiles());
+    }
+
+    // ── the way back to an earlier version (T-32) ──────────────────────────────────────────
+
+    private ProfileService Start(string version) => new(_dir, new PlainProtection(), null, new Version(version));
+
+    private List<string> WayBack(ProfileService svc) => svc.Backups.List().Select(b => b.Reason).Where(r => r.StartsWith("last-state-of-")).ToList();
+
+    [Fact]
+    public void ADifferentVersion_KeepsTheStateOfTheLastOne_InBothDirections()
+    {
+        var first = Start("0.5.0.0");
+        Assert.Empty(WayBack(first));                 // a new installation is not an update
+        var profile = first.CreateProfile("Mine");
+        Assert.Empty(WayBack(Start("0.5.0.0")));      // the same version again
+
+        var newer = Start("0.6.0.0");
+        Assert.Equal(new[] { "last-state-of-0-5-0" }, WayBack(newer));
+        profile.Name = "Changed by 0.6";
+        newer.SaveProfile(profile);
+        newer.SaveAppSettings(newer.GetAppSettings());
+
+        var back = Start("0.5.0.0");                  // the older one starts on what the newer one wrote
+        Assert.Equal(new[] { "last-state-of-0-5-0", "last-state-of-0-6-0" }, WayBack(back).Order());
+
+        Assert.True(back.RestoreBackup(back.Backups.List().Single(b => b.Reason == "last-state-of-0-5-0").Name));
+        Assert.Contains(back.GetAllProfiles(), p => p.Name == "Mine");
+        Assert.Equal(2, WayBack(Start("0.5.0.0")).Count);   // the restored settings are stamped with the running version
+    }
+
+    [Theory]
+    [InlineData("""{"AppSettings":{"WhatsNewSeenVersion":"0.4.0"}}""", "last-state-of-0-4-0")]
+    [InlineData("""{"AppSettings":{"LastRunVersion":"0.4.2","WhatsNewSeenVersion":"0.4.0"}}""", "last-state-of-0-4-2")]
+    [InlineData("""{"AppSettings":{"LastRunVersion":"..\\\\x"}}""", "last-state-of-earlier")]
+    [InlineData("""{"AppSettings":[1]}""", "last-state-of-earlier")]
+    [InlineData("not json", "last-state-of-earlier")]
+    public void SettingsOfVersionsBeforeThisFeature_AreKeptToo(string settings, string expected)
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(Path.Combine(_dir, "settings.json"), settings);
+
+        var svc = Start("0.5.0.0");
+
+        Assert.Equal(new[] { expected }, WayBack(svc));
+        var kept = svc.Backups.List().Single(b => b.Reason == expected);
+        Assert.Equal(settings, File.ReadAllText(Path.Combine(kept.FullPath, "settings.json")));   // exactly as it was
+    }
+
+    [Fact]
+    public void TheWayBack_IsNotPrunedAwayByOtherBackups()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(Path.Combine(_dir, "settings.json"), "{}");
+        var now = new DateTime(2026, 1, 1);
+        var backups = new BackupService(_dir, () => now);
+        for (int i = 0; i < 5; i++) { now = now.AddDays(1); backups.CreateSnapshot(VersionBackup.ReasonFor($"0.{i}.0")); }
+        for (int i = 0; i < BackupService.MaxSnapshots + 5; i++) { now = now.AddDays(1); backups.CreateSnapshot("daily"); }
+
+        var left = backups.List();
+        Assert.Equal(new[] { "last-state-of-0-4-0", "last-state-of-0-3-0", "last-state-of-0-2-0" }, left.Where(VersionBackup.Is).Select(b => b.Reason));
+        Assert.Equal(BackupService.MaxSnapshots, left.Count(b => b.Reason == "daily"));
+        Assert.Equal("0.4.0", VersionBackup.VersionOf(VersionBackup.Newest(left)!.Reason));
+        Assert.Null(VersionBackup.VersionOf("last-state-of-earlier"));
+        Assert.Null(VersionBackup.VersionOf("daily"));
+    }
+
+    [Fact]
+    public void AFileOfANewerFormat_IsNotImported_AndNothingIsLost()
+    {
+        var svc = Create();
+        string file = Path.Combine(_dir, "from-the-future.json");
+        File.WriteAllText(file, """{"SchemaVersion":2,"Id":"future","Name":"Future","NewThing":{"A":1}}""");
+
+        Assert.Throws<NewerProfileException>(() => svc.ReadProfileFile(file));
+        Assert.Throws<NewerProfileException>(() => svc.ImportProfileFromJson(File.ReadAllText(file)));
+        Assert.DoesNotContain(svc.GetAllProfiles(), p => p.Name.StartsWith("Future"));
+        Assert.Throws<System.Text.Json.JsonException>(() => svc.ImportProfileFromJson("""{"Id":"a","Id":"b"}"""));
+    }
+
+    [Fact]
+    public void AnOldFile_IsUpgradedOnImport()
+    {
+        var svc = Create(new ProfileMigrator([new RenameKeyMigration()], targetVersion: 2));
+        Assert.Equal("From the past", svc.ImportProfileFromJson("""{"Id":"old2","Title":"From the past"}""").Name);
+    }
+
+    [Fact]
+    public void AProfileOfANewerFormatOnThisPc_IsSavedInTheFormatOfThisVersion()
+    {
+        Directory.CreateDirectory(Path.Combine(_dir, "profiles"));
+        File.WriteAllText(ProfilePath("p"), """{"SchemaVersion":7,"Id":"p","Name":"P","IsDefault":true}""");
+        var svc = Create();
+        svc.SaveProfile(svc.GetAllProfiles().Single());
+
+        // otherwise the newer version would take it for its own format and not upgrade it again
+        Assert.Equal(ProfileMigrator.CurrentVersion, ProfileMigrator.ReadVersion(JsonNode.Parse(File.ReadAllText(ProfilePath("p")))!.AsObject()));
+    }
+
     // ── schema version & migrations ────────────────────────────────────────────────────────
 
     private sealed class RenameKeyMigration : IProfileMigration

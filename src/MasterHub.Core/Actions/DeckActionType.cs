@@ -154,6 +154,7 @@ public enum DeckActionType
     DiscordPushToTalk = 154,         // 🎙️ Push-To-Talk (Naciśnij i mów / OnHold) na Discordzie
 
     // --- ETAP 5.5: KOMUNIKATORY — DISCORD (DOŁĄCZANIE DO KANAŁU) ---
+    DiscordLeaveVoiceChannel = 156,  // 📴 Leave the Discord voice channel
     DiscordJoinVoiceChannel = 155,   // 🔊 Dołącz do wskazanego kanału głosowego Discord (Voice Channel)
 
     // --- ETAP 5.6: KOMUNIKATORY — MICROSOFT TEAMS ---
@@ -278,9 +279,12 @@ public enum DeckActionType
     ObsSceneCollection = 404,      // 🗂️ Switch OBS scene collection
     ObsProfile = 405,              // 🎚️ Switch OBS profile
     ObsFilterToggle = 406,         // ✨ Switch an OBS filter on / off
+    ObsReplayToggle = 407,         // 🔁 Switch the OBS replay buffer on / off
     TwitchShieldMode = 410,        // 🛡️ Twitch Shield Mode on / off
     TwitchSetTitle = 411,          // ✏️ Set the Twitch stream title
     TwitchSetCategory = 412,       // 🎮 Set the Twitch category
+    TwitchChatFollowersOnly = 413, // 👥 Followers-only chat on / off
+    TwitchSnoozeAd = 414,          // ⏰ Push the next planned Twitch ad back by 5 minutes
     MultiState = 420,              // 🔂 2-8 states: a press runs the shown state's action and shows the next one
     StreamlabsStreamToggle = 440,   // Streamlabs Desktop: go live / end the stream
     StreamlabsRecordToggle = 441,
@@ -290,6 +294,11 @@ public enum DeckActionType
     StreamlabsTransition = 445,
     StreamlabsSourceToggle = 446,   // show / hide a source of the scene on air
     StreamlabsMuteToggle = 447,
+    SpotifyPlaylistAdd = 450,      // 🎶 Put the song that plays on a Spotify playlist
+    SpotifyPlaylistRemove = 451,   // 🗑️ Take the song that plays off a Spotify playlist
+    KickSetTitle = 460,            // ✏️ Set the Kick stream title
+    KickSetCategory = 461,         // 🎮 Set the Kick category
+    KickAdBreak = 462,             // 📺 Run an ad break on Kick
     AppStatus = 430,               // 🚦 Shows what an app or a Claude Code session reports (waiting, working, done, error)
 }
 
@@ -304,7 +313,7 @@ public enum RollerActionType
     RazerProfileCycle = 6,  // 🐍 Rolka: Przełączanie profili myszki Razer (▲ Następny / ▼ Poprzedni)
     RazerPollingRateCycle = 7, // ⚡ Rolka: Zmiana częstotliwości Hz myszki (▲ Wyższa / ▼ Niższa)
     WootingProfileCycle = 8,   // ⌨️ Rolka: Przełączanie profili klawiatury Wooting (▲ Następny / ▼ Poprzedni)
-    HomeAssistantLightBrightness = 10, // 💡 Rolka: Regulacja jasności oświetlenia Home Assistant (0..255)
+    HomeAssistantLightBrightness = 10, // 💡 a device of Home Assistant with a level: light, volume, blind, fan, thermostat, number (once lights only)
     DeckBrightness = 11,       // 🔆 Jasność decka (T-17 a; nigdy poniżej 1)
     ForegroundAppVolume = 12,  // 🔊 Głośność programu na wierzchu (T-17 d)
     MediaSeek = 13,            // ⏩ Przewijanie skrótami odtwarzacza na wierzchu (T-17 e)
@@ -312,6 +321,10 @@ public enum RollerActionType
     TimerMinutes = 15,         // ⏲️ Minuty odliczania na bieżącej stronie (T-13)
     ObsSourceVolume = 16,      // 🎬 Głośność źródła w mikserze OBS; nazwa źródła w parametrze (T-34)
     StreamlabsSourceVolume = 17, // 🎥 Głośność źródła w mikserze Streamlabs; nazwa źródła w parametrze (T-34)
+    DialFaces = 18,            // turns through the screens of the dial (T-19)
+    DiscordMicVolume = 19,     // how loud others hear you in Discord
+    DiscordVolume = 20,        // how loud you hear others in Discord
+    SpotifyVolume = 21,        // the device Spotify plays on, also a phone or a speaker
     WindowsSensitivity = 99    // Zachowane dla kompatybilności wstecznej
 }
 
@@ -321,4 +334,11 @@ public static class RollerActionTypes
     /// <summary>The job moves one source of a mixer, so it needs that source's name.</summary>
     public static bool NeedsSource(this RollerActionType action) =>
         action is RollerActionType.ObsSourceVolume or RollerActionType.StreamlabsSourceVolume;
+
+    /// <summary>The job works on something with a name: a source, or a device of Home Assistant (there, no name means the first light).</summary>
+    public static bool TakesName(this RollerActionType action) => action.NeedsSource() || action == RollerActionType.HomeAssistantLightBrightness;
+
+    /// <summary>True when the parameter of one job makes no sense for the other: a source is no device, and neither is a list of modes.</summary>
+    public static bool HasOtherParameter(this RollerActionType action, RollerActionType than) =>
+        action != than && (action.TakesName() || than.TakesName()) && !(action.NeedsSource() && than.NeedsSource());
 }

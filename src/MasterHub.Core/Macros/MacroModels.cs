@@ -86,7 +86,7 @@ public class MacroStep
 public class MacroDefinition
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    public string Name { get; set; } = "Nowe makro";
+    public string Name { get; set; } = Localization.DefaultNames.Macro;
     public List<MacroStep> Steps { get; set; } = new();
     public MacroPlaybackMode Mode { get; set; } = MacroPlaybackMode.Once;
 

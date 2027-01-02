@@ -79,7 +79,7 @@ Transfers a single 480×272 continuous panoramic image across the entire 15-key 
   - `[7]`: End-of-Image Flag (`1` if final chunk, else `0`)
 - **Hardware Coordinate Grid**:
   - Each key button window is 79×75 px.
-  - Slicing pitch: `x = (index % 5) * 102`, `y = (index / 5) * 100`.
+  - Slicing pitch: `x = (index % 5) * 102`, `y = (index / 5) * 100` (`KeyLayout.Current`; not confirmed on a deck, see the position test in the table at the end).
 
 ### 3.5. Solid Color Commands
 - **Fill Entire Deck (all 15 keys)**: Feature Report `[0x03, 0x36, r, g, b, 0x00, ...]`.
@@ -216,7 +216,6 @@ Rotary step multiplier based on tick delta:
 - **Capabilities**:
   - DPI stages: 400, 800, 1600, 3200, 6400, up to 30,000 DPI.
   - Polling rate: 125 Hz, 500 Hz, 1000 Hz, 2000 Hz, 4000 Hz, 8000 Hz.
-  - Onboard memory profiles: 1..5.
   - Battery percentage and charging status telemetry.
 
 ### 9.2. Wooting Analog Keyboard Driver
@@ -259,4 +258,6 @@ Rotary step multiplier based on tick delta:
 | Standby → wake restores colour **and** effect of the base | _to fill in_ |
 | Status light: mute the microphone → red; unmute → the profile colour/effect returns | _to fill in_ |
 | Module test (Diagnostics page): keys (`0x03 0x36` / `0x03 0x37`), dial (`0x03 0x46`), base, faders and knobs show each colour; the picture and lights of the profile return afterwards | _to fill in_ |
+| Key positions (Diagnostics → Keys → Check key positions): with which set, A or B, does nothing move between the whole picture (`0x02 0x35`) and the 15 key pictures (`0x02 0x36`)? | _to fill in_ |
+| Pressed key lights up (Settings → General): `0x03 0x37` on a press, the picture back after 160 ms, also over a wallpaper; the time is in the log line "Colour on a key" | _to fill in_ |
 | Module test: a key pressed during the test runs nothing; after the test it works again | _to fill in_ |

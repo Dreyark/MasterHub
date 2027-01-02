@@ -32,6 +32,7 @@ public sealed class PanoramaDeck : IDisposable
     private readonly Stopwatch _sinceStep = new();
     private IReadOnlyList<byte[]> _frames = Array.Empty<byte[]>();
     private DeckScene? _scene;
+    private volatile SceneInputs _inputs = new(null, null);
     private readonly ConcurrentQueue<int> _presses = new();
     private int _frame;
     private bool _portrait;
@@ -72,15 +73,7 @@ public sealed class PanoramaDeck : IDisposable
     }
 
     /// <summary>Where the top left corner of a key lies in the 480 × 272 picture (272 × 480 on an upright deck).</summary>
-    public static (int X, int Y) KeyOrigin(int key, bool portrait = false)
-    {
-        if (portrait) return (Math.Clamp(key % 3, 0, 2) * ButtonImageRenderer.KeyPitchY, Math.Clamp(key / 3, 0, 4) * ButtonImageRenderer.KeyPitchX);
-
-        int col = Math.Clamp(key % 5, 0, 4);
-        int row = Math.Clamp(key / 5, 0, 2);
-        return (Math.Clamp(col * ButtonImageRenderer.KeyPitchX, 0, ButtonImageRenderer.PanelWidth - ButtonImageRenderer.ButtonWidth),
-                Math.Clamp(row * ButtonImageRenderer.KeyPitchY, 0, ButtonImageRenderer.PanelHeight - ButtonImageRenderer.ButtonHeight));
-    }
+    public static (int X, int Y) KeyOrigin(int key, bool portrait = false) => KeyLayout.Current.Origin(key, portrait);
 
     /// <summary>Sets the wallpaper (480 × 272 JPEG frames, 272 × 480 when <paramref name="portrait"/>). One frame = a still picture; more = it
     /// plays, looping, at <paramref name="fps"/>.</summary>
@@ -125,6 +118,7 @@ public sealed class PanoramaDeck : IDisposable
                 _frame = 0;
                 _portrait = portrait;
                 _scene = DeckScene.Create(model, portrait);
+                TakeInputs(_scene, atOnce: true);
             }
 
             _intervalMs = 1000 / Math.Clamp(fps, 1, 30);
@@ -136,6 +130,22 @@ public sealed class PanoramaDeck : IDisposable
         }
 
         if (isNew) Refresh();   // a new colour or speed is seen with the next step
+    }
+
+    /// <summary>What a scene may follow; it uses only what its settings ask for.</summary>
+    /// <param name="Load">How busy the processor is, 0–1.</param>
+    /// <param name="Cover">The main colour of the cover of what is played.</param>
+    private sealed record SceneInputs(float? Load, SKColor? Cover);
+
+    /// <summary>New values for a scene to follow; seen with its next step. Never waits for a picture on its way to the deck.</summary>
+    public void SetSceneInputs(float? load, SKColor? cover) => _inputs = new SceneInputs(load, cover);
+
+    // call with the lock held
+    private void TakeInputs(DeckScene scene, bool atOnce = false)
+    {
+        var inputs = _inputs;
+        scene.Load = inputs.Load;
+        scene.SetCover(inputs.Cover, atOnce);
     }
 
     /// <summary>A key went down: the scene answers with a ring around it. Never waits for a picture on its way to the deck.</summary>
@@ -225,6 +235,7 @@ public sealed class PanoramaDeck : IDisposable
                 if (_isWatched?.Invoke() == false) return;
                 float seconds = _useTimer ? (float)_sinceStep.Elapsed.TotalSeconds : _intervalMs / 1000f;
                 _sinceStep.Restart();
+                TakeInputs(_scene);
                 _scene.Advance(seconds);
                 TakePresses(_scene);
             }

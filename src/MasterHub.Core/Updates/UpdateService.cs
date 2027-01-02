@@ -107,6 +107,7 @@ public sealed partial class UpdateService : IUpdateService
 
     public bool IsCheckDue()
     {
+        if (TestCopy.IsOn) return false;
         var s = Settings;
         if (!s.Enabled || !IsValidRepository(s.Repository)) return false;
         return s.LastCheckUtc is not { } last || _clock() - last >= Interval || last > _clock();

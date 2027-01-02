@@ -99,7 +99,7 @@ public sealed class MacroService : IMacroService
         if (binding.TriggerKind == MacroTriggerKind.MouseButton &&
             binding.Code is (int)MacroMouseButton.Left or (int)MacroMouseButton.Right)
         {
-            throw new ArgumentException("Lewy i prawy przycisk myszy nie mogą być wyzwalaczem makra.", nameof(binding));
+            throw new ArgumentException("The left and right mouse buttons cannot start a macro.", nameof(binding));
         }
 
         lock (_lock)

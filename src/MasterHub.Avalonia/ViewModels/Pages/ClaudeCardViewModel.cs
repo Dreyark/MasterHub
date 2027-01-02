@@ -33,6 +33,7 @@ public sealed partial class ClaudeCardViewModel : ObservableObject
     [RelayCommand]
     private void ConnectDesktop()
     {
+        if (TestCopy.IsOn) { Status = Text("Claude_NotInTestCopy"); return; }
         if (!File.Exists(_cliPath)) { Status = Text("Claude_NoCli"); return; }
 
         var folders = _folders();

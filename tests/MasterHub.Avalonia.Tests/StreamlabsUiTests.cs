@@ -16,7 +16,6 @@ using MasterHub.Core.Integrations.Teams;
 using MasterHub.Core.Integrations.Twitch;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Monitoring;
 using MasterHub.Core.Notices;
@@ -64,7 +63,7 @@ public sealed class StreamlabsUiTests : IDisposable
         var canvas = new CanvasViewModel(F<IMasterHubDeviceService>(), F<IKeyRenderer>(), new KeyMotionUiTests.FakeAnimator(), F<ISystemControlService>(),
             F<IAudioService>(), F<IRazerService>(), F<IWootingService>(), F<ISystemMonitorService>(), F<INowPlayingService>(),
             F<IObsService>(), F<IDiscordService>(), F<ITeamsService>(), F<ITwitchService>(), F<IKickService>(), F<IJetKvmService>(),
-            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IYouTubeService>(), streamlabs, profiles)
+            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), streamlabs, profiles)
         {
             Notices = new NoticeCenter()
         };

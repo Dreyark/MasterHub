@@ -20,6 +20,11 @@ public sealed partial class TwitchService : ITwitchService
 {
     private const string TwitchWsUri = "wss://irc-ws.chat.twitch.tv:443";
 
+    /// <summary>Where the chat is; a test points it at a server of its own.</summary>
+    internal Uri ChatAddress { get; set; } = new(TwitchWsUri);
+
+    private volatile bool _loginRefused;
+
     private readonly HttpClient _httpClient;
     private readonly bool _ownsHttpClient;
     private readonly ITwitchTokenSource? _tokens;
@@ -131,9 +136,6 @@ public sealed partial class TwitchService : ITwitchService
 
     public string? LastClipUrl { get; private set; }
     public string? LastMarkerPosition { get; private set; }
-    public string? LastRaidTargetChannel { get; private set; }
-    public bool IsRaidPending { get; private set; }
-    public int LastCommercialLengthSeconds { get; private set; }
 
     public event Action<bool>? ConnectionStateChanged;
     public event Action<bool>? EmoteOnlyStateChanged;
@@ -142,9 +144,6 @@ public sealed partial class TwitchService : ITwitchService
     public event Action<string, string>? MessageReceived;
     public event Action<TwitchClipResult>? ClipCreated;
     public event Action<TwitchMarkerResult>? MarkerCreated;
-    public event Action<TwitchRaidResult>? RaidStarted;
-    public event Action<bool>? RaidCancelled;
-    public event Action<TwitchCommercialResult>? CommercialStarted;
 
     /// <inheritdoc />
     public async Task<bool> ConnectAsync(
@@ -208,7 +207,8 @@ public sealed partial class TwitchService : ITwitchService
                 _webSocket = new ClientWebSocket();
                 _webSocket.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
 
-                await _webSocket.ConnectAsync(new Uri(TwitchWsUri), ct);
+                _loginRefused = false;
+                await _webSocket.ConnectAsync(ChatAddress, ct);
 
                 _receiveTask = Task.Run(() => ReceiveLoopAsync(tcsReady, _cts.Token), _cts.Token);
 
@@ -225,7 +225,8 @@ public sealed partial class TwitchService : ITwitchService
                 if (!joined)
                 {
                     // W przypadku braku potwierdzenia JOIN w 6s, ale gdy socket jest nadal otwarty, uznajemy połączenie za nawiązane
-                    if (_webSocket.State == WebSocketState.Open)
+                    // (a refused login is not silence: Twitch leaves the socket open for a moment after it)
+                    if (!_loginRefused && _webSocket.State == WebSocketState.Open)
                     {
                         joined = true;
                     }
@@ -310,12 +311,11 @@ public sealed partial class TwitchService : ITwitchService
         IsConnected = false;
         IsEmoteOnly = false;
         IsSubOnly = false;
+        IsFollowersOnly = false;
         IsSlowMode = false;
         LastClipUrl = null;
         LastMarkerPosition = null;
-        LastRaidTargetChannel = null;
-        IsRaidPending = false;
-        LastCommercialLengthSeconds = 0;
+        // a raid or an ad goes on without the chat, so its countdown stays
     }
 
     /// <inheritdoc />
@@ -586,249 +586,6 @@ public sealed partial class TwitchService : ITwitchService
         }
     }
 
-    /// <inheritdoc />
-    public async Task<TwitchRaidResult> StartRaidAsync(string targetChannel, CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrWhiteSpace(targetChannel))
-        {
-            var res = new TwitchRaidResult(false, null, ServiceText.Of("RaidNoTarget"));
-            RaidStarted?.Invoke(res);
-            return res;
-        }
-
-        string cleanTarget = targetChannel.Trim().TrimStart('#').ToLowerInvariant();
-        string? lastHelixError = null;
-
-        // 1. Próba wykonania przez Twitch Helix API (POST /helix/raids)
-        try
-        {
-            bool hasCreds = await EnsureHelixCredentialsAsync(cancellationToken);
-            if (hasCreds && !string.IsNullOrWhiteSpace(_cachedClientId) && !string.IsNullOrWhiteSpace(_cachedBroadcasterId))
-            {
-                using var userReq = new HttpRequestMessage(HttpMethod.Get, $"https://api.twitch.tv/helix/users?login={Uri.EscapeDataString(cleanTarget)}");
-                userReq.Headers.TryAddWithoutValidation("Client-Id", _cachedClientId);
-                userReq.Headers.TryAddWithoutValidation("Authorization", $"Bearer {_cachedToken}");
-
-                using var userResp = await _httpClient.SendAsync(userReq, cancellationToken);
-                if (userResp.IsSuccessStatusCode)
-                {
-                    using var json = await JsonDocument.ParseAsync(await userResp.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
-                    if (json.RootElement.TryGetProperty("data", out var dataArr))
-                    {
-                        if (dataArr.GetArrayLength() == 0)
-                        {
-                            var notFoundRes = new TwitchRaidResult(false, cleanTarget, ServiceText.Of("RaidNoChannel", cleanTarget));
-                            RaidStarted?.Invoke(notFoundRes);
-                            return notFoundRes;
-                        }
-
-                        var firstUser = dataArr[0];
-                        if (firstUser.TryGetProperty("id", out var targetIdProp))
-                        {
-                            string? toBroadcasterId = targetIdProp.GetString();
-                            if (!string.IsNullOrWhiteSpace(toBroadcasterId))
-                            {
-                                if (string.Equals(toBroadcasterId, _cachedBroadcasterId, StringComparison.OrdinalIgnoreCase))
-                                {
-                                    var selfRaidRes = new TwitchRaidResult(false, cleanTarget, ServiceText.Of("RaidSelf"));
-                                    RaidStarted?.Invoke(selfRaidRes);
-                                    return selfRaidRes;
-                                }
-
-                                string raidUrl = $"https://api.twitch.tv/helix/raids?from_broadcaster_id={Uri.EscapeDataString(_cachedBroadcasterId)}&to_broadcaster_id={Uri.EscapeDataString(toBroadcasterId)}";
-                                using var raidReq = new HttpRequestMessage(HttpMethod.Post, raidUrl);
-                                raidReq.Headers.TryAddWithoutValidation("Client-Id", _cachedClientId);
-                                raidReq.Headers.TryAddWithoutValidation("Authorization", $"Bearer {_cachedToken}");
-
-                                using var raidResp = await _httpClient.SendAsync(raidReq, cancellationToken);
-                                if (raidResp.IsSuccessStatusCode)
-                                {
-                                    LastRaidTargetChannel = cleanTarget;
-                                    IsRaidPending = true;
-                                    var okRes = new TwitchRaidResult(true, cleanTarget, null);
-                                    RaidStarted?.Invoke(okRes);
-                                    return okRes;
-                                }
-
-                                string errBody = await raidResp.Content.ReadAsStringAsync(cancellationToken);
-                                lastHelixError = ExtractHelixErrorMessage(errBody, (int)raidResp.StatusCode, "channel:manage:raids");
-                                if (raidResp.StatusCode != System.Net.HttpStatusCode.Unauthorized || !IsConnected)
-                                {
-                                    var apiErrRes = new TwitchRaidResult(false, cleanTarget, lastHelixError);
-                                    RaidStarted?.Invoke(apiErrRes);
-                                    return apiErrRes;
-                                }
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    string errBody = await userResp.Content.ReadAsStringAsync(cancellationToken);
-                    lastHelixError = ExtractHelixErrorMessage(errBody, (int)userResp.StatusCode, "channel:manage:raids");
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            lastHelixError = ex.Message;
-        }
-
-        // 2. Fallback przez IRC Czat (/raid {channel}) gdy brak poświadczeń Helix
-        if (IsConnected)
-        {
-            bool sent = await SendChatMessageAsync($"/raid {cleanTarget}", cancellationToken);
-            if (sent)
-            {
-                LastRaidTargetChannel = cleanTarget;
-                IsRaidPending = true;
-                var ircRes = new TwitchRaidResult(true, cleanTarget, null);
-                RaidStarted?.Invoke(ircRes);
-                return ircRes;
-            }
-        }
-
-        var failRes = new TwitchRaidResult(false, cleanTarget, lastHelixError ?? ServiceText.Of("RaidNoRights"));
-        RaidStarted?.Invoke(failRes);
-        return failRes;
-    }
-
-    /// <inheritdoc />
-    public async Task<bool> CancelRaidAsync(CancellationToken cancellationToken = default)
-    {
-        // 1. Próba wykonania przez Helix API (DELETE /helix/raids)
-        try
-        {
-            bool hasCreds = await EnsureHelixCredentialsAsync(cancellationToken);
-            if (hasCreds && !string.IsNullOrWhiteSpace(_cachedClientId) && !string.IsNullOrWhiteSpace(_cachedBroadcasterId))
-            {
-                string cancelUrl = $"https://api.twitch.tv/helix/raids?broadcaster_id={Uri.EscapeDataString(_cachedBroadcasterId)}";
-                using var cancelReq = new HttpRequestMessage(HttpMethod.Delete, cancelUrl);
-                cancelReq.Headers.TryAddWithoutValidation("Client-Id", _cachedClientId);
-                cancelReq.Headers.TryAddWithoutValidation("Authorization", $"Bearer {_cachedToken}");
-
-                using var cancelResp = await _httpClient.SendAsync(cancelReq, cancellationToken);
-                if (cancelResp.IsSuccessStatusCode)
-                {
-                    IsRaidPending = false;
-                    RaidCancelled?.Invoke(true);
-                    return true;
-                }
-
-                if (cancelResp.StatusCode != System.Net.HttpStatusCode.Unauthorized || !IsConnected)
-                {
-                    RaidCancelled?.Invoke(false);
-                    return false;
-                }
-            }
-        }
-        catch
-        {
-            // Fallback IRC
-        }
-
-        // 2. Fallback przez IRC Czat (/unraid)
-        if (IsConnected)
-        {
-            bool sent = await SendChatMessageAsync("/unraid", cancellationToken);
-            if (sent)
-            {
-                IsRaidPending = false;
-                RaidCancelled?.Invoke(true);
-                return true;
-            }
-        }
-
-        RaidCancelled?.Invoke(false);
-        return false;
-    }
-
-    /// <inheritdoc />
-    public async Task<TwitchCommercialResult> StartCommercialAsync(int lengthSeconds = 30, CancellationToken cancellationToken = default)
-    {
-        int validLength = lengthSeconds switch
-        {
-            <= 30 => 30,
-            <= 60 => 60,
-            <= 90 => 90,
-            <= 120 => 120,
-            <= 150 => 150,
-            _ => 180
-        };
-
-        string? lastHelixError = null;
-
-        // 1. Próba wykonania przez Helix API (POST /helix/channels/commercial)
-        try
-        {
-            bool hasCreds = await EnsureHelixCredentialsAsync(cancellationToken);
-            if (hasCreds && !string.IsNullOrWhiteSpace(_cachedClientId) && !string.IsNullOrWhiteSpace(_cachedBroadcasterId))
-            {
-                string commercialUrl = "https://api.twitch.tv/helix/channels/commercial";
-                using var req = new HttpRequestMessage(HttpMethod.Post, commercialUrl);
-                req.Headers.TryAddWithoutValidation("Client-Id", _cachedClientId);
-                req.Headers.TryAddWithoutValidation("Authorization", $"Bearer {_cachedToken}");
-
-                string payload = JsonSerializer.Serialize(new
-                {
-                    broadcaster_id = _cachedBroadcasterId,
-                    length = validLength
-                });
-                req.Content = new StringContent(payload, Encoding.UTF8, "application/json");
-
-                using var resp = await _httpClient.SendAsync(req, cancellationToken);
-                string responseBody = await resp.Content.ReadAsStringAsync(cancellationToken);
-
-                if (resp.IsSuccessStatusCode)
-                {
-                    using var json = JsonDocument.Parse(responseBody);
-                    int respLength = validLength;
-                    int retryAfter = 0;
-                    if (json.RootElement.TryGetProperty("data", out var dataArr) && dataArr.GetArrayLength() > 0)
-                    {
-                        var first = dataArr[0];
-                        if (first.TryGetProperty("length", out var lenProp)) respLength = lenProp.GetInt32();
-                        if (first.TryGetProperty("retry_after", out var retryProp)) retryAfter = retryProp.GetInt32();
-                    }
-
-                    LastCommercialLengthSeconds = respLength;
-                    var okRes = new TwitchCommercialResult(true, respLength, retryAfter, null);
-                    CommercialStarted?.Invoke(okRes);
-                    return okRes;
-                }
-
-                lastHelixError = ExtractHelixErrorMessage(responseBody, (int)resp.StatusCode, "channel:edit:commercial");
-                if (resp.StatusCode != System.Net.HttpStatusCode.Unauthorized || !IsConnected)
-                {
-                    var apiErrRes = new TwitchCommercialResult(false, validLength, 0, lastHelixError);
-                    CommercialStarted?.Invoke(apiErrRes);
-                    return apiErrRes;
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            lastHelixError = ex.Message;
-        }
-
-        // 2. Fallback przez IRC Czat (/commercial {validLength})
-        if (IsConnected)
-        {
-            bool sent = await SendChatMessageAsync($"/commercial {validLength}", cancellationToken);
-            if (sent)
-            {
-                LastCommercialLengthSeconds = validLength;
-                var ircRes = new TwitchCommercialResult(true, validLength, 0, null);
-                CommercialStarted?.Invoke(ircRes);
-                return ircRes;
-            }
-        }
-
-        var failRes = new TwitchCommercialResult(false, validLength, 0, lastHelixError ?? ServiceText.Of("AdNoRights"));
-        CommercialStarted?.Invoke(failRes);
-        return failRes;
-    }
-
     private static string ExtractHelixErrorMessage(string responseBody, int statusCode, string requiredScope)
     {
         if (!string.IsNullOrWhiteSpace(responseBody))
@@ -1013,6 +770,7 @@ public sealed partial class TwitchService : ITwitchService
                             if (line.Contains("Login authentication failed", StringComparison.OrdinalIgnoreCase) ||
                                 line.Contains("Improperly formatted auth", StringComparison.OrdinalIgnoreCase))
                             {
+                                _loginRefused = true;
                                 tcsReady.TrySetResult(false);
                             }
                             ParseNotice(line);
@@ -1080,6 +838,10 @@ public sealed partial class TwitchService : ITwitchService
             {
                 IsSubOnly = val == "1";
             }
+            else if (key.Equals("followers-only", StringComparison.OrdinalIgnoreCase) && int.TryParse(val, out int follow))
+            {
+                IsFollowersOnly = follow >= 0;   // -1: off, 0: every follower, more: minutes of following
+            }
             else if (key.Equals("slow", StringComparison.OrdinalIgnoreCase))
             {
                 if (int.TryParse(val, out int seconds))
@@ -1109,6 +871,14 @@ public sealed partial class TwitchService : ITwitchService
         {
             IsEmoteOnly = false;
         }
+        else if (line.Contains("msg-id=followers_on", StringComparison.OrdinalIgnoreCase))   // also followers_on_zero
+        {
+            IsFollowersOnly = true;
+        }
+        else if (line.Contains("msg-id=followers_off", StringComparison.OrdinalIgnoreCase))
+        {
+            IsFollowersOnly = false;
+        }
         else if (line.Contains("subs_on", StringComparison.OrdinalIgnoreCase))
         {
             IsSubOnly = true;
@@ -1131,11 +901,12 @@ public sealed partial class TwitchService : ITwitchService
     {
         try
         {
-            // :username!username@username.tmi.twitch.tv PRIVMSG #channel :treść wiadomości
-            int colonIdx = line.IndexOf(':', 1);
+            // [@tags ]:username!username@username.tmi.twitch.tv PRIVMSG #channel :message
+            if (line.StartsWith('@')) line = line[(line.IndexOf(' ') + 1)..];
+            int colonIdx = line.IndexOf(" :", StringComparison.Ordinal);
             if (colonIdx > 0)
             {
-                string msg = line[(colonIdx + 1)..];
+                string msg = line[(colonIdx + 2)..];
                 string prefix = line[1..colonIdx];
                 int exclamation = prefix.IndexOf('!');
                 string sender = exclamation > 0 ? prefix[..exclamation] : "User";

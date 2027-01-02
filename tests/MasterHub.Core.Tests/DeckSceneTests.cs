@@ -62,11 +62,13 @@ public class DeckSceneTests
     [Theory, MemberData(nameof(Kinds))]
     public void NoScene_Flashes_EvenAtFullSpeedWithKeysHammered(DeckSceneKind kind)
     {
-        using var scene = DeckScene.Create(new DeckSceneModel { Kind = kind, Speed = 400, Density = 400 }, seed: 5);
+        using var scene = DeckScene.Create(new DeckSceneModel { Kind = kind, Speed = 400, Density = 400, FollowsLoad = true, FollowsCover = true }, seed: 5);
+        scene.Load = 1f;
         double last = -1;
         for (int i = 0; i < 40; i++)
         {
             scene.Press(i % 15, 240, 136);
+            scene.SetCover(i / 10 % 2 == 0 ? SKColors.White : SKColors.DarkBlue);   // another track every second
             scene.Advance(0.1f);
             using var frame = Draw(scene);
             double now = Brightness(frame);

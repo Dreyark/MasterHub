@@ -40,7 +40,7 @@ public partial class CanvasViewModel
                 : status.Detail.Length > 0 ? $"{status.Label} {status.Detail}" : status.Label;
 
             // a title the user typed stays; the state then takes the line under it
-            bool own = !string.IsNullOrWhiteSpace(key.CustomTitle) && key.CustomTitle != key.GetOriginalActionTitle();
+            bool own = !key.HasDefaultTitle;
             title = own ? null : headline;
             subtitle = own ? headline : name;
             background = status.Found ? StateColor(status.State) : null;

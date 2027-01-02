@@ -19,7 +19,6 @@ using MasterHub.Core.Integrations.Spotify;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
 using MasterHub.Core.Integrations.Twitch;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Models;
 using MasterHub.Core.Monitoring;
@@ -70,10 +69,7 @@ public partial class CanvasViewModel
 
     private void OnDialColorChanged(DialItemViewModel dial, string hex)
     {
-        if (dial.Looks.AppliedColor == null && global::Avalonia.Media.Color.TryParse(hex, out var col))
-        {
-            _deviceService.SetDialColor(col.R, col.G, col.B);
-        }
+        if (dial.Looks.AppliedColor == null) PushDialColor(dial);
         ScheduleAutoSave();
     }
 
@@ -85,15 +81,7 @@ public partial class CanvasViewModel
 
     private void OnDialImageChanged(DialItemViewModel dial, string? imagePath)
     {
-        if (!string.IsNullOrEmpty(imagePath) && System.IO.File.Exists(imagePath))
-        {
-            byte[] dialJpeg = ButtonImageRenderer.RenderDialImage(imagePath, "Cover");
-            _ = _deviceService.SetDialImageAsync(dialJpeg);
-        }
-        else
-        {
-            OnDialColorChanged(dial, dial.ColorHex);
-        }
+        PushDial();
         ScheduleAutoSave();
     }
 
@@ -192,20 +180,28 @@ public partial class CanvasViewModel
 
             _nowPlayingService.TrackChanged += OnMetricsUpdated;
 
+            if (_audioDevices != null) _audioDevices.DefaultDeviceChanged += OnAudioDevicesChanged;
             _obsService.CurrentProgramSceneChanged += OnObsSceneChanged;
             _obsService.StreamStateChanged += OnObsStreamChanged;
             _obsService.RecordStateChanged += OnObsRecordChanged;
             _obsService.VirtualCamStateChanged += OnObsVirtualCamChanged;
             _obsService.ReplayBufferStateChanged += OnObsReplayBufferChanged;
             _obsService.StudioModeStateChanged += OnObsStudioModeChanged;
+            _obsService.RecordPauseChanged += OnObsRecordPauseChanged;
+            _obsService.EventReceived += OnObsEvent;
             _obsService.ConnectionStateChanged += OnObsConnectionStateChanged;
             _streamlabsService.StateChanged += OnStreamlabsStateChanged;
             _streamlabsService.ActiveSceneChanged += OnStreamlabsSceneChanged;
             _discordService.VoiceStateChanged += OnDiscordVoiceStateChanged;
-            _youtubeService.StatusUpdated += OnYouTubeStatusUpdated;
+            _discordService.VoiceChannelChanged += OnDiscordChannelChanged;
             _twitchService.EmoteOnlyStateChanged += OnTwitchEmoteOnlyChanged;
             _twitchService.SubOnlyStateChanged += OnTwitchSubOnlyChanged;
             _twitchService.SlowModeStateChanged += OnTwitchSlowModeChanged;
+            _twitchService.FollowersOnlyStateChanged += OnTwitchFollowersOnlyChanged;
+            _twitchService.RaidStarted += OnRaidStarted;
+            _twitchService.RaidCancelled += OnRaidCancelled;
+            _twitchService.CommercialStarted += OnTwitchAdStarted;
+            _kickService.AdStarted += ShowCountdowns;
             _kickService.SlowModeStateChanged += OnKickSlowModeChanged;
             _kickService.EmoteOnlyStateChanged += OnKickEmoteOnlyChanged;
             _kickService.SubOnlyStateChanged += OnKickSubOnlyChanged;

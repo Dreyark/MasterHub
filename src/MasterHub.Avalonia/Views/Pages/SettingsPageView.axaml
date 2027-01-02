@@ -101,6 +101,8 @@
             <!-- Karta 7: Integracja z Kick -->
             <pages:KickSettingsCardView />
 
+            <pages:YouTubeSettingsCardView DataContext="{Binding YouTube}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
             <!-- Karta 8: Integracja z JetKVM (Zdalne zasilanie serwera ATX) -->
             <pages:JetKvmSettingsCardView />
 

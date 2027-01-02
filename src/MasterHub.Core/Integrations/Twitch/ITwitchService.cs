@@ -142,14 +142,14 @@ public interface ITwitchService : IAsyncDisposable, IDisposable
     string? LastRaidTargetChannel { get; }
 
     /// <summary>
-    /// Czy trwa oczekiwanie / odliczanie do raidu.
+    /// The raid that waits to go (to <see cref="LastRaidTargetChannel"/>); <c>null</c> when none does.
     /// </summary>
-    bool IsRaidPending { get; }
+    StreamCountdown? Raid { get; }
 
     /// <summary>
-    /// Długość ostatnio uruchomionego bloku reklamowego w sekundach.
+    /// The ad break started from here, while it runs; <c>null</c> otherwise.
     /// </summary>
-    int LastCommercialLengthSeconds { get; }
+    StreamCountdown? Ad { get; }
 
     /// <summary>
     /// Zdarzenie wywoływane po pomyślnym (lub nieudanym) utworzeniu klipu z transmisji.
@@ -187,19 +187,36 @@ public interface ITwitchService : IAsyncDisposable, IDisposable
     Task<TwitchMarkerResult?> CreateStreamMarkerAsync(string? description = null, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Rozpoczyna raid do wskazanego kanału Twitch (Twitch Helix API lub IRC fallback).
+    /// Rozpoczyna raid do wskazanego kanału Twitch (Twitch Helix API).
     /// </summary>
     Task<TwitchRaidResult> StartRaidAsync(string targetChannel, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Anuluje trwający / oczekujący raid na inny kanał (Twitch Helix API lub IRC fallback).
+    /// Anuluje trwający / oczekujący raid na inny kanał (Twitch Helix API).
     /// </summary>
-    Task<bool> CancelRaidAsync(CancellationToken cancellationToken = default);
+    Task<MasterHub.Core.Actions.ActionResult> CancelRaidAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Uruchamia przerwę reklamową (Commercial) na kanale o zadanej długości w sekundach (30, 60, 90, 120, 150, 180).
     /// </summary>
     Task<TwitchCommercialResult> StartCommercialAsync(int lengthSeconds = 30, CancellationToken cancellationToken = default);
+
+    /// <summary>How many people watch a channel; <c>null</c> when Twitch did not say.</summary>
+    /// <param name="channel">The name of the channel; empty = the one MasterHub is connected to.</param>
+    Task<StreamAudience?> GetAudienceAsync(string channel, CancellationToken cancellationToken = default);
+
+    /// <summary>Whether only followers may write in the chat.</summary>
+    bool IsFollowersOnly { get; }
+
+    /// <summary>Raised when followers-only chat goes on or off.</summary>
+    event Action<bool>? FollowersOnlyStateChanged;
+
+    /// <summary>Switches followers-only chat.</summary>
+    /// <param name="minutes">How long somebody has to follow before they may write (0 to 129600, three months).</param>
+    Task<bool> ToggleFollowersOnlyAsync(int minutes = 0, CancellationToken cancellationToken = default);
+
+    /// <summary>Pushes the next planned ad back by five minutes.</summary>
+    Task<MasterHub.Core.Actions.ActionResult> SnoozeNextAdAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Switches Shield Mode. The new state, or <c>null</c> when Twitch refused (scope moderator:manage:shield_mode).</summary>
     Task<bool?> ToggleShieldModeAsync(CancellationToken cancellationToken = default) => Task.FromResult<bool?>(null);
@@ -214,19 +231,19 @@ public interface ITwitchService : IAsyncDisposable, IDisposable
 /// <summary>
 /// Wynik operacji tworzenia klipu Twitch.
 /// </summary>
-public record TwitchClipResult(bool Success, string? ClipId, string? EditUrl, string? ErrorMessage);
+public record TwitchClipResult(bool Success, string? ClipId, string? EditUrl, string? ErrorMessage) : MasterHub.Core.Actions.IActionAnswer;
 
 /// <summary>
 /// Wynik operacji tworzenia znacznika transmisji (Stream Marker) Twitch.
 /// </summary>
-public record TwitchMarkerResult(bool Success, string? MarkerId, int PositionSeconds, string? Description, string? ErrorMessage);
+public record TwitchMarkerResult(bool Success, string? MarkerId, int PositionSeconds, string? Description, string? ErrorMessage) : MasterHub.Core.Actions.IActionAnswer;
 
 /// <summary>
 /// Wynik operacji uruchomienia raidu Twitch.
 /// </summary>
-public record TwitchRaidResult(bool Success, string? TargetChannel, string? ErrorMessage);
+public record TwitchRaidResult(bool Success, string? TargetChannel, string? ErrorMessage) : MasterHub.Core.Actions.IActionAnswer;
 
 /// <summary>
 /// Wynik operacji uruchomienia bloku reklamowego (Commercial) Twitch.
 /// </summary>
-public record TwitchCommercialResult(bool Success, int LengthSeconds, int RetryAfterSeconds, string? ErrorMessage);
+public record TwitchCommercialResult(bool Success, int LengthSeconds, int RetryAfterSeconds, string? ErrorMessage) : MasterHub.Core.Actions.IActionAnswer;

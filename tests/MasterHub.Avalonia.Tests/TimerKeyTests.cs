@@ -17,7 +17,6 @@ using MasterHub.Core.Integrations.Teams;
 using MasterHub.Core.Integrations.Twitch;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Localization;
 using MasterHub.Core.Monitoring;
@@ -57,7 +56,7 @@ public sealed class TimerKeyTests : IDisposable
         var canvas = new CanvasViewModel(F<IMasterHubDeviceService>(), F<IKeyRenderer>(), F<IAnimatedKeyRenderer>(), F<ISystemControlService>(),
             F<IAudioService>(), F<IRazerService>(), F<IWootingService>(), F<ISystemMonitorService>(), F<INowPlayingService>(),
             F<IObsService>(), F<IDiscordService>(), F<ITeamsService>(), F<ITwitchService>(), F<IKickService>(), F<IJetKvmService>(),
-            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IYouTubeService>(), F<IStreamlabsService>(), profiles,
+            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IStreamlabsService>(), profiles,
             timers: timers, statusLights: lights);
         canvas.ApplyProfile(profiles.GetActiveProfile());
         return (canvas, timers, profiles);
@@ -425,5 +424,66 @@ public sealed class TimerKeyTests : IDisposable
         canvas.Dispose();
 
         Assert.False(canvas.IsTimerTickRunning);
+    }
+
+    [AvaloniaFact]
+    public void TheClockFace_StandsInPlaceOfTheTitle_AndIsOffUnlessAskedFor()
+    {
+        var (canvas, _, profiles) = Create();
+        var key = Timer(canvas, 0, DeckActionType.TimerCountdown, 60);
+        canvas.RunGesture(0, KeyGesture.Press);
+        Advance(15);
+        canvas.OnTimerTick();
+        Assert.Null(key.TimerClock);
+        byte[] before = key.RenderedJpegBytes!;
+
+        key.TimerEditor.ShowClock = true;
+        Assert.Equal(0.75, key.TimerClock!.Value, 3);
+        Assert.NotEqual(before, key.RenderedJpegBytes);
+        canvas.AddNewPage();   // saves the profile
+        Assert.True(profiles.GetActiveProfile().Keys.Single(k => k.Index == 0).Timer!.ShowClock);
+
+        Advance(60);
+        canvas.OnTimerTick();
+        Assert.Null(key.TimerClock);   // it ran out: the title says so
+    }
+
+    [AvaloniaFact]
+    public void TheDial_ShowsARunningTimer_AndGetsItsColourBack()
+    {
+        var now = TimeSpan.Zero;
+        using var rig = new DeckRig(timers: new TimerService(() => now));
+        rig.Deck.Values["IsDialConnected"] = true;
+        rig.Pick(rig.Save("Tea", new[] { new KeyAssignmentModel { Action = DeckActionType.TimerCountdown, Timer = new TimerSettings { TotalSeconds = 60, BlinkOnExpiry = false } } }));
+        List<string> Sent() { var log = rig.Deck.Log("SetDialImage", "SetDialColor").Select(c => c[..c.IndexOf('(')]).ToList(); rig.Deck.Clear(); return log; }
+
+        Sent();
+        rig.Canvas.RunTimerCommand(rig.Key(0), TimerCommand.StartPause);
+        Assert.Empty(Sent());   // not asked for
+
+        rig.Canvas.Dial.ShowTimers = true;
+        Assert.Equal(new[] { "SetDialImage" }, Sent());
+        rig.Canvas.OnTimerTick();
+        Assert.Empty(Sent());   // the same second: nothing to draw
+        now += TimeSpan.FromSeconds(1);
+        rig.Canvas.OnTimerTick();
+        Assert.Equal(new[] { "SetDialImage" }, Sent());
+
+        rig.Canvas.Dial.ColorHex = "#112233";   // a new colour does not wipe the clock
+        Assert.DoesNotContain("SetDialColor", Sent());
+
+        rig.Canvas.RunTimerCommand(rig.Key(0), TimerCommand.StartPause);
+        Assert.Equal(new[] { "SetDialColor" }, Sent());
+
+        rig.Canvas.RunTimerCommand(rig.Key(0), TimerCommand.StartPause);
+        Sent();
+        now += TimeSpan.FromMinutes(2);
+        rig.Canvas.OnTimerTick();
+        Assert.Equal(new[] { "SetDialColor" }, Sent());   // it ran out
+
+        rig.Deck.Values["IsDialConnected"] = false;
+        rig.Canvas.RunTimerCommand(rig.Key(0), TimerCommand.StartPause);
+        rig.Canvas.RunTimerCommand(rig.Key(0), TimerCommand.StartPause);
+        Assert.DoesNotContain("SetDialImage", Sent());
     }
 }

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MasterHub.Avalonia.ViewModels"
+             xmlns:ctl="using:MasterHub.Avalonia.Views.Controls"
              xmlns:loc="using:MasterHub.Avalonia.Localization"
              x:Class="MasterHub.Avalonia.Views.Inspector.RollerInspectorView"
              x:DataType="vm:RollerItemViewModel">
@@ -41,10 +42,10 @@
                 <TextBlock Text="{Binding ActionDisplayName}" FontWeight="SemiBold" FontSize="11.5"
                            Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" />
             </Border>
-            <!-- Źródło w mikserze OBS / Streamlabs -->
+            <!-- Źródło w mikserze OBS / Streamlabs albo urządzenie Home Assistant -->
             <StackPanel Spacing="3" IsVisible="{Binding IsSourceAction}">
-                <TextBlock Text="{loc:Loc Slider_SourceName}" Classes="caption" />
-                <TextBox Text="{Binding Parameter, Mode=TwoWay}" PlaceholderText="{loc:Loc Slider_SourceNameHint}" />
+                <TextBlock Text="{Binding SourceNameLabel}" Classes="caption" />
+                <ctl:NameFieldView Text="{Binding Parameter, Mode=TwoWay}" Hint="{Binding SourceNameHint}" Kind="{Binding AssignedAction, Converter={x:Static ctl:NameFieldView.KindOf}}" />
             </StackPanel>
         </StackPanel>
 

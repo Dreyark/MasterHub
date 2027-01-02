@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MasterHub.Avalonia.ViewModels"
+             xmlns:ctl="using:MasterHub.Avalonia.Views.Controls"
              xmlns:loc="using:MasterHub.Avalonia.Localization"
              x:Class="MasterHub.Avalonia.Views.Inspector.SliderInspectorView"
              x:DataType="vm:SliderItemViewModel">
@@ -31,7 +32,7 @@
         <!-- Nazwa źródła w mikserze OBS / Streamlabs albo encja światła -->
         <StackPanel Spacing="4" IsVisible="{Binding NeedsTargetName}">
             <TextBlock Text="{Binding TargetNameLabel}" Classes="caption" />
-            <TextBox Text="{Binding TargetName, Mode=TwoWay}" PlaceholderText="{Binding TargetNameHint}" />
+            <ctl:NameFieldView Text="{Binding TargetName, Mode=TwoWay}" Hint="{Binding TargetNameHint}" Kind="{Binding TargetType, Converter={x:Static ctl:NameFieldView.KindOf}}" />
         </StackPanel>
 
         <!-- Poziom suwaka (Odczyt fizyczny ze sprzętu) -->

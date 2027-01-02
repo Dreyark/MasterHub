@@ -55,18 +55,22 @@ public partial class KeyItemViewModel
             var parameter = AudioSwitch;
             if (!parameter.IsComplete) return "";
             var devices = GetService<IAudioDeviceService>()?.GetAllDevices();
-            if (devices == null) return "";
-
-            var loc = LocalizationService.Instance;
-            return AudioSwitchPlanner.Plan(devices, parameter).Problem switch
-            {
-                AudioSwitchProblem.FirstMissing => loc.GetString("AudioSwitch_FirstMissing", "The first device is not connected."),
-                AudioSwitchProblem.SecondMissing => loc.GetString("AudioSwitch_SecondMissing", "The second device is not connected."),
-                AudioSwitchProblem.BothMissing => loc.GetString("AudioSwitch_BothMissing", "Neither device is connected."),
-                AudioSwitchProblem.SameDevice => loc.GetString("AudioSwitch_SameDevice", "Both slots hold the same device."),
-                _ => ""
-            };
+            return devices == null ? "" : AudioSwitchProblemOf(AudioSwitchPlanner.Plan(devices, parameter).Problem);
         }
+    }
+
+    internal static string AudioSwitchProblemOf(AudioSwitchProblem problem)
+    {
+        var loc = LocalizationService.Instance;
+        return problem switch
+        {
+            AudioSwitchProblem.NotConfigured => loc.GetString("Sub_AudioSwitchSetup", "Pick two devices"),
+            AudioSwitchProblem.FirstMissing => loc.GetString("AudioSwitch_FirstMissing", "The first device is not connected."),
+            AudioSwitchProblem.SecondMissing => loc.GetString("AudioSwitch_SecondMissing", "The second device is not connected."),
+            AudioSwitchProblem.BothMissing => loc.GetString("AudioSwitch_BothMissing", "Neither device is connected."),
+            AudioSwitchProblem.SameDevice => loc.GetString("AudioSwitch_SameDevice", "Both slots hold the same device."),
+            _ => ""
+        };
     }
 
     public bool HasAudioSwitchProblem => AudioSwitchProblemText.Length > 0;
@@ -98,12 +102,12 @@ public partial class KeyItemViewModel
     private void ChangeAudioSwitch(System.Func<AudioSwitchParameter, AudioSwitchParameter> change)
     {
         string oldTitle = AudioSwitchTitle();
-        string oldSubtitle = AudioSwitchSubtitle();
+        bool automatic = IsAutomaticAudioSubtitle(CustomSubtitle);
 
         ActionParameter = change(AudioSwitch).Format();
 
         if (CustomTitle == oldTitle) CustomTitle = AudioSwitchTitle();
-        if (CustomSubtitle == oldSubtitle) CustomSubtitle = AudioSwitchSubtitle();
+        if (automatic) CustomSubtitle = AudioSwitchSubtitle();
     }
 
     /// <summary>Title of the key: what kind of device it switches.</summary>
@@ -111,13 +115,20 @@ public partial class KeyItemViewModel
         AudioSwitch.Capture ? "Deck_AudioInput" : "Deck_AudioOutput", AudioSwitch.Capture ? "INPUT" : "OUTPUT");
 
     /// <summary>Subtitle of the key: both device names, the active one first (shown from the toggle state).</summary>
-    private string AudioSwitchSubtitle()
+    private string AudioSwitchSubtitle() => AudioSwitchSubtitle(IsActiveToggleState);
+
+    private bool IsAutomaticAudioSubtitle(string text) => text == AudioSwitchSubtitle(true) || text == AudioSwitchSubtitle(false);
+
+    /// <summary>The subtitle on the key: the user's own, or the two devices in the order that holds now (the saved text has the order of the day it was made).</summary>
+    private string ShownSubtitle => IsAudioSwitchAction && IsAutomaticAudioSubtitle(CustomSubtitle) ? AudioSwitchSubtitle() : CustomSubtitle;
+
+    private string AudioSwitchSubtitle(bool firstActive)
     {
         var p = AudioSwitch;
         if (!p.IsComplete) return LocalizationService.Instance.GetString("Sub_AudioSwitchSetup", "Pick two devices");
 
         static string Short(string name) { string n = AudioDeviceNames.Normalize(name); return n.Length > 11 ? n[..10] + "…" : n; }
-        return IsActiveToggleState ? $"{Short(p.A.Name)} ⇄ {Short(p.B.Name)}" : $"{Short(p.B.Name)} ⇄ {Short(p.A.Name)}";
+        return firstActive ? $"{Short(p.A.Name)} ⇄ {Short(p.B.Name)}" : $"{Short(p.B.Name)} ⇄ {Short(p.A.Name)}";
     }
 
     /// <summary>Called when the action or its parameter changed so the inspector section and the key texts refresh.</summary>

@@ -283,8 +283,6 @@ public partial class KeyItemViewModel : ObservableObject, IDisposable
     {
         global::Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            OnPropertyChanged(nameof(AvailableHomeAssistantEntities));
-            OnPropertyChanged(nameof(SelectedHomeAssistantEntity));
             OnPropertyChanged(nameof(DisplayTitle));
             OnPropertyChanged(nameof(DisplaySubtitle));
         });

@@ -8,11 +8,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using MasterHub.Core.Api;
 using MasterHub.Core.Api.Client;
+using MasterHub.Core.SystemControl;
 
 namespace MasterHub.Cli;
 
 /// <summary>
-/// The command line of MasterHub (T-24): <c>status</c>, <c>profiles</c>, <c>profile</c>, <c>key</c>, <c>lights</c>, <c>doctor</c>. It only talks to the
+/// The command line of MasterHub (T-24): <c>status</c>, <c>profiles</c>, <c>profile</c>, <c>key</c>, <c>scene</c>, <c>lights</c>, <c>doctor</c>. It only talks to the
 /// running app over its local API; it never touches the deck or the profile files itself. Everything it prints goes to the writers it is
 /// given, and it returns the exit code (0 = it worked, 1 = it did not, with the reason on the error writer), so tests run it in-process.
 /// </summary>
@@ -25,8 +26,8 @@ public sealed partial class CliRunner
     private static readonly HashSet<string> JsonFlag = new(StringComparer.OrdinalIgnoreCase) { "json" };
 
     private static readonly HashSet<string> KeyValueOptions = new(StringComparer.OrdinalIgnoreCase)
-        { "label", "subtitle", "color", "text-color", "action", "param", "page", "profile", "icon",
-          "style", "pattern", "frame", "badge", "badge-color", "motion" };
+        { "label", "subtitle", "color", "text-color", "action", "param", "page", "profile", "icon", "icon-color",
+          "style", "pattern", "frame", "badge", "badge-color", "motion", "effect" };
     private static readonly HashSet<string> KeyFlags = new(StringComparer.OrdinalIgnoreCase) { "clear" };
 
     [GeneratedRegex(@"^#[0-9a-fA-F]{6}$")]
@@ -36,14 +37,17 @@ public sealed partial class CliRunner
     private readonly TextReader _input;
     private readonly Func<ILocalApiClient> _connectAssistant;
     private readonly Func<IReadOnlyList<DoctorCheck>>? _localChecks;
+    private readonly Func<ILocalApiClient> _connectTestCopy;
 
     /// <param name="connect">Opens the connection to the app (reads its port and token). The default reads the files in <c>%APPDATA%\MasterHub</c>.</param>
     /// <param name="input">What <c>--claude-hook</c> reads (the hook's JSON). Default: the console input.</param>
     /// <param name="connectAssistant">How the MCP server opens its connection (it marks its requests as an assistant's). Tests give a fake.</param>
+    /// <param name="connectTestCopy">How the <c>virtual</c> commands reach the test copy. The default reads the files in its own data folder.</param>
     /// <param name="localChecks">The checks of this PC that <c>doctor</c> adds (T-29). <c>null</c> = only the checks of the running app.</param>
     public CliRunner(Func<ILocalApiClient>? connect = null, TextReader? input = null, Func<ILocalApiClient>? connectAssistant = null,
-        Func<IReadOnlyList<DoctorCheck>>? localChecks = null)
+        Func<IReadOnlyList<DoctorCheck>>? localChecks = null, Func<ILocalApiClient>? connectTestCopy = null)
     {
+        _connectTestCopy = connectTestCopy ?? (() => new LocalApiClient(ApiConnection.Read(AppFolder.For(testCopy: true))));
         _localChecks = localChecks;
         _connectAssistant = connectAssistant ?? ConnectAsAssistant;
         _input = input ?? Console.In;
@@ -84,11 +88,17 @@ public sealed partial class CliRunner
                 "profiles" => await ProfilesAsync(rest, output, error, ct),
                 "profile" => await ProfileAsync(rest, output, error, ct),
                 "key" => await KeyAsync(rest, output, error, ct),
+                "scene" => await SceneAsync(rest, output, error, ct),
+                "dial" => await DialAsync(rest, output, error, ct),
+                "live" => await LiveKeyAsync(rest, output, error, ct),
+                "timer" => await TimerAsync(rest, output, error, ct),
+                "when" => await WhenAsync(rest, output, error, ct),
                 "lights" => await LightsAsync(rest, output, error, ct),
                 "notify" => await NotifyAsync(rest, output, error, ct),
                 "status-set" => await StatusSetAsync(rest, output, error, ct),
                 "ask" => await AskAsync(rest, output, error, ct),
                 "app-state" => await AppStateAsync(rest, output, error, ct),
+                "virtual" => await VirtualAsync(rest, output, error, ct),
                 "doctor" => await DoctorAsync(rest, output, ct),
                 _ => Fail(error, $"Unknown command \"{args[0]}\". Run \"masterhub-cli help\".")
             };
@@ -200,13 +210,11 @@ public sealed partial class CliRunner
 
         if (args.Positionals.Count != 1 || !int.TryParse(args.Positionals[0], out int number) || number is < 1 or > ProfileValidator.KeyCount)
             return Fail(error, $"Usage: masterhub-cli key <1-{ProfileValidator.KeyCount}> [--label TEXT] [--subtitle TEXT] [--color #rrggbb] [--text-color #rrggbb] "
-                               + "[--style NAME] [--pattern NAME] [--frame #rrggbb|none] [--badge TEXT] [--badge-color #rrggbb] [--motion NAME] "
+                               + "[--icon lucide:NAME|emoji:CHARACTER|none] [--icon-color #rrggbb] "
+                               + "[--style NAME] [--pattern NAME] [--frame #rrggbb|none] [--badge TEXT] [--badge-color #rrggbb] [--motion NAME] [--effect NAME] "
                                + "[--action NAME [--param TEXT]] [--clear] [--page N] [--profile NAME]. Keys are numbered left to right, top to bottom.");
 
-        if (args.Has("icon"))
-            return Fail(error, "--icon is not available: a key's icon follows its action (use --action), or set a picture in the Studio.");
-
-        foreach (string colorOption in new[] { "color", "text-color" })
+        foreach (string colorOption in new[] { "color", "text-color", "icon-color" })
             if (args.Value(colorOption) is { } color && !ColorRegex().IsMatch(color))
                 return Fail(error, $"--{colorOption} must be a #rrggbb colour, not \"{color}\".");
 
@@ -226,28 +234,19 @@ public sealed partial class CliRunner
             Frame = args.Value("frame"),
             Badge = args.Value("badge"),
             BadgeColor = args.Value("badge-color"),
-            Motion = args.Value("motion")
+            Motion = args.Value("motion"),
+            Effect = args.Value("effect")
         };
-        bool styled = new[] { "style", "pattern", "frame", "badge", "badge-color", "motion" }.Any(args.Has);
-        bool any = args.Has("label") || args.Has("subtitle") || args.Has("color") || args.Has("text-color") || args.Has("action") || styled;
+        bool styled = new[] { "style", "pattern", "frame", "badge", "badge-color", "motion", "effect" }.Any(args.Has);
+        bool any = args.Has("label") || args.Has("subtitle") || args.Has("color") || args.Has("text-color") || args.Has("action") || args.Has("icon") || styled;
         if (clear && any) return Fail(error, "--clear cannot be combined with other changes.");
-        if (!clear && !any) return Fail(error, "Nothing to change: give --label, --subtitle, --color, --text-color, --style, --pattern, --frame, --badge, --motion, --action or --clear.");
+        if (!clear && !any) return Fail(error, "Nothing to change: give --label, --subtitle, --color, --text-color, --icon, --style, --pattern, --frame, --badge, --motion, --effect, --action or --clear.");
         if (args.Has("param") && !args.Has("action")) return Fail(error, "--param belongs to --action.");
+        if (args.Has("icon-color") && !args.Has("icon")) return Fail(error, "--icon-color belongs to --icon.");
 
         using var client = _connect();
-        var state = await client.GetStateAsync(ct);
-
-        ApiProfile? target;
-        if (args.Value("profile") is { } profileText)
-        {
-            target = ProfileResolver.Resolve(state.Profiles, profileText, out string? problem);
-            if (target == null) return Fail(error, problem ?? "Unknown profile.");
-        }
-        else
-        {
-            target = state.Profiles.FirstOrDefault(p => p.Id == state.ActiveProfileId);
-            if (target == null) return Fail(error, "No profile is active (a preview is on the deck). Name one with --profile.");
-        }
+        var target = await TargetProfileAsync(client, args, error, ct);
+        if (target == null) return Failed;
 
         var change = new ControlChange
         {
@@ -258,6 +257,8 @@ public sealed partial class CliRunner
             BackgroundColorHex = args.Value("color"),
             TextColorHex = args.Value("text-color"),
             Style = styled ? style : null,
+            Icon = args.Value("icon"),
+            IconColor = args.Value("icon-color"),
             Action = args.Value("action"),
             Parameter = args.Value("param"),
             Page = page
@@ -267,6 +268,18 @@ public sealed partial class CliRunner
         foreach (string warning in result.Warnings ?? new()) error.WriteLine("warning: " + warning);
         output.WriteLine($"Key {number}{(page is > 1 ? $" on page {page}" : "")} of \"{target.Name}\" {(clear ? "is empty now" : "was updated")}.");
         return Ok;
+    }
+
+    /// <summary>The profile named with <c>--profile</c>, or the one on the deck; <c>null</c> after the reason was printed.</summary>
+    private static async Task<ApiProfile?> TargetProfileAsync(ILocalApiClient client, CliArguments args, TextWriter error, CancellationToken ct)
+    {
+        var state = await client.GetStateAsync(ct);
+        string? problem = "No profile is active (a preview is on the deck). Name one with --profile.";
+        var target = args.Value("profile") is { } name
+            ? ProfileResolver.Resolve(state.Profiles, name, out problem)
+            : state.Profiles.FirstOrDefault(p => p.Id == state.ActiveProfileId);
+        if (target == null) Fail(error, problem ?? "Unknown profile.");
+        return target;
     }
 
     // ── lights ──────────────────────────────────────────────────────────────────────────────
@@ -324,23 +337,47 @@ public sealed partial class CliRunner
           masterhub-cli profile <name or id>             put a profile on the deck
           masterhub-cli key <1-15> [options]             change a key of the active profile
               --label TEXT  --subtitle TEXT  --color #rrggbb  --text-color #rrggbb
+              --icon lucide:NAME|emoji:CHARACTER|none  --icon-color #rrggbb
               --style flat|gradient|glass|outline  --pattern none|dots|stripes|grid|checks  --frame #rrggbb|none
-              --badge TEXT  --badge-color #rrggbb  --motion none|pulse|shine|glow
+              --badge TEXT  --badge-color #rrggbb  --motion none|pulse|shine|glow  --effect none|film|glitch|neon
               --action NAME [--param TEXT]   --clear   --page N   --profile NAME
+          masterhub-cli scene <aurora|rain|snow|fireflies|embers|waves|stars|off> [options]   a moving scene behind the keys
+              --color #rrggbb|none  --speed 25-400  --density 25-400  --ripples on|off  --lights on|off
+              --page N (without it: every page)  --profile NAME
           masterhub-cli lights <rainbow | color #rrggbb | profile | off>
+          masterhub-cli dial <image | clock | weather CITY | web URL | calendar URL | ha ENTITY | mouse-battery | twitch-viewers [CHANNEL] | kick-viewers [CHANNEL] | youtube-viewers [CHANNEL] | obs WHAT | pc PART> [options]   what the dial shows
+              WHAT: dropped-frames | bitrate | stream-time | record-time | fps | cpu | free-space
+              PART: cpu-load | cpu-temperature | gpu-load | gpu-temperature | memory-load | memory-used | download | upload
+                    disk-read | disk-write | drive-used | drive-free (both with --drive D:) | fps
+              --path JSONPATH  --refresh SECONDS  --before TEXT  --after TEXT  --decimals N  --max N  --warn N  --alert N
+              --worse higher|lower  --caption TEXT  --timers on|off  --color #rrggbb  --brightness 1-100  --profile NAME
+          masterhub-cli live <1-15> <weather CITY | web URL | calendar URL | ha ENTITY | mouse-battery | twitch-viewers [CHANNEL] | kick-viewers [CHANNEL] | youtube-viewers [CHANNEL] | obs WHAT | pc PART> [options]   a live value on a key
+              --label TEXT  --color #rrggbb  --page N, and the options of "dial" about the value (without --max and --caption)
+          masterhub-cli timer <1-15> <countdown LENGTH | pomodoro | stopwatch> [options]   a timer on a key; LENGTH: minutes, M:SS or H:MM:SS
+              --work MIN  --break MIN  --long-break MIN  --rounds N  --auto on|off  --blink on|off  --ring on|off  --clock on|off
+              --label TEXT  --color #rrggbb  --page N  --profile NAME
+          masterhub-cli when <1-15> <condition> [options]   how a key looks while something holds (one rule; it replaces the ones before)
+              cpu N | ram N | gpu N | cpu-temp N | gpu-temp N | music | mic-muted | speakers-muted | app NAME | time HH:MM-HH:MM
+              waiting | working | done | error | off
+              --color #rrggbb  --text-color #rrggbb  --label TEXT  --subtitle TEXT  --page N  --profile NAME
           masterhub-cli notify TEXT [--title T] [--color #rrggbb] [--seconds N]   a message on the dial
           masterhub-cli status-set TEXT [--title T] [--color #rrggbb]  |  --clear  one that stays
           masterhub-cli ask QUESTION ANSWER... [--timeout N] [--color #rrggbb]     answered on the keys; prints the answer
           masterhub-cli app-state SOURCE STATE [--id ID] [--label T] [--text T] [--value V]  |  SOURCE --clear
                                                          what a script is doing: waiting, working, done, error, idle, offline
           masterhub-cli doctor                           check that the app answers and what this PC offers it
+          masterhub-cli virtual <what>                   the virtual deck of the test copy (MasterHub started with --test-copy)
+              status [--json]   screen FILE.png           what it shows and how it lies
+              press CONTROL [--ms N]   turn CONTROL STEPS [--fast]   slide 1-5 0-100
+              off MODULE   on MODULE   upright   flat     CONTROL: 1-15, knob1-knob3, roller1, roller2, dial
+          masterhub-cli --test-copy <command>            any other command, for the test copy instead of the app in use
           masterhub-cli --version
           masterhub-cli --mcp                            MCP server for AI assistants (stdio); MASTERHUB_MCP_MORE_POWER=1 lifts two limits
           masterhub-cli --mcp-deck                       the same with only the tools that talk to the deck (notify, ask, status)
           masterhub-cli --claude-hook                    for Claude Code hooks (reads the hook JSON on its input, prints nothing)
 
         Keys are numbered left to right, top to bottom (1 = top left). A key without --action keeps what it does and only
-        changes how it looks. Lights stay until another profile is applied or "lights profile".
+        changes how it looks. "scene" without a name changes the scene that is there. Lights stay until another profile is applied or "lights profile".
         Exit code: 0 = done, 1 = not done (the reason is printed). The app must be running; the CLI never touches the deck itself.
 
         """;

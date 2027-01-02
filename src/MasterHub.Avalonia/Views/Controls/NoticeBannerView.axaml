@@ -16,7 +16,11 @@
                         <Border Grid.Column="0" Width="4" CornerRadius="2" Margin="0,0,10,0" Background="{StaticResource AccentWarningBrush}" IsVisible="{Binding IsError}" />
                         <Border Grid.Column="0" Width="4" CornerRadius="2" Margin="0,0,10,0" Background="{StaticResource AccentCautionBrush}" IsVisible="{Binding IsWarning}" />
                         <Border Grid.Column="0" Width="4" CornerRadius="2" Margin="0,0,10,0" Background="{StaticResource AccentPrimaryBrush}" IsVisible="{Binding IsInfo}" />
-                        <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Text}" FontSize="12" TextWrapping="Wrap" />
+                            <Button Classes="actionBtn" Content="{Binding Button.Label, FallbackValue=''}" Command="{Binding PressCommand}"
+                                    IsVisible="{Binding HasButton}" HorizontalAlignment="Left" />
+                        </StackPanel>
                         <Button Grid.Column="2" Classes="glyphBtn" Content="✕" Margin="8,0,0,0" VerticalAlignment="Top"
                                 Tag="{Binding Id}" Click="OnDismissClick" ToolTip.Tip="{loc:Loc Check_Close}" />
                     </Grid>

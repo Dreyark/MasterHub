@@ -13,11 +13,49 @@ public partial class CanvasViewModel
 {
     private readonly ILiveValueService? _liveValues;
 
-    /// <summary>Only the live-value keys of the view that is on the deck are fetched (the page the user left stops being polled).</summary>
+    /// <summary>Only the live values of the view that is on the deck, and the one on the dial, are fetched (the page the user left stops being polled).</summary>
     private void UpdateLiveValueDemand()
     {
         if (_liveValues == null) return;
-        _liveValues.SetDemand(Keys.Where(k => k.AssignedAction == DeckActionType.LiveValue).Select(k => k.LiveSettings).ToList());
+        var shown = Keys.Select(LiveSourceOf).OfType<LiveValueSettings>().ToList();
+        if (DialShowsLiveValue) shown.Add(Dial.ShownLiveSettings);
+        _liveValues.SetDemand(shown);
+    }
+
+    /// <summary>What a key fetches: its live value, or the viewers of its YouTube channel. <c>null</c> for every other key.</summary>
+    private static LiveValueSettings? LiveSourceOf(KeyItemViewModel key) => key.AssignedAction switch
+    {
+        DeckActionType.LiveValue => key.LiveSettings,
+        DeckActionType.YouTubeLiveViewers => new LiveValueSettings { Kind = LiveValueSourceKind.YouTubeViewers, Channel = key.ActionParameter ?? "" },
+        _ => null
+    };
+
+    private void ApplyViewers(KeyItemViewModel key)
+    {
+        if (_liveValues == null) return;
+        var reading = _liveValues.GetReading(LiveSourceOf(key)!);
+        key.LiveValueText = reading.State switch
+        {
+            LiveReadingState.Ok => reading.Numeric is { } viewers ? FormatViewerCount((int)viewers) : "OFFLINE",
+            LiveReadingState.Loading => null,   // the key says which channel it is for
+            _ => "–"
+        };
+    }
+
+    private static string FormatViewerCount(int count)
+    {
+        if (count >= 1_000_000) return $"{count / 1_000_000.0:0.#}M";
+        if (count >= 1_000) return $"{count / 1_000.0:0.#}K";
+        return count.ToString();
+    }
+
+    /// <summary>A press on the viewers key asks at once; false when YouTube gave no answer.</summary>
+    private async Task<bool> RefreshViewersAsync(KeyItemViewModel key)
+    {
+        if (_liveValues == null) return false;
+        var source = LiveSourceOf(key)!;
+        await _liveValues.RefreshNowAsync(source);
+        return _liveValues.GetReading(source).State == LiveReadingState.Ok;
     }
 
     /// <summary>Puts the current reading of a live-value key on the key (text, severity colour).</summary>
@@ -62,7 +100,7 @@ public partial class CanvasViewModel
         if (_disposed) return;
 
         var blinking = Keys.Where(k => k.AssignedAction == DeckActionType.LiveValue && k.LiveBlink).ToList();
-        if (blinking.Count == 0)
+        if (blinking.Count == 0 && !DialBlinks)
         {
             _liveBlinkTimer?.Stop();
             _liveBlinkOn = false;
@@ -75,6 +113,7 @@ public partial class CanvasViewModel
             key.LiveBlinkOn = _liveBlinkOn;
             if (!_deviceService.IsStandby) RenderKeyVisual(key, sendToHardware: true);
         }
+        if (DialBlinks) RefreshDialFace();
     }
 
     private void DisposeLiveBlink()
@@ -87,11 +126,12 @@ public partial class CanvasViewModel
     {
         global::Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            foreach (var key in Keys.Where(k => k.AssignedAction == DeckActionType.LiveValue && k.LiveSettings.SourceId() == sourceId))
+            foreach (var key in Keys.Where(k => LiveSourceOf(k)?.SourceId() == sourceId))
             {
-                ApplyLiveReading(key);
+                UpdateKeyMonitoringValue(key);
                 RenderKeyVisual(key, sendToHardware: true);
             }
+            if (DialShowsLiveValue && Dial.ShownLiveSettings.SourceId() == sourceId) RefreshDialFace();
         });
     }
 
@@ -117,6 +157,7 @@ public partial class CanvasViewModel
             service.ApproveCommand(settings.Command);
         }
 
+        if (settings.Kind == LiveValueSourceKind.Obs) await EnsureObsConnectedAsync();   // like every other key for OBS
         await service.RefreshNowAsync(settings);
     }
 

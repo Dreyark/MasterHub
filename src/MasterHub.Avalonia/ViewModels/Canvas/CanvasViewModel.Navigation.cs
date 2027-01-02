@@ -19,7 +19,6 @@ using MasterHub.Core.Integrations.Spotify;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
 using MasterHub.Core.Integrations.Twitch;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Models;
 using MasterHub.Core.Monitoring;
@@ -187,7 +186,7 @@ public partial class CanvasViewModel
         EnsurePagesInitialized(prof);
 
         int newIdx = prof.Pages.Count;
-        var newPage = KeyPageModel.Create(newIdx, $"Strona {newIdx + 1}");
+        var newPage = KeyPageModel.Create(newIdx, DefaultNames.Page(newIdx + 1));
         prof.Pages.Add(newPage);
         _profileService.SaveProfile(prof);
 
@@ -210,10 +209,7 @@ public partial class CanvasViewModel
         for (int i = 0; i < prof.Pages.Count; i++)
         {
             prof.Pages[i].PageIndex = i;
-            if (prof.Pages[i].Name.StartsWith("Strona "))
-            {
-                prof.Pages[i].Name = $"Strona {i + 1}";
-            }
+            prof.Pages[i].Name = DefaultNames.Renumbered(prof.Pages[i].Name, i + 1);
         }
 
         CurrentPageIndex = Math.Clamp(toRemove > 0 ? toRemove - 1 : 0, 0, prof.Pages.Count - 1);
@@ -419,7 +415,7 @@ public partial class CanvasViewModel
                 new KeyPageModel
                 {
                     PageIndex = 0,
-                    Name = "Strona 1",
+                    Name = DefaultNames.Page(1),
                     Keys = new List<KeyAssignmentModel>(prof.Keys)
                 }
             };
@@ -436,7 +432,7 @@ public partial class CanvasViewModel
             {
                 Index = 0,
                 Action = DeckActionType.GoBack,
-                CustomTitle = "POWRÓT",
+                CustomTitle = DefaultNames.BackTitle,
                 BackgroundColorHex = "#1E293B",
                 TextColorHex = "#FFFFFF"
             });

@@ -5,6 +5,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Drawn by MasterHub.Core.Rendering.AppIcon -->
+    <ApplicationIcon>MasterHub.ico</ApplicationIcon>
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <!-- Mały stos (~50 MB): blokujący GC trwa kilka ms, a nie utrzymujemy dodatkowego wątku GC w tle. -->
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>

@@ -28,6 +28,7 @@ public static class HardwareWatchdog
     /// </summary>
     public static void Initialize()
     {
+        if (TestCopy.IsOn) return;   // the guard process turns the real deck dark and restarts the app
         if (Interlocked.Exchange(ref s_initialized, 1) != 0) return;
 
         try
@@ -45,7 +46,7 @@ public static class HardwareWatchdog
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[HardwareWatchdog] Błąd inicjalizacji: {ex.Message}");
+            Debug.WriteLine($"[HardwareWatchdog] Start failed: {ex.Message}");
         }
     }
 

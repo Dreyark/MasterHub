@@ -70,6 +70,11 @@ public interface IObsService : IAsyncDisposable, IDisposable
     /// </summary>
     event Action<bool>? RecordStateChanged;
 
+    /// <summary>The recording runs but is paused; <see cref="IsRecording"/> stays true meanwhile.</summary>
+    bool IsRecordPaused { get; }
+
+    event Action<bool>? RecordPauseChanged;
+
     /// <summary>
     /// Zdarzenie wywoływane przy zmianie stanu wirtualnej kamery (true = włączona, false = wyłączona).
     /// </summary>

@@ -110,6 +110,12 @@ public interface IStreamlabsService : IDisposable, IAsyncDisposable
     Task<bool> ToggleSourceAsync(string name, CancellationToken cancellationToken = default);
     Task<bool> ToggleMuteAsync(string name, CancellationToken cancellationToken = default);
 
+    /// <summary>The names in the mixer; <c>null</c> when Streamlabs did not answer.</summary>
+    Task<IReadOnlyList<string>?> GetAudioSourceNamesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>What lies in the scenes; <c>null</c> when Streamlabs did not answer.</summary>
+    Task<IReadOnlyList<(string Source, string Scene)>?> GetSceneSourcesAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Puts the mixer's fader of an audio source at 0–100 %.</summary>
     Task<bool> SetVolumeAsync(string name, int percent, CancellationToken cancellationToken = default);
 

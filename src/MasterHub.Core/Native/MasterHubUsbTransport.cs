@@ -15,7 +15,7 @@ namespace MasterHub.Core.Native;
 /// Managed wrapper around a Win32 USB HID device handle for Cooler Master MasterHub hardware modules.
 /// Provides non-blocking asynchronous input reading and robust feature/output report transmission.
 /// </summary>
-public sealed class MasterHubDeviceHandle : IDisposable
+public sealed partial class MasterHubDeviceHandle : IDisposable
 {
     private const uint ERROR_IO_PENDING = 997;
     private const uint ERROR_OPERATION_ABORTED = 995;
@@ -253,6 +253,9 @@ public sealed class MasterHubDeviceHandle : IDisposable
     /// <summary>Tests: takes the feature reports instead of the device (a pipe that stands in for a module has none).</summary>
     internal Func<byte[], int>? FeatureSink { get; set; }
 
+    /// <summary>Tests: answers the feature reads instead of the device (fills the report, returns the result). The guard above it still decides.</summary>
+    internal Func<byte[], int>? FeatureSource { get; set; }
+
     public int ReadInputReport(byte[] buffer, int timeoutMs = 0) => ReadInputReport(buffer, timeoutMs, out _);
 
     /// <summary>
@@ -409,10 +412,12 @@ public sealed class MasterHubDeviceHandle : IDisposable
             // Reading a feature report from keys/dial in hardware mode wedges the module until its power is cycled.
             if (Interlocked.Exchange(ref _guardLogged, 1) == 0)
             {
-                Debug.WriteLine($"[SECURITY] Odmowa odczytu Feature Report z modułu 0x{_productId:X4} poza trybem Software (ryzyko zawieszenia firmware).");
+                Debug.WriteLine($"[SECURITY] Refused to read a feature report from module 0x{_productId:X4} outside software mode (it can hang the firmware).");
             }
             return _state.IsReleased ? ResultReleased : ResultReadRefused;
         }
+
+        if (FeatureSource != null) return FeatureSource(report);
 
         lock (_writeLock)
         {
@@ -505,6 +510,7 @@ public sealed class MasterHubDeviceHandle : IDisposable
     private int SendPicture(byte opcode, byte tag, byte[] jpegBuf, int bufLen)
     {
         int total = Math.Min(jpegBuf.Length, bufLen);
+        if (_overlapPictures) return SendPictureOverlapped(opcode, tag, jpegBuf, total);
         int remaining = total;
         ushort chunkIndex = 0;
         byte[] report = ReportBuilders.NewPictureReport(opcode, tag);
@@ -765,6 +771,7 @@ public static class MasterHubUsbTransport
 
     public static MasterHubDeviceHandle? ConnectDevice(ushort vid, ushort pid, string? serialNumber = null)
     {
+        if (TestCopy.IsOn) return null;   // the real deck belongs to the app in use
         Guid hidGuid = GUID_DEVINTERFACE_HID;
         IntPtr hDevInfo = SetupDiGetClassDevs(ref hidGuid, IntPtr.Zero, IntPtr.Zero, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
         if (hDevInfo == IntPtr.Zero || hDevInfo == (IntPtr)(-1)) return null;
@@ -850,6 +857,7 @@ public static class MasterHubUsbTransport
     public static List<DeviceInfo> ScanDevices()
     {
         var list = new List<DeviceInfo>();
+        if (TestCopy.IsOn) return list;   // opens every module to ask for its number
         Guid hidGuid = GUID_DEVINTERFACE_HID;
         IntPtr hDevInfo = SetupDiGetClassDevs(ref hidGuid, IntPtr.Zero, IntPtr.Zero, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
         if (hDevInfo == IntPtr.Zero || hDevInfo == (IntPtr)(-1)) return list;
@@ -907,36 +915,36 @@ public static class MasterHubUsbTransport
                         {
                             case 0x01FE:
                                 info.ModuleType = MasterHubModuleType.KeyDeck15;
-                                info.Name = "MasterHub Key Deck (15 Klawiszy LCD)";
+                                info.Name = "MasterHub Key Deck (15 LCD keys)";
                                 break;
                             case 0x0200:
                                 info.ModuleType = MasterHubModuleType.Fader5;
-                                info.Name = "MasterHub Fader (5 Suwaków)";
+                                info.Name = "MasterHub Fader (5 faders)";
                                 break;
                             case 0x0204:
                                 info.ModuleType = MasterHubModuleType.RollerDial;
-                                info.Name = "MasterHub Roller (2 Rolki / Pokrętła)";
+                                info.Name = "MasterHub Roller (2 rollers)";
                                 break;
                             case 0x01F6:
                                 info.ModuleType = MasterHubModuleType.BaseStation;
-                                info.Name = "MasterHub Base (Stacja Bazowa)";
+                                info.Name = "MasterHub Base (base station)";
                                 break;
                             case 0x0202:
                                 info.ModuleType = MasterHubModuleType.Knob3;
-                                info.Name = "MasterHub 3 Knobs (3 Pokrętła Enkodery)";
+                                info.Name = "MasterHub 3 Knobs (3 encoder knobs)";
                                 break;
                             case 0x0206:
                                 info.ModuleType = MasterHubModuleType.DialDisplay;
-                                info.Name = "MasterHub Dial (Pokrętło z Ekranem IPS 240x240)";
+                                info.Name = "MasterHub Dial (knob with a 240x240 IPS screen)";
                                 break;
                             case 0x131E:
                             case 0x1312:
                                 info.ModuleType = MasterHubModuleType.ScreenDisplay;
-                                info.Name = "MasterHub Display (Ekran IPS)";
+                                info.Name = "MasterHub Display (IPS screen)";
                                 break;
                             default:
                                 info.ModuleType = MasterHubModuleType.Unknown;
-                                info.Name = $"MasterHub Urządzenie (PID 0x{attr.ProductID:X4})";
+                                info.Name = $"MasterHub device (PID 0x{attr.ProductID:X4})";
                                 break;
                         }
 

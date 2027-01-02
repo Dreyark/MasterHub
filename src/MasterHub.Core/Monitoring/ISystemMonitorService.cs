@@ -85,6 +85,9 @@ public interface ISystemMonitorService : IDisposable
     /// <summary>Rzeczywista temperatura procesora CPU w stopniach Celsjusza (°C).</summary>
     float CpuTemperatureCelsius { get; }
 
+    /// <summary>False while <see cref="CpuTemperatureCelsius"/> is only an estimate, because no sensor of the processor can be read.</summary>
+    bool CpuTemperatureIsMeasured { get; }
+
     /// <summary>Rzeczywista temperatura wybranej karty graficznej GPU w stopniach Celsjusza (°C).</summary>
     float GpuTemperatureCelsius { get; }
 
@@ -123,6 +126,9 @@ public interface ISystemMonitorService : IDisposable
 
     /// <summary>Rzeczywista liczba klatek na sekundę (FPS) dla aktywnej gry 3D (0 na pulpicie).</summary>
     float CurrentFps { get; }
+
+    /// <summary>False while <see cref="CurrentFps"/> is only the refresh rate of the screen, because nothing counts the frames of the game.</summary>
+    bool FpsIsMeasured { get; }
 
     /// <summary>Zdarzenie wywoływane po zaktualizowaniu metryk systemowych.</summary>
     event Action? MetricsUpdated;

@@ -1,6 +1,6 @@
 # Privacy
 
-MasterHub has no account, no analytics and no crash reporting. Your profiles, usage data and settings live in `%APPDATA%\MasterHub` on your PC and are not uploaded anywhere.
+MasterHub has no account, no analytics and no crash reporting. Your profiles, usage data and settings live in `%APPDATA%\MasterHub` on your PC and are not uploaded anywhere. The test copy (`--test-copy`) keeps its own in `%APPDATA%\MasterHub Test`.
 
 ## Outbound connections
 
@@ -10,12 +10,12 @@ The app only contacts a service when you use the feature that needs it.
 | :-- | :-- | :-- |
 | `openactionapi.github.io` | Stream Deck plugin index and plugin icons (the public OpenAction plugin registry; nothing about you is sent) | You open the plugin store |
 | `api.github.com`, `github.com`, `*.githubusercontent.com` | Plugin release downloads from the repository the index points to | You install a plugin |
-| `api.open-meteo.com`, `geocoding-api.open-meteo.com` | Weather live value (the city name you typed is sent) | A key shows the weather |
+| `api.open-meteo.com`, `geocoding-api.open-meteo.com` | Weather live value (the city name you typed is sent) | A key or the dial shows the weather |
 | `api.spotify.com`, `accounts.spotify.com` | Spotify control | You connected Spotify |
 | `discord.com` | Discord control | You connected Discord |
-| `api.twitch.tv`, `id.twitch.tv`, `clips.twitch.tv` | Twitch control, signing in and renewing the sign-in | You connected Twitch or pressed Sign in |
-| `api.kick.com`, `kick.com` | Kick control | You connected Kick |
-| `www.googleapis.com`, `www.youtube.com` | YouTube control | You connected YouTube |
+| `api.twitch.tv`, `id.twitch.tv`, `clips.twitch.tv` | Twitch control, signing in and renewing the sign-in | You connected Twitch or pressed Sign in; also for the viewers live value |
+| `api.kick.com`, `id.kick.com`, `kick.com` | Kick control, signing in and renewing the sign-in | You connected Kick or pressed Sign in; also for the viewers live value |
+| `www.googleapis.com`, `www.youtube.com` | YouTube control | You connected YouTube, or a key or the dial shows the viewers of a YouTube channel (the channel name you typed is sent, once a minute while it is shown; also your API key, if you entered one) |
 | `homeassistant.local` (or the address you set) | Home Assistant | You set it up |
 | OBS, VLC, JetKVM, Voicemod, Streamlabs, Teams | Your own PC or LAN, at the address you set | You connected them |
 | `api.github.com` | Update check: the latest release of the repository you entered (nothing about you is sent) | You turned on "Check automatically" or pressed "Check now" |
@@ -23,7 +23,7 @@ The app only contacts a service when you use the feature that needs it.
 | `nodejs.org` | Node.js for a Stream Deck plugin that needs it (index, checksum file and the zip) | You press "Download Node.js…" on a plugin card and agree |
 | The address you entered | "Call a URL" key: the method, address and body you typed | You press that key |
 
-Audio analysis, the assistant (app usage, key press counts) and the local API run only on your PC.
+Audio analysis, the assistant (app usage, key press counts), the colour of the album cover (read from the media controls of Windows, only while a living deck uses it) and the local API run only on your PC.
 The log page shows once a minute how many outbound HTTP calls went to which host (host names only, no paths or tokens); the count stays on your PC.
 
 The problem report on the Diagnostics page is made only when you press the button, stays on your PC and is sent nowhere; you copy it yourself. It holds the app and Windows version, the connected modules (serial numbers cut to 4 characters), the results of the self-checks, a few settings switches, the names of installed plugins, the hardware events of the last hour and the end of the log. Names, passwords, tokens, user folders and hosts that are not well-known public services are removed. Profiles, keys and song titles are not part of it.

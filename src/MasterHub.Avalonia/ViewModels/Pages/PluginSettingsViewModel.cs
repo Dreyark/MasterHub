@@ -87,7 +87,7 @@ public partial class PluginSettingsViewModel : ObservableObject
         {
             using var doc = JsonDocument.Parse(GlobalSettingsJson);
             GlobalSettingsJson = JsonSerializer.Serialize(doc.RootElement, new JsonSerializerOptions { WriteIndented = true });
-            StatusMessage = "Sformatowano poprawny JSON.";
+            StatusMessage = MasterHub.Core.Localization.LocalizationService.Instance.GetString("PluginSettings_Formatted", "The JSON is valid and is now formatted.");
         }
         catch (Exception ex)
         {

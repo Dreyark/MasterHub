@@ -6,8 +6,11 @@ namespace MasterHub.Core.Notices;
 
 public enum NoticeLevel { Info, Warning, Error }
 
-/// <summary>One banner in the window: a short text, how serious it is, and the key that tells repeats apart.</summary>
-public sealed record Notice(long Id, NoticeLevel Level, string Text, string Key, DateTime At);
+/// <summary>A button on a banner: what the user can do about it right there.</summary>
+public sealed record NoticeButton(string Label, Action Run);
+
+/// <summary>One banner in the window: a short text, how serious it is, the key that tells repeats apart, and maybe a button.</summary>
+public sealed record Notice(long Id, NoticeLevel Level, string Text, string Key, DateTime At, NoticeButton? Button = null);
 
 /// <summary>
 /// Problems shown as <b>banners in the app window</b> instead of OS message boxes or a log line only (T-34 #8): a key whose
@@ -22,7 +25,7 @@ public interface INoticeCenter
     event Action? Changed;
 
     /// <summary>Shows a banner; the same <paramref name="key"/> again within the merge time only refreshes the old one.</summary>
-    Notice Post(NoticeLevel level, string text, string? key = null);
+    Notice Post(NoticeLevel level, string text, string? key = null, NoticeButton? button = null);
 
     void Dismiss(long id);
 
@@ -67,7 +70,7 @@ public sealed class NoticeCenter : INoticeCenter
         get { lock (_lock) return _notices.ToList(); }
     }
 
-    public Notice Post(NoticeLevel level, string text, string? key = null)
+    public Notice Post(NoticeLevel level, string text, string? key = null, NoticeButton? button = null)
     {
         string k = string.IsNullOrWhiteSpace(key) ? level + ":" + text : key;
         string shown = (text ?? "").Trim();
@@ -80,13 +83,13 @@ public sealed class NoticeCenter : INoticeCenter
             if (existing >= 0 && now - _notices[existing].At < MergeWindow)
             {
                 // the same thing again: keep one banner with the newest text and time
-                notice = _notices[existing] with { Text = shown, Level = Max(level, _notices[existing].Level), At = now };
+                notice = _notices[existing] with { Text = shown, Level = Max(level, _notices[existing].Level), At = now, Button = button };
                 _notices[existing] = notice;
             }
             else
             {
                 if (existing >= 0) _notices.RemoveAt(existing);
-                notice = new Notice(_nextId++, level, shown, k, now);
+                notice = new Notice(_nextId++, level, shown, k, now, button);
                 _notices.Add(notice);
                 while (_notices.Count > MaxShown) _notices.RemoveAt(0);
             }

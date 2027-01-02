@@ -107,6 +107,18 @@ public partial class KeyItemViewModel
         }
     }
 
+    /// <summary>Position in the list of effects (the order of <see cref="KeyEffectKind"/>).</summary>
+    public int EffectIndex
+    {
+        get => (int)_style.Effect;
+        set
+        {
+            if (value < 0 || value > (int)KeyEffectKind.Neon || value == (int)_style.Effect) return;
+            _style.Effect = (KeyEffectKind)value;
+            StyleChanged();
+        }
+    }
+
     public bool MirrorPicture
     {
         get => _style.MirrorPicture;
@@ -136,6 +148,7 @@ public partial class KeyItemViewModel
         OnPropertyChanged(nameof(BadgeColor));
         OnPropertyChanged(nameof(MirrorPicture));
         OnPropertyChanged(nameof(MotionIndex));
+        OnPropertyChanged(nameof(EffectIndex));
         OnPropertyChanged(nameof(HasNewKeyLook));
     }
 }

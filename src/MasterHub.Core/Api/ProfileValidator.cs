@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using MasterHub.Core.Actions;
 using MasterHub.Core.Profiles;
+using MasterHub.Core.Localization;
 
 namespace MasterHub.Core.Api;
 
@@ -69,6 +70,7 @@ public static partial class ProfileValidator
 
             if (!string.IsNullOrEmpty(c.Image) && (c.Clear || ParseControl(c.Control) is not { Gesture: KeyGesture.Press }))
                 result.Errors.Add($"{at}: 'image' is the picture of a key (keys.N); it cannot go with 'clear'.");
+            ValidateIcon(c, at, result);
 
             var other = ParseOtherControl(c.Control);
             if (ParseKeyIndex(c.Control) is null && other is null)
@@ -82,6 +84,9 @@ public static partial class ProfileValidator
             if (!seen.Add(other?.ToString() ?? c.Control))
                 result.Errors.Add($"{at}.control '{c.Control}' appears more than once.");
 
+            ValidateRules(c, at, result);
+            ValidateTimer(c, at, result);
+            if (c.Clear && c.Rules != null) result.Errors.Add($"{at}: 'clear' cannot be combined with 'rules' (it takes the rules of a key off as well).");
             if (other is { } target)
             {
                 ValidateOther(c, target, at, limits, result);
@@ -90,6 +95,9 @@ public static partial class ProfileValidator
 
             if (!string.IsNullOrEmpty(c.Color) || c.Brightness != null)
                 result.Errors.Add($"{at}: 'color' and 'brightness' are for faders, knobs and the dial; a key takes backgroundColorHex and textColorHex.");
+            if (SetsDialScreen(c))
+                result.Errors.Add($"{at}: 'face', 'moreFaces' and 'showTimers' are about the screen of the dial, not about a key.");
+            ValidateKeyLiveValue(c, at, limits, result);
 
             if (c.Page is { } page && (page < 1 || page > Math.Max(1, pageCount)))
                 result.Errors.Add($"{at}.page {page} does not exist (the profile has {Math.Max(1, pageCount)} page(s), numbered from 1).");
@@ -109,7 +117,7 @@ public static partial class ProfileValidator
             if (IsLookOnly(c)) ValidateLookOnly(c, at, result);
             else ValidateAction(c, at, result);
             if (limits != null && !IsLookOnly(c) && ParseControl(c.Control) is { } parsed &&
-                Enum.TryParse<DeckActionType>(c.Action, ignoreCase: true, out var asked) && Enum.IsDefined(asked) && !int.TryParse(c.Action, out _))
+                Enum.TryParse<DeckActionType>(c.KeyAction, ignoreCase: true, out var asked) && Enum.IsDefined(asked) && !int.TryParse(c.KeyAction, out _))
                 AssistantGuard.Check(c, asked, parsed.Gesture, at, limits, result);
             if (ParseControl(c.Control) is { Gesture: not KeyGesture.Press } &&
                 (c.Title != null || c.Subtitle != null || c.BackgroundColorHex != null || c.TextColorHex != null || c.Style != null))
@@ -129,10 +137,10 @@ public static partial class ProfileValidator
 
     /// <summary>A tap-key change with no action but with something to show: the key keeps its action.</summary>
     private static bool IsLookOnly(ControlChange c) =>
-        !c.Clear && string.IsNullOrWhiteSpace(c.Action) && string.IsNullOrEmpty(c.Parameter) &&
+        !c.Clear && string.IsNullOrWhiteSpace(c.KeyAction) && string.IsNullOrEmpty(c.Parameter) &&
         ParseControl(c.Control) is { Gesture: KeyGesture.Press } &&
         (c.Title != null || c.Subtitle != null || !string.IsNullOrEmpty(c.BackgroundColorHex) || !string.IsNullOrEmpty(c.TextColorHex) ||
-         !string.IsNullOrEmpty(c.Image) || c.Style != null);
+         !string.IsNullOrEmpty(c.Image) || !string.IsNullOrEmpty(c.Icon) || c.Style != null || c.Rules != null);
 
     private static void ValidateLookOnly(ControlChange c, string at, ValidationResult result)
     {
@@ -173,13 +181,13 @@ public static partial class ProfileValidator
 
     private static void ValidateAction(ControlChange c, string at, ValidationResult result)
     {
-        if (string.IsNullOrWhiteSpace(c.Action))
+        if (string.IsNullOrWhiteSpace(c.KeyAction))
         {
             result.Errors.Add($"{at}.action is required (or set 'clear': true).");
             return;
         }
 
-        if (!Enum.TryParse<DeckActionType>(c.Action, ignoreCase: true, out var action) || !Enum.IsDefined(action) || int.TryParse(c.Action, out _))
+        if (!Enum.TryParse<DeckActionType>(c.KeyAction, ignoreCase: true, out var action) || !Enum.IsDefined(action) || int.TryParse(c.KeyAction, out _))
         {
             result.Errors.Add($"{at}.action '{c.Action}' is not a known action.");
             return;
@@ -274,7 +282,7 @@ public static partial class ProfileValidator
         profile.Pages ??= new List<KeyPageModel>();
         if (profile.Pages.Count == 0)
         {
-            profile.Pages.Add(new KeyPageModel { PageIndex = 0, Name = "Strona 1", Keys = new List<KeyAssignmentModel>(profile.Keys) });
+            profile.Pages.Add(new KeyPageModel { PageIndex = 0, Name = DefaultNames.Page(1), Keys = new List<KeyAssignmentModel>(profile.Keys) });
         }
 
         foreach (var change in changes)
@@ -315,13 +323,25 @@ public static partial class ProfileValidator
                     key.CustomSubtitle = "";
                     key.ImagePath = "";
                     key.Style = null;
+                    key.LiveValue = null;
+                    key.LookRules = null;
+                    key.Timer = null;
                     continue;
                 }
 
-                if (!string.IsNullOrWhiteSpace(change.Action))
+                if (!string.IsNullOrWhiteSpace(change.KeyAction))
                 {
-                    key.Action = Enum.Parse<DeckActionType>(change.Action, ignoreCase: true);
+                    var before = key.Action;
+                    key.Action = Enum.Parse<DeckActionType>(change.KeyAction, ignoreCase: true);
+                    if (change.LiveValue != null)
+                    {
+                        string opens = key.LiveValue?.PressOpens ?? "";   // set in the Studio; it does not depend on the source
+                        key.LiveValue = change.LiveValue.ToSettings(key.LiveValue);
+                        key.LiveValue.PressOpens = opens;
+                    }
+                    if (change.Timer != null) key.Timer = change.Timer.ApplyTo(key.Timer);
                     key.ActionParameter = change.Parameter ?? "";
+                    ActionSign.Put(key, before, change);
                 }
                 if (change.Title != null)
                 {
@@ -332,11 +352,12 @@ public static partial class ProfileValidator
                 if (!string.IsNullOrEmpty(change.BackgroundColorHex)) key.BackgroundColorHex = change.BackgroundColorHex;
                 if (!string.IsNullOrEmpty(change.TextColorHex)) key.TextColorHex = change.TextColorHex;
                 if (change.Style != null) key.Style = change.Style.ApplyTo(key.Style);
+                if (change.Rules != null) key.LookRules = RulesOf(change.Rules);
                 if (change.ImagePath != null)
                 {
                     // a new picture is shown whole, whatever was zoomed or moved before
                     key.ImagePath = change.ImagePath;
-                    (key.ImageFitMode, key.ImageScale, key.ImageOffsetX, key.ImageOffsetY) = ("Cover", 100, 0, 0);
+                    (key.ImageFitMode, key.ImageScale, key.ImageOffsetX, key.ImageOffsetY) = (string.IsNullOrEmpty(change.Icon) ? "Cover" : "Contain", 100, 0, 0);
                 }
             }
         }

@@ -66,6 +66,9 @@ public interface IProfileService
     StreamlabsSettingsModel GetStreamlabsSettings();
     void SaveStreamlabsSettings(StreamlabsSettingsModel settings);
 
+    YouTubeSettingsModel GetYouTubeSettings();
+    void SaveYouTubeSettings(YouTubeSettingsModel settings);
+
     // --- INTEGRACJA TWITCH ---
     TwitchSettingsModel GetTwitchSettings();
     void SaveTwitchSettings(TwitchSettingsModel settings);

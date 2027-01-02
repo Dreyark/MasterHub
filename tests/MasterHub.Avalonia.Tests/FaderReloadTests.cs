@@ -13,7 +13,6 @@ using MasterHub.Core.Integrations.Teams;
 using MasterHub.Core.Integrations.Twitch;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Monitoring;
 using MasterHub.Core.Profiles;
@@ -40,6 +39,7 @@ public sealed class FaderReloadTests : IDisposable
     [AvaloniaTheory]
     [InlineData(AudioTargetType.ForegroundApp, "", "Program on top")]
     [InlineData(AudioTargetType.EverythingElse, "", "Everything else")]
+    [InlineData(AudioTargetType.DiscordVolume, "", "Discord")]
     [InlineData(AudioTargetType.HomeAssistantLight, "light.desk", "Home Assistant: light brightness")]
     [InlineData(AudioTargetType.Process, "Spotify", "Spotify")]
     [InlineData(AudioTargetType.MasterPlayback, "", "Main volume")]
@@ -57,7 +57,7 @@ public sealed class FaderReloadTests : IDisposable
             F<IKeyRenderer>(), F<IAnimatedKeyRenderer>(), F<ISystemControlService>(),
             DispatchProxy.Create<IAudioService, LedLevelTests.VolumeAudio>(), F<IRazerService>(), F<IWootingService>(), F<ISystemMonitorService>(), F<INowPlayingService>(),
             F<IObsService>(), F<IDiscordService>(), F<ITeamsService>(), F<ITwitchService>(), F<IKickService>(), F<IJetKvmService>(),
-            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IYouTubeService>(), F<IStreamlabsService>(), profiles);
+            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IStreamlabsService>(), profiles);
         canvas.ApplyProfile(profiles.GetActiveProfile());
 
         Assert.Equal(type, canvas.Sliders[1].TargetType);

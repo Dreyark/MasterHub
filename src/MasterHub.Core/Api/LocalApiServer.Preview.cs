@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using MasterHub.Core.Actions;
+using MasterHub.Core.Profiles;
 using MasterHub.Core.Rendering;
 using SkiaSharp;
 
@@ -30,6 +31,7 @@ public sealed partial class LocalApiServer
         if (!validation.IsValid)
             return (422, new { error = "validation failed – nothing was drawn", errors = validation.Errors, warnings = validation.Warnings });
 
+        DrawIcon(change, null);
         var (png, hardwareBytes) = KeyPreview.Render(change);
         return (200, new
         {
@@ -51,13 +53,20 @@ public static class KeyPreview
     /// <returns>The picture as PNG, and how many bytes the deck would get.</returns>
     public static (byte[] Png, int HardwareBytes) Render(ControlChange change)
     {
-        var action = Enum.TryParse<DeckActionType>(change.Action, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed)
+        var action = Enum.TryParse<DeckActionType>(change.KeyAction, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed)
             ? parsed
             : DeckActionType.None;
         int number = (ProfileValidator.ParseKeyIndex(change.Control) ?? 0) + 1;
 
+        // the same texts a write would save on an empty key; a key that labels itself has none yet, so its sign stands in
+        var key = new KeyAssignmentModel { Index = number - 1, Action = action };
+        ActionSign.Put(key, DeckActionType.None, change);
+        string? unset = ActionSign.LabelsItself(action) && string.IsNullOrEmpty(change.ImagePath) ? null : "";
+        string? title = change.Title ?? (key.CustomTitle.Length > 0 ? key.CustomTitle : unset);
+        string? sample = change.LiveValue is { } live ? $"{live.Before}42{live.After}" : null;   // the real value comes later, on the deck
+        string? subtitle = change.Subtitle ?? sample ?? (key.CustomSubtitle.Length > 0 ? key.CustomSubtitle : unset);
         byte[] jpeg = ButtonImageRenderer.RenderCustomKeyJpeg(
-            action, number, change.Title, change.Subtitle, change.BackgroundColorHex, change.TextColorHex, string.IsNullOrEmpty(change.ImagePath) ? null : change.ImagePath,
+            action, number, title, subtitle, change.BackgroundColorHex, change.TextColorHex, string.IsNullOrEmpty(change.ImagePath) ? null : change.ImagePath,
             style: change.Style?.ApplyTo(null));
 
         using var bitmap = SKBitmap.Decode(jpeg) ?? throw new InvalidOperationException("the key picture could not be read back");

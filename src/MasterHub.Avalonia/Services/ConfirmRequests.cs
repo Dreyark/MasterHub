@@ -28,6 +28,9 @@ public static class ConfirmRequests
     public static ConfirmRequest DeletePage() =>
         Create("DeletePage", "Delete page?", "The current page and all its keys will be removed from this profile.", "Delete page");
 
+    public static ConfirmRequest DeleteScenePreset(string presetName) =>
+        Create("DeleteScenePreset", "Delete this preset?", "\"{0}\" will be deleted. Pages that show it keep their scene.", "Delete preset", presetName);
+
     public static ConfirmRequest DeleteFolder() =>
         Create("DeleteFolder", "Delete folder?", "The current folder and all its keys will be removed from this profile.", "Delete folder");
 

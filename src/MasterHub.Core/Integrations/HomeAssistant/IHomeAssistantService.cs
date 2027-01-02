@@ -33,5 +33,4 @@ public interface IHomeAssistantService : IDisposable
     Task<bool> TurnOffAsync(string entityId, CancellationToken ct = default);
     Task<bool> CallServiceAsync(string domain, string service, string? entityId = null, object? serviceData = null, CancellationToken ct = default);
     Task<bool> SetLightBrightnessAsync(string entityId, int brightness, CancellationToken ct = default);
-    Task<bool> AdjustLightBrightnessAsync(string? entityId, int deltaBrightness, CancellationToken ct = default);
 }

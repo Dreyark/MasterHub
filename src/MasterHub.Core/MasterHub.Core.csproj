@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="MasterHub.Core.Tests" />
+    <InternalsVisibleTo Include="MasterHub.Avalonia.Tests" />
   </ItemGroup>
 
   <ItemGroup>

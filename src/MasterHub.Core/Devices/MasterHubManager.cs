@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using System.Management;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -149,7 +148,7 @@ public partial class MasterHubManager : IMasterHubManager
         if (_hardwareBaseOrientation != newOrientation)
         {
             _hardwareBaseOrientation = newOrientation;
-            Log($"[Czujnik Orientacji] Stacja Dokująca zmieniła pozycję: {newOrientation}");
+            Log($"[Orientation] The base was turned: {newOrientation}");
             BaseOrientationChanged?.Invoke(newOrientation);
 
             if (_rotationMode == DeckRotationMode.Auto)
@@ -176,14 +175,14 @@ public partial class MasterHubManager : IMasterHubManager
             ReleaseHeldKeys(forgetPhysical: false);   // a held key is another key of the turned deck: its release would go to the wrong one
             _effectiveRotationAngle = newAngle;
             _keyImages.Clear();
-            Log($"[Rotacja Decka] Zastosowano efektywny kąt obrotu: {(int)newAngle}°");
+            Log($"[Orientation] Rotation in use: {(int)newAngle}°");
             EffectiveRotationChanged?.Invoke(newAngle);   // the app sends the pictures of the turned keys
         }
     }
 
     public void Start()
     {
-        Log("Inicjalizacja środowiska MasterHub (czysty sterownik Open Source USB HID)...");
+        Log("Starting MasterHub (own open-source USB HID driver)...");
 
         try
         {
@@ -213,21 +212,23 @@ public partial class MasterHubManager : IMasterHubManager
         _pollThread.Start();
     }
 
-    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e) => OnPowerModeChanged(e.Mode);
+
+    internal void OnPowerModeChanged(PowerModes mode)
     {
-        if (e.Mode == PowerModes.Suspend)
+        if (mode == PowerModes.Suspend)
         {
-            Log("Wykryto uśpienie systemu Windows -> przełączanie urządzeń w tryb Standby");
-            EnterStandby();
-            DisconnectAll();
+            Log("Windows is going to sleep -> modules to standby");
+            LetGoOfTheModules();
         }
-        else if (e.Mode == PowerModes.Resume)
+        else if (mode == PowerModes.Resume)
         {
-            Log("Wykryto wybudzenie systemu Windows -> oczekiwanie na gotowość kontrolera USB...");
+            Log("Windows woke up -> waiting for the USB controller...");
+            LeaveModulesAlone(TimeSpan.FromSeconds(5));
             Task.Run(async () =>
             {
                 await Task.Delay(1500);
-                Log("Wznawianie połączeń MasterHub po wybudzeniu systemu...");
+                Log("Reconnecting the modules after the wake-up...");
                 DiscoverAndConnect();
             });
         }
@@ -242,31 +243,52 @@ public partial class MasterHubManager : IMasterHubManager
     {
         if (reason == SessionSwitchReason.SessionLock)
         {
-            Log("Wykryto zablokowanie sesji Windows -> przełączanie ekranów MasterHub w tryb Standby");
+            Log("Windows was locked -> modules to standby");
             _sessionLocked = true;
             EnterStandby();
         }
         else if (reason == SessionSwitchReason.SessionUnlock)
         {
-            Log("Wykryto odblokowanie sesji Windows -> wybudzanie ekranów MasterHub ze stanu Standby");
+            Log("Windows was unlocked -> waking the modules");
             WakeUp();
         }
     }
 
     private void OnSessionEnding(object sender, SessionEndingEventArgs e)
     {
-        Log("Wykryto zamykanie sesji Windows / wyłączanie komputera -> wygaszanie urządzeń MasterHub");
+        Log("Windows is signing out or shutting down -> turning the modules off");
+        LetGoOfTheModules();
+    }
+
+    private long _leaveModulesUntil;
+
+    /// <summary>
+    /// Until then the search for modules takes nothing. It has an end, because a shutdown can be called off and the message that Windows woke
+    /// up can be missing.
+    /// </summary>
+    private void LeaveModulesAlone(TimeSpan time) => Volatile.Write(ref _leaveModulesUntil, Environment.TickCount64 + (long)time.TotalMilliseconds);
+
+    /// <summary>The modules are given away or being given away: the search must not take them back.</summary>
+    private bool MustLeaveModules => _paused || _disposed || Environment.TickCount64 < Volatile.Read(ref _leaveModulesUntil);
+
+    /// <summary>
+    /// Windows falls asleep or shuts down. The search runs every two seconds, also in the moment Windows leaves the apps before that: it must not
+    /// put the modules that were just handed back into software mode again.
+    /// </summary>
+    private void LetGoOfTheModules()
+    {
+        LeaveModulesAlone(TimeSpan.FromMinutes(1));
         EnterStandby();
-        DisconnectAll();
+        lock (_syncLock) DisconnectAll();   // a module that is being taken over right now is handed back as well
     }
 
     private void CheckOfficialSoftwareRunning()
     {
         if (MasterHub.Core.SystemControl.ProcessHelper.IsProcessRunning("MasterHUB"))
         {
-            Log("⚠️ UWAGA: Oficjalny proces Cooler Master MasterHUB.exe jest uruchomiony w tle!");
-            Log("   Może on blokować wyłączny dostęp USB do modułów.");
-            Log("   Kliknij czerwony przycisk 'Zamknij oficjalny MasterHUB' u góry ekranu, aby go zamknąć.");
+            Log("⚠️ WARNING: the official Cooler Master MasterHUB.exe is running!");
+            Log("   It can block the exclusive USB access to the modules.");
+            Log("   Use the red button at the top of the window to close it.");
         }
     }
 
@@ -277,7 +299,13 @@ public partial class MasterHubManager : IMasterHubManager
 
     public void DiscoverAndConnect()
     {
-        if (_paused) return;   // the deck was given away: a resume from sleep must not take it back
+        lock (_syncLock) TakeAllModules();   // never together with the search: both would open the same module
+    }
+
+    private void TakeAllModules()
+    {
+        if (_paused || _disposed) return;   // the deck was given away: a resume from sleep must not take it back
+        LeaveModulesAlone(TimeSpan.Zero);
 
         // Bezpieczne rozłączenie poprzednich sesji
         DisconnectAll();
@@ -323,7 +351,7 @@ public partial class MasterHubManager : IMasterHubManager
                     ConnectDial(dev);
                     break;
                 default:
-                    Log($"Wykryto moduł: {dev.Name} [SN: {dev.SerialNumber}]");
+                    Log($"Module found: {dev.Name} [SN: {dev.SerialNumber}]");
                     dev.IsConnected = true;
                     AddOrUpdateConnectedDevice(dev);
                     break;
@@ -342,42 +370,36 @@ public partial class MasterHubManager : IMasterHubManager
         // Sprawdź również ewentualny monitor IPS (nie-HID)
         if (!list.Any(d => d.ModuleType == MasterHubModuleType.ScreenDisplay))
         {
-            try
-            {
-                using var searcher = new ManagementObjectSearcher(@"SELECT DeviceID, Name FROM Win32_PnPEntity WHERE DeviceID LIKE 'USB\\VID_2516%' AND Present = TRUE");
-                foreach (ManagementBaseObject obj in searcher.Get())
-                {
-                    string deviceId = obj["DeviceID"]?.ToString() ?? "";
-                    var match = Regex.Match(deviceId, @"USB\\VID_2516&PID_([0-9A-Fa-f]{4})\\([^\\]+)");
-                    if (match.Success)
-                    {
-                        ushort pid = Convert.ToUInt16(match.Groups[1].Value, 16);
-                        if (pid == 0x131E || pid == 0x1312)
-                        {
-                            string serial = match.Groups[2].Value;
-                            if (!list.Any(d => d.SerialNumber == serial))
-                            {
-                                list.Add(new DeviceInfo
-                                {
-                                    VendorId = 0x2516,
-                                    ProductId = pid,
-                                    SerialNumber = serial,
-                                    Name = "MasterHub Display (Ekran IPS)",
-                                    ModuleType = MasterHubModuleType.ScreenDisplay
-                                });
-                            }
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Log($"Błąd skanowania USB WMI: {ex.Message}");
-            }
+            list.AddRange(FindScreens(UsbInstances.Present()).Where(screen => !list.Any(d => d.SerialNumber == screen.SerialNumber)));
         }
 
         return list;
     }
+
+    /// <summary>The screen modules among the USB devices: they are no HID devices, so the search above does not see them.</summary>
+    internal static IEnumerable<DeviceInfo> FindScreens(IEnumerable<string> usbDevices)
+    {
+        foreach (string id in usbDevices)
+        {
+            var match = Regex.Match(id, @"^USB\\VID_2516&PID_(131E|1312)\\([^\\]+)$", RegexOptions.IgnoreCase);
+            if (!match.Success) continue;
+            yield return new DeviceInfo
+            {
+                VendorId = 0x2516,
+                ProductId = Convert.ToUInt16(match.Groups[1].Value, 16),
+                SerialNumber = match.Groups[2].Value,
+                Name = "MasterHub Display (IPS screen)",
+                ModuleType = MasterHubModuleType.ScreenDisplay
+            };
+        }
+    }
+
+    /// <summary>Opens one module. Tests give a module made of a pipe, so that connecting runs without a deck.</summary>
+    internal virtual MasterHubDeviceHandle? OpenModule(DeviceInfo dev) =>
+        MasterHubUsbTransport.ConnectDevice(dev.VendorId, dev.ProductId, dev.SerialNumber);
+
+    /// <summary>The pauses the modules need while they are being taken over.</summary>
+    internal virtual void Wait(int milliseconds) => Thread.Sleep(milliseconds);
 
     private void AddOrUpdateConnectedDevice(DeviceInfo dev)
     {
@@ -398,41 +420,41 @@ public partial class MasterHubManager : IMasterHubManager
 
     private void ConnectBase(DeviceInfo dev)
     {
-        Log($"Łączenie ze Stacją Bazową ({dev.SerialNumber})...");
-        _hBase = MasterHubUsbTransport.ConnectDevice(dev.VendorId, dev.ProductId, dev.SerialNumber);
+        Log($"Connecting to the base ({dev.SerialNumber})...");
+        _hBase = OpenModule(dev);
         if (_hBase != null && _hBase.IsValid)
         {
             dev.IsConnected = true;
             AddOrUpdateConnectedDevice(dev);
-            Log($"Połączono ze Stacją Bazową! (HID: {_hBase.DevicePath})");
+            Log($"Connected to the base. (HID: {_hBase.DevicePath})");
 
             // Odczytaj początkową orientację akcelerometru stacji bazowej
             int rOrient = _hBase.GetBaseOrientation(out var initOrient);
             if (rOrient == 0)
             {
                 SetHardwareOrientation(initOrient);
-                Log($"Początkowa orientacja stacji dokującej: {initOrient}");
+                Log($"Orientation of the base at the start: {initOrient}");
             }
         }
         else
         {
             dev.IsConnected = false;
             AddOrUpdateConnectedDevice(dev);
-            Log($"Nie udało się połączyć ze Stacją Bazową.");
+            Log($"Could not connect to the base.");
         }
     }
 
     private void ConnectKeypad(DeviceInfo dev)
     {
-        Log($"Łączenie z 15-Keypad ({dev.SerialNumber})...");
-        _hKeypad = MasterHubUsbTransport.ConnectDevice(dev.VendorId, dev.ProductId, dev.SerialNumber);
+        Log($"Connecting to the 15 keys ({dev.SerialNumber})...");
+        _hKeypad = OpenPictureModule(dev);
         _dialImage.Clear();
         _keyImages.Clear();
         if (_hKeypad != null && _hKeypad.IsValid)
         {
             dev.IsConnected = true;
             AddOrUpdateConnectedDevice(dev);
-            Log($"Połączono pomyślnie z 15-Keypad! (HID: {_hKeypad.DevicePath})");
+            Log($"Connected to the 15 keys. (HID: {_hKeypad.DevicePath})");
 
             // 1. Aktywacja trybu programowego (Software Mode) – handshake: 2× wysłanie, przerwa 600/200 ms, do 3 prób
             if (!EnterSoftwareModeOrGiveUp(ref _hKeypad, dev, "15-Keypad", isDial: false))
@@ -444,31 +466,31 @@ public partial class MasterHubManager : IMasterHubManager
             BlackKeypad();
 
             // 3. Wybudzenie podświetlenia ekraników LCD (w uśpieniu tylko bezpieczne minimum)
-            byte backlight = _isStandby ? MinBacklight : (byte)100;
+            byte backlight = _isStandby ? MinBacklight : AtLeastMinimum(_keypadBrightness ?? _currentBrightness);
             int rBl = _hKeypad!.AdjustBacklight(backlight);
-            Log($"Podświetlenie LCD ustawione na {backlight}% (wynik: {rBl}).");
+            Log($"LCD backlight set to {backlight}% (result: {rBl}).");
         }
         else
         {
             dev.IsConnected = false;
             AddOrUpdateConnectedDevice(dev);
-            Log($"Nie udało się połączyć z Keypad.");
+            Log($"Could not connect to the 15 keys.");
             if (MasterHub.Core.SystemControl.ProcessHelper.IsProcessRunning("MasterHUB"))
             {
-                Log("   -> Prawdopodobna przyczyna: oficjalna aplikacja MasterHUB blokuje dostęp.");
+                Log("   -> Probable cause: the official MasterHUB app blocks the access.");
             }
         }
     }
 
     private void ConnectSlider(DeviceInfo dev)
     {
-        Log($"Łączenie ze Sliderem ({dev.SerialNumber})...");
-        _hSlider = MasterHubUsbTransport.ConnectDevice(dev.VendorId, dev.ProductId, dev.SerialNumber);
+        Log($"Connecting to the 5 faders ({dev.SerialNumber})...");
+        _hSlider = OpenModule(dev);
         if (_hSlider != null && _hSlider.IsValid)
         {
             dev.IsConnected = true;
             AddOrUpdateConnectedDevice(dev);
-            Log($"Połączono pomyślnie z modułem 5 suwaków! (HID: {_hSlider.DevicePath})");
+            Log($"Connected to the 5 faders. (HID: {_hSlider.DevicePath})");
 
             // Włącz podświetlenie suwaka w trybie Static (1)
             _hSlider.AdjustLedMode(1, 0xFF, 1, false);
@@ -483,25 +505,25 @@ public partial class MasterHubManager : IMasterHubManager
                 int pct = Math.Clamp((int)_sliderValues[i], 0, 100);
                 SliderValueChanged?.Invoke(i, _sliderValues[i], pct);
             }
-            Log($"Początkowe wartości suwaków: [{string.Join(", ", _sliderValues)}]");
+            Log($"Fader values at the start: [{string.Join(", ", _sliderValues)}]");
         }
         else
         {
             dev.IsConnected = false;
             AddOrUpdateConnectedDevice(dev);
-            Log($"Nie udało się połączyć ze Sliderem.");
+            Log($"Could not connect to the 5 faders.");
         }
     }
 
     private void ConnectRoller(DeviceInfo dev)
     {
-        Log($"Łączenie z modułem 2 Rolek ({dev.SerialNumber})...");
-        _hRoller = MasterHubUsbTransport.ConnectDevice(dev.VendorId, dev.ProductId, dev.SerialNumber);
+        Log($"Connecting to the 2 rollers ({dev.SerialNumber})...");
+        _hRoller = OpenModule(dev);
         if (_hRoller != null && _hRoller.IsValid)
         {
             dev.IsConnected = true;
             AddOrUpdateConnectedDevice(dev);
-            Log($"Połączono pomyślnie z modułem 2 Rolek! (HID: {_hRoller.DevicePath})");
+            Log($"Connected to the 2 rollers. (HID: {_hRoller.DevicePath})");
 
             // Włącz podświetlenie rolek (jeśli obecne)
             _hRoller.AdjustLedBrightness(2, 0xFF, ConnectBrightness);
@@ -510,19 +532,19 @@ public partial class MasterHubManager : IMasterHubManager
         {
             dev.IsConnected = false;
             AddOrUpdateConnectedDevice(dev);
-            Log($"Nie udało się połączyć z modułem 2 Rolek.");
+            Log($"Could not connect to the 2 rollers.");
         }
     }
 
     private void ConnectKnob(DeviceInfo dev)
     {
-        Log($"Łączenie z modułem 3 Pokręteł ({dev.SerialNumber})...");
-        _hKnob = MasterHubUsbTransport.ConnectDevice(dev.VendorId, dev.ProductId, dev.SerialNumber);
+        Log($"Connecting to the 3 knobs ({dev.SerialNumber})...");
+        _hKnob = OpenModule(dev);
         if (_hKnob != null && _hKnob.IsValid)
         {
             dev.IsConnected = true;
             AddOrUpdateConnectedDevice(dev);
-            Log($"Połączono pomyślnie z modułem 3 Pokręteł! (HID: {_hKnob.DevicePath})");
+            Log($"Connected to the 3 knobs. (HID: {_hKnob.DevicePath})");
 
             _hKnob.SetKnobLedMode(0xFF, 1, false);
             _hKnob.SetKnobLedBrightness(0xFF, ConnectBrightness);
@@ -531,20 +553,20 @@ public partial class MasterHubManager : IMasterHubManager
         {
             dev.IsConnected = false;
             AddOrUpdateConnectedDevice(dev);
-            Log("Nie udało się połączyć z modułem 3 Pokręteł.");
+            Log("Could not connect to the 3 knobs.");
         }
     }
 
     private void ConnectDial(DeviceInfo dev)
     {
-        Log($"Łączenie z modułem Pokrętła z Ekranem IPS ({dev.SerialNumber})...");
+        Log($"Connecting to the dial ({dev.SerialNumber})...");
         _dialImage.Clear();
-        _hDial = MasterHubUsbTransport.ConnectDevice(dev.VendorId, dev.ProductId, dev.SerialNumber);
+        _hDial = OpenPictureModule(dev);
         if (_hDial != null && _hDial.IsValid)
         {
             dev.IsConnected = true;
             AddOrUpdateConnectedDevice(dev);
-            Log($"Połączono pomyślnie z modułem Dial IPS! (HID: {_hDial.DevicePath})");
+            Log($"Connected to the dial. (HID: {_hDial.DevicePath})");
 
             // KRYTYCZNE: Natychmiastowe włączenie Software Mode, aby zapobiec zawieszeniu MCU!
             if (!EnterSoftwareModeOrGiveUp(ref _hDial, dev, "Dial IPS", isDial: true))
@@ -554,13 +576,13 @@ public partial class MasterHubManager : IMasterHubManager
 
             byte backlight = _isStandby ? MinBacklight : AtLeastMinimum(_dialBrightness ?? _currentBrightness);
             int rBl = _hDial!.AdjustDialBacklight(backlight);
-            Log($"Podświetlenie ekranu Dial IPS ustawione na: {backlight}% (wynik: {rBl}).");
+            Log($"Dial backlight set to {backlight}% (result: {rBl}).");
         }
         else
         {
             dev.IsConnected = false;
             AddOrUpdateConnectedDevice(dev);
-            Log("Nie udało się połączyć z modułem Dial IPS.");
+            Log("Could not connect to the dial.");
         }
     }
 
@@ -572,15 +594,15 @@ public partial class MasterHubManager : IMasterHubManager
     {
         var link = new HandleHandshakeLink(handle!, isDial);
         var sw = Stopwatch.StartNew();
-        var result = SoftwareModeHandshake.Run(link, Thread.Sleep, msg => Log($"[{displayName}] {msg}"));
+        var result = SoftwareModeHandshake.Run(link, Wait, msg => Log($"[{displayName}] {msg}"));
         if (result.Ready)
         {
-            Log($"Tryb Software Mode włączony ({displayName}, próba {result.Attempts}, {sw.ElapsedMilliseconds} ms).");
+            Log($"Software mode is on ({displayName}, attempt {result.Attempts}, {sw.ElapsedMilliseconds} ms).");
             _silent.Remove(dev.SerialNumber);
             return true;
         }
 
-        Log($"⚠️ Moduł {displayName} nie odpowiada po {result.Attempts} próbach – uruchom ponownie aplikację lub wypnij i wepnij moduł.");
+        Log($"⚠️ The module {displayName} does not answer after {result.Attempts} attempts – restart the app, or take the module off and put it back.");
         try { handle!.Release(500); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
         handle!.Dispose();
         handle = null;
@@ -669,12 +691,12 @@ public partial class MasterHubManager : IMasterHubManager
         _isStandby = true;
         ReleaseHeldControls();
         _holds.Clear();   // standby wins over a module test
-        Log($"[WYDAJNOŚĆ] Obrazy klawiszy: wysłano {_keyImages.Sent}, pominięto jako niezmienione {_keyImages.Skipped}");
+        Log($"[PERFORMANCE] Key pictures: sent {_keyImages.Sent}, skipped as unchanged {_keyImages.Skipped}");
         _dialImage.Clear();
         _keyImages.Clear();
         _leds.Clear(); // a late colour must never light a sleeping deck
         StandbyStateChanged?.Invoke(true);
-        Log("Przełączanie modułów w tryb Standby (uśpienie)...");
+        Log("Modules to standby...");
 
         // 1. Moduł 15 klawiszy LCD – pod blokadą obrazów, aby wygaszenie nie wpadło w środek wysyłanego obrazu
         if (_hKeypad != null && _hKeypad.IsValid)
@@ -687,7 +709,7 @@ public partial class MasterHubManager : IMasterHubManager
             }
             catch (Exception ex)
             {
-                Log($"Błąd uśpienia Keypad: {ex.Message}");
+                Log($"Standby of the 15 keys failed: {ex.Message}");
             }
             finally
             {
@@ -795,7 +817,7 @@ public partial class MasterHubManager : IMasterHubManager
         _leds.Invalidate(); // the modules have just been (re)initialised: resend LED state in full
         _dialImage.Clear();
         _keyImages.Clear(); // the screen was blanked for the standby
-        Log("Wybudzanie modułów MasterHub ze stanu Standby...");
+        Log("Waking the modules from standby...");
 
         // 1. Moduł 15 klawiszy LCD
         if (_hKeypad != null && _hKeypad.IsValid)
@@ -807,7 +829,7 @@ public partial class MasterHubManager : IMasterHubManager
             }
             catch (Exception ex)
             {
-                Log($"Błąd wybudzania Keypad: {ex.Message}");
+                Log($"Waking the 15 keys failed: {ex.Message}");
             }
         }
 
@@ -897,14 +919,14 @@ public partial class MasterHubManager : IMasterHubManager
             };
             if (ret != 0)
             {
-                Log($"[LED {c.Device} #{c.Index}] {c.Kind} nie został przyjęty (kod: {ret})");
+                Log($"[LED {c.Device} #{c.Index}] {c.Kind} was not accepted (code: {ret})");
                 HardwareFault?.Invoke(ModuleOf(c.Device), HardwareFaultKind.LightsFailed, $"{c.Kind}, code {ret}");
             }
             return ret;
         }
         catch (Exception ex)
         {
-            Log($"[BŁĄD LED {c.Device}] {ex.Message}");
+            Log($"[LED ERROR {c.Device}] {ex.Message}");
             return -1;
         }
     }
@@ -937,7 +959,7 @@ public partial class MasterHubManager : IMasterHubManager
         Led(new LedCommand(LedDevice.Rollers, 0xFF, LedKind.Brightness, brightness));
         Led(new LedCommand(LedDevice.Knobs, 0xFF, LedKind.Brightness, brightness));
 
-        Log($"Jasność podświetlenia i diod LED ustawiona na: {brightness}%");
+        Log($"Brightness of the backlight and the LEDs set to: {brightness}%");
     }
 
     public void SetLedColor(byte r, byte g, byte b)
@@ -1007,11 +1029,11 @@ public partial class MasterHubManager : IMasterHubManager
             {
                 if (_isStandby || _hDial is not { IsValid: true } dial) return;
                 int ret = dial.AdjustDialBacklight(AtLeastMinimum(brightness));
-                Log($"[JASNOŚĆ DIAL IPS] Ustawiono podświetlenie ekranu: {brightness}% (kod: {ret})");
+                Log($"[DIAL BRIGHTNESS] Screen backlight: {brightness}% (code: {ret})");
             }
             catch (Exception ex)
             {
-                Log($"[BŁĄD JASNOŚCI DIAL IPS] {ex.Message}");
+                Log($"[DIAL BRIGHTNESS ERROR] {ex.Message}");
             }
         }
     }
@@ -1027,11 +1049,11 @@ public partial class MasterHubManager : IMasterHubManager
                 if (_isStandby || _hDial is not { IsValid: true } dial) return;
                 _dialImage.Clear();
                 int ret = dial.FillDialColor(r, g, b);
-                Log($"[KOLOR DIAL IPS] Ustawiono jednolity kolor RGB({r}, {g}, {b}) (kod: {ret})");
+                Log($"[DIAL COLOR] Plain color RGB({r}, {g}, {b}) (code: {ret})");
             }
             catch (Exception ex)
             {
-                Log($"[BŁĄD KOLORU DIAL IPS] {ex.Message}");
+                Log($"[DIAL COLOR ERROR] {ex.Message}");
             }
         }
     }
@@ -1061,7 +1083,7 @@ public partial class MasterHubManager : IMasterHubManager
             }
             catch (Exception ex)
             {
-                Log($"Błąd przesyłania obrazu 240x240 na ekran Dial IPS: {ex.Message}");
+                Log($"Sending the 240x240 picture to the dial failed: {ex.Message}");
             }
         }
     }
@@ -1093,11 +1115,11 @@ public partial class MasterHubManager : IMasterHubManager
             {
                 if (_isStandby || _hKeypad is not { IsValid: true } keypad) return;
                 int ret = keypad.AdjustBacklight(AtLeastMinimum(brightness));
-                Log($"[KEYPAD LCD] Jasność podświetlenia ekranu: {brightness}% (kod: {ret})");
+                Log($"[KEYPAD LCD] Screen backlight: {brightness}% (code: {ret})");
             }
             catch (Exception ex)
             {
-                Log($"[BŁĄD JASNOŚCI KEYPAD] {ex.Message}");
+                Log($"[KEYPAD BRIGHTNESS ERROR] {ex.Message}");
             }
         }
     }
@@ -1127,7 +1149,7 @@ public partial class MasterHubManager : IMasterHubManager
             {
                 byte[] jpeg = CustomKeyImageProvider != null
                     ? CustomKeyImageProvider(keyIndex, isPressed)
-                    : (isPressed ? ButtonImageRenderer.GetButtonJpeg(keyIndex + 1, "KLIK", true) : ButtonImageRenderer.GetBlankJpeg());
+                    : (isPressed ? ButtonImageRenderer.GetButtonJpeg(keyIndex + 1, "CLICK", true) : ButtonImageRenderer.GetBlankJpeg());
 
                 int angle = (int)_effectiveRotationAngle;
                 int physicalKey = KeyOrientationHelper.LogicalToPhysicalIndex(keyIndex, angle);
@@ -1138,7 +1160,7 @@ public partial class MasterHubManager : IMasterHubManager
             }
             catch (Exception ex)
             {
-                Log($"Błąd odświeżania przycisku #{keyIndex + 1}: {ex.Message}");
+                Log($"Redrawing key failed, key #{keyIndex + 1}: {ex.Message}");
             }
         }
     }
@@ -1163,7 +1185,7 @@ public partial class MasterHubManager : IMasterHubManager
             }
             catch (Exception ex)
             {
-                Log($"Błąd wysyłania grafiki na przycisk #{keyIndex + 1}: {ex.Message}");
+                Log($"Sending the picture failed, key #{keyIndex + 1}: {ex.Message}");
             }
         }
     }
@@ -1190,11 +1212,13 @@ public partial class MasterHubManager : IMasterHubManager
                 byte[] finalJpeg = ButtonImageRenderer.RotatePanoramicJpeg(jpeg, (int)_effectiveRotationAngle);
 
                 _keyImages.Clear();   // the whole panel changes: no key picture is known any more
-                ReportPictureResult(MasterHubModuleType.KeyDeck15, _hKeypad.DisplayPanoramicPicture(finalJpeg, finalJpeg.Length));
+                int result = _hKeypad.DisplayPanoramicPicture(finalJpeg, finalJpeg.Length);
+                ReportPictureResult(MasterHubModuleType.KeyDeck15, result);
+                if (result == 0) _keyImages.RememberPanel(finalJpeg);
             }
             catch (Exception ex)
             {
-                Log($"Błąd wysyłania pełnopanelowego obrazu 480x272: {ex.Message}");
+                Log($"Sending the 480x272 picture of the whole panel failed: {ex.Message}");
             }
         }
     }
@@ -1221,7 +1245,7 @@ public partial class MasterHubManager : IMasterHubManager
     {
         lock (_syncLock)
         {
-            if (_paused) return;
+            if (MustLeaveModules) return;
             try
             {
                 var currentUsb = ScanUsbDevices();
@@ -1233,13 +1257,14 @@ public partial class MasterHubManager : IMasterHubManager
                 {
                     stateChanged = true;
                     dev.IsConnected = false;
-                    Log($"[Hot-Plug] Odłączono moduł: {dev.Name} (SN: {dev.SerialNumber})");
+                    Log($"[Hot-Plug] Module removed: {dev.Name} (SN: {dev.SerialNumber})");
 
                     switch (dev.ModuleType)
                     {
                         case MasterHubModuleType.KeyDeck15:
                             _hKeypad?.Dispose();
                             _hKeypad = null;
+                            ReleaseHeldKeys(forgetPhysical: true);   // nobody will read the release of a held key any more
                             break;
                         case MasterHubModuleType.Fader5:
                             _hSlider?.Dispose();
@@ -1252,11 +1277,13 @@ public partial class MasterHubManager : IMasterHubManager
                         case MasterHubModuleType.Knob3:
                             _hKnob?.Dispose();
                             _hKnob = null;
+                            ReleaseHeldKnobs();
                             break;
                         case MasterHubModuleType.DialDisplay:
                             try { _hDial?.SetDialSwMode(false); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                             _hDial?.Dispose();
                             _hDial = null;
+                            ReleaseHeldDial();
                             break;
                         case MasterHubModuleType.BaseStation:
                             _hBase?.Dispose();
@@ -1276,6 +1303,7 @@ public partial class MasterHubManager : IMasterHubManager
                 foreach (var dev in currentUsb)
                 {
                     if (dev.ModuleType == MasterHubModuleType.BaseStation) continue;
+                    if (MustLeaveModules) break;   // the app closes or Windows falls asleep meanwhile
 
                     bool needConnect = dev.ModuleType switch
                     {
@@ -1290,7 +1318,7 @@ public partial class MasterHubManager : IMasterHubManager
                     if (needConnect && _silent.MayTry(dev.SerialNumber))
                     {
                         stateChanged = true;
-                        Log($"[Hot-Plug] Wykryto podłączenie modułu: {dev.Name} (SN: {dev.SerialNumber})");
+                        Log($"[Hot-Plug] Module attached: {dev.Name} (SN: {dev.SerialNumber})");
                         switch (dev.ModuleType)
                         {
                             case MasterHubModuleType.KeyDeck15:
@@ -1319,7 +1347,7 @@ public partial class MasterHubManager : IMasterHubManager
             }
             catch (Exception ex)
             {
-                Log($"Błąd synchronizacji hot-plug: {ex.Message}");
+                Log($"Hot-plug update failed: {ex.Message}");
             }
         }
     }
@@ -1371,7 +1399,7 @@ public partial class MasterHubManager : IMasterHubManager
                                             {
                                                 _keyStates[logicalKey] = isDown;
                                                 KeyStateChanged?.Invoke(logicalKey, isDown);
-                                                Log($"Klawisz #{logicalKey + 1} (fizyczny #{i + 1}) -> {(isDown ? "WCIŚNIĘTY" : "ZWOLNIONY")}");
+                                                Log($"Key #{logicalKey + 1} (physical #{i + 1}) -> {(isDown ? "DOWN" : "UP")}");
                                                 if (CustomKeyImageProvider != null)
                                                 {
                                                     int keyIdx = logicalKey;
@@ -1386,7 +1414,7 @@ public partial class MasterHubManager : IMasterHubManager
                         }
                         else if (retIo == 7) // 7 = fizycznie odłączony
                         {
-                            Log("[Hot-Plug] Moduł 15 klawiszy został fizycznie odłączony.");
+                            Log("[Hot-Plug] The 15 keys were taken off.");
                             hKeypad.Dispose();
                             if (_hKeypad == hKeypad) _hKeypad = null;
                             ReleaseHeldKeys(forgetPhysical: true);
@@ -1418,7 +1446,7 @@ public partial class MasterHubManager : IMasterHubManager
                         }
                         else if (retSlider == 7) // 7 = fizycznie odłączony
                         {
-                            Log("[Hot-Plug] Moduł 5 suwaków został fizycznie odłączony.");
+                            Log("[Hot-Plug] The 5 faders were taken off.");
                             hSlider.Dispose();
                             if (_hSlider == hSlider) _hSlider = null;
                             var d = ConnectedDevices.FirstOrDefault(x => x.ModuleType == MasterHubModuleType.Fader5);
@@ -1482,7 +1510,7 @@ public partial class MasterHubManager : IMasterHubManager
                                     int factor = CalculateAccelFactor(ref _lastRollerTicks[0]);
                                     int delta = dir * factor;
                                     RollerRotated?.Invoke(0, delta);
-                                    Log($"Lewa rolka (Roller #1) -> {(dir > 0 ? "W GÓRĘ (▲)" : "W DÓŁ (▼)")} [x{factor}]");
+                                    Log($"Left roller (#1) -> {(dir > 0 ? "UP (▲)" : "DOWN (▼)")} [x{factor}]");
                                 }
 
                                 if (right != 255)
@@ -1491,13 +1519,13 @@ public partial class MasterHubManager : IMasterHubManager
                                     int factor = CalculateAccelFactor(ref _lastRollerTicks[1]);
                                     int delta = dir * factor;
                                     RollerRotated?.Invoke(1, delta);
-                                    Log($"Prawa rolka (Roller #2) -> {(dir > 0 ? "W GÓRĘ (▲)" : "W DÓŁ (▼)")} [x{factor}]");
+                                    Log($"Right roller (#2) -> {(dir > 0 ? "UP (▲)" : "DOWN (▼)")} [x{factor}]");
                                 }
                             }
                         }
                         else if (retRoller == 7) // 7 = fizycznie odłączony
                         {
-                            Log("[Hot-Plug] Moduł 2 rolek został fizycznie odłączony.");
+                            Log("[Hot-Plug] The 2 rollers were taken off.");
                             hRoller.Dispose();
                             if (_hRoller == hRoller) _hRoller = null;
                             var d = ConnectedDevices.FirstOrDefault(x => x.ModuleType == MasterHubModuleType.RollerDial);
@@ -1551,7 +1579,7 @@ public partial class MasterHubManager : IMasterHubManager
                         }
                         else if (retBase == 7) // 7 = fizycznie odłączony
                         {
-                            Log("[Hot-Plug] Stacja Bazowa została fizycznie odłączona.");
+                            Log("[Hot-Plug] The base was unplugged.");
                             hBase.Dispose();
                             if (_hBase == hBase) _hBase = null;
                             var d = ConnectedDevices.FirstOrDefault(x => x.ModuleType == MasterHubModuleType.BaseStation);
@@ -1590,7 +1618,7 @@ public partial class MasterHubManager : IMasterHubManager
                         }
                         else if (retKnob == 7) // 7 = fizycznie odłączony
                         {
-                            Log("[Hot-Plug] Moduł 3 pokręteł został fizycznie odłączony.");
+                            Log("[Hot-Plug] The 3 knobs were taken off.");
                             hKnob.Dispose();
                             if (_hKnob == hKnob) _hKnob = null;
                             ReleaseHeldKnobs();
@@ -1620,7 +1648,7 @@ public partial class MasterHubManager : IMasterHubManager
                         }
                         else if (retDial == 7) // 7 = fizycznie odłączony
                         {
-                            Log("[Hot-Plug] Moduł Dial IPS został fizycznie odłączony.");
+                            Log("[Hot-Plug] The dial was taken off.");
                             try { hDial.SetDialSwMode(false); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
                             hDial.Dispose();
                             if (_hDial == hDial) _hDial = null;
@@ -1640,7 +1668,7 @@ public partial class MasterHubManager : IMasterHubManager
             }
             catch (Exception ex)
             {
-                Log($"Błąd w pętli odpytywania: {ex.Message}");
+                Log($"Error in the read loop: {ex.Message}");
             }
 
             loopCount++;
@@ -1721,14 +1749,14 @@ public partial class MasterHubManager : IMasterHubManager
                     int factor = CalculateAccelFactor(ref _lastKnobTicks[k]);
                     int delta = +1 * factor;
                     KnobRotated?.Invoke(k, delta);
-                    Log($"Pokrętło #{k + 1} -> OBRÓT W PRAWO (CW ▲) [x{factor}]");
+                    Log($"Knob #{k + 1} -> RIGHT (CW ▲) [x{factor}]");
                 }
                 else if (vals[k] == 0x00)
                 {
                     int factor = CalculateAccelFactor(ref _lastKnobTicks[k]);
                     int delta = -1 * factor;
                     KnobRotated?.Invoke(k, delta);
-                    Log($"Pokrętło #{k + 1} -> OBRÓT W LEWO (CCW ▼) [x{factor}]");
+                    Log($"Knob #{k + 1} -> LEFT (CCW ▼) [x{factor}]");
                 }
             }
         }
@@ -1743,7 +1771,7 @@ public partial class MasterHubManager : IMasterHubManager
                 {
                     _knobPressedStates[k] = isDown;
                     KnobPressed?.Invoke(k, isDown);
-                    Log($"Pokrętło #{k + 1} -> {(isDown ? "WCIŚNIĘTE" : "ZWOLNIONE")}");
+                    Log($"Knob #{k + 1} -> {(isDown ? "DOWN" : "UP")}");
                 }
             }
         }
@@ -1776,7 +1804,7 @@ public partial class MasterHubManager : IMasterHubManager
             int factor = CalculateAccelFactor(ref _lastDialTicks);
             int delta = dir * factor;
             DialRotated?.Invoke(delta);
-            Log($"Dial IPS -> {(dir > 0 ? "OBRÓT W PRAWO (CW ▲)" : "OBRÓT W LEWO (CCW ▼)")} [x{factor}]");
+            Log($"Dial -> {(dir > 0 ? "RIGHT (CW ▲)" : "LEFT (CCW ▼)")} [x{factor}]");
         }
         else if (eventId == 0x04) // Click
         {
@@ -1786,7 +1814,7 @@ public partial class MasterHubManager : IMasterHubManager
             {
                 _dialPressed = isDown;
                 DialPressed?.Invoke(isDown);
-                Log($"Dial IPS -> Przycisk {(isDown ? "WCIŚNIĘTY" : "ZWOLNIONY")}");
+                Log($"Dial -> button {(isDown ? "DOWN" : "UP")}");
             }
         }
     }
@@ -1805,7 +1833,7 @@ public partial class MasterHubManager : IMasterHubManager
             catch (ObjectDisposedException) { break; }
             catch (Exception ex)
             {
-                Log($"Błąd w pętli hot-plug: {ex.Message}");
+                Log($"Error in the hot-plug loop: {ex.Message}");
             }
         }
         return Task.CompletedTask;
@@ -1822,7 +1850,7 @@ public partial class MasterHubManager : IMasterHubManager
             try { r = _hKeypad.Release(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             _hKeypad.Dispose();
             _hKeypad = null;
-            Log($"Oddanie modułu Keypad: wynik {r}, {step.ElapsedMilliseconds} ms.");
+            Log($"Handing back the 15 keys: result {r}, {step.ElapsedMilliseconds} ms.");
         }
 
         _hSlider?.Dispose();
@@ -1844,11 +1872,11 @@ public partial class MasterHubManager : IMasterHubManager
             try { r = _hDial.Release(); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             _hDial.Dispose();
             _hDial = null;
-            Log($"Oddanie modułu Dial: wynik {r}, {step.ElapsedMilliseconds} ms.");
+            Log($"Handing back the dial: result {r}, {step.ElapsedMilliseconds} ms.");
         }
     }
 
-    public void Dispose()
+    public virtual void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
@@ -1875,9 +1903,18 @@ public partial class MasterHubManager : IMasterHubManager
         EnterStandby();
         Thread.Sleep(200);
         _leds.Dispose();
-        if (HandBackOnExit) RestoreScreenBrightness();
-        DisconnectAll();
-        Log("Pomyślnie uśpiono i odłączono wszystkie moduły MasterHub.");
+        // A search that is just taking a module over would leave it in software mode: wait for it, but do not hang the exit.
+        bool searchDone = _syncLock.TryEnter(TimeSpan.FromSeconds(3));
+        try
+        {
+            if (HandBackOnExit) RestoreScreenBrightness();
+            DisconnectAll();
+        }
+        finally
+        {
+            if (searchDone) _syncLock.Exit();
+        }
+        Log("All modules are in standby and disconnected.");
     }
 
     /// <summary>

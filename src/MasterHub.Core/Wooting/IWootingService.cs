@@ -1,70 +1,17 @@
-using System;
-using System.Collections.Generic;
-
 namespace MasterHub.Core.Wooting;
 
+/// <summary>
+/// Switches the profile of a Wooting keyboard (0 = digital, 1 … 3 = analog) directly over HID. The keyboard is looked for on the first call,
+/// and again when it no longer answers. A call waits for the keyboard, so it does not belong on the UI thread.
+/// </summary>
 public interface IWootingService
 {
-    /// <summary>
-    /// Czy wykryto podłączoną klawiaturę Wooting przez interfejs kontrolny HID (0x1337).
-    /// </summary>
-    bool IsDeviceConnected { get; }
-
-    /// <summary>
-    /// Nazwa podłączonego modelu Wooting (np. "Wooting 60HE / 60HE+").
-    /// </summary>
+    /// <summary>Name of the keyboard found last, "" when there was none yet.</summary>
     string ConnectedDeviceName { get; }
 
-    /// <summary>
-    /// Ścieżka systemowego interfejsu kontrolnego HID klawiatury Wooting.
-    /// </summary>
-    string DevicePath { get; }
-
-    /// <summary>
-    /// Aktualny indeks profilu klawiatury (0 = Cyfrowy, 1 = Analogowy 1, 2 = Analogowy 2, 3 = Analogowy 3).
-    /// </summary>
-    int CurrentProfileIndex { get; }
-
-    /// <summary>
-    /// Nazwa aktualnie wybranego profilu.
-    /// </summary>
-    string CurrentProfileName { get; }
-
-    /// <summary>
-    /// Lista nazw 4 slotów profilowych odczytanych z pamięci klawiatury Wooting.
-    /// </summary>
-    IReadOnlyList<string> ProfileNames { get; }
-
-    /// <summary>
-    /// Liczba aktywnie skonfigurowanych profili w pamięci klawiatury (1..4).
-    /// </summary>
-    int ConfiguredProfileCount { get; }
-
-    /// <summary>
-    /// Zwraca nazwę profilu dla podanego indeksu (0..3).
-    /// </summary>
-    string GetProfileName(int profileIndex);
-
-    /// <summary>
-    /// Przełącza sprzętowy profil klawiatury Wooting (0 = Digital, 1..3 = Analog).
-    /// </summary>
+    /// <summary>False when there is no keyboard, or it stayed on another profile (the slot is empty in Wootility).</summary>
     bool SwitchProfile(int profileIndex);
 
-    /// <summary>
-    /// Przełącza profil w górę (+1) lub w dół (-1).
-    /// </summary>
-    int CycleProfile(int direction);
-
-    /// <summary>
-    /// Przełącza cyklicznie na kolejny profil klawiatury.
-    /// </summary>
-    int CycleProfileNext();
-
-    /// <summary>
-    /// Ponownie skanuje system w poszukiwaniu urządzeń Wooting i odświeża stan.
-    /// </summary>
-    bool RefreshDevice();
-
-    event Action<int>? ProfileChanged;
-    event Action<string>? LogMessage;
+    /// <summary>To the next (+1) or previous (-1) profile that is set up, counted from the one the keyboard has now.</summary>
+    bool CycleProfile(int direction);
 }

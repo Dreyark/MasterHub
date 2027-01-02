@@ -450,7 +450,7 @@ public class VoicemodService : IVoicemodService
 
         if (IsConnected)
         {
-            bool ok = await SendJsonMessageAsync("playMeme", new { FileName = targetFileName, fileName = targetFileName, IsKeyDown = true }, ct).ConfigureAwait(false);
+            bool ok = await SendJsonMessageAsync("playMeme", new { FileName = targetFileName, IsKeyDown = true }, ct).ConfigureAwait(false);
             if (ok)
             {
                 SoundPlayed?.Invoke(targetFileName);
@@ -629,7 +629,7 @@ public class VoicemodService : IVoicemodService
         }
         finally
         {
-            SetConnected(false);
+            if (ReferenceEquals(ws, _webSocket)) SetConnected(false);   // the loop of an earlier connection must not end the new one
         }
     }
 

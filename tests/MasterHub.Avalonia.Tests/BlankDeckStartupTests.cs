@@ -2,6 +2,7 @@ using System.Reflection;
 using Avalonia.Headless.XUnit;
 using MasterHub.Avalonia.Services;
 using MasterHub.Avalonia.ViewModels.Canvas;
+using MasterHub.Core.Actions;
 using MasterHub.Core.Audio;
 using MasterHub.Core.Integrations.Discord;
 using MasterHub.Core.Integrations.JetKvm;
@@ -13,7 +14,6 @@ using MasterHub.Core.Integrations.Teams;
 using MasterHub.Core.Integrations.Twitch;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Monitoring;
 using MasterHub.Core.Profiles;
@@ -68,7 +68,7 @@ public sealed class BlankDeckStartupTests : IDisposable
         var canvas = new CanvasViewModel(proxy, F<IKeyRenderer>(), F<IAnimatedKeyRenderer>(), F<ISystemControlService>(),
             F<IAudioService>(), F<IRazerService>(), F<IWootingService>(), F<ISystemMonitorService>(), F<INowPlayingService>(),
             F<IObsService>(), F<IDiscordService>(), F<ITeamsService>(), F<ITwitchService>(), F<IKickService>(), F<IJetKvmService>(),
-            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IYouTubeService>(), F<IStreamlabsService>(), profiles);
+            F<ISpotifyService>(), F<IVlcService>(), F<IVoicemodService>(), F<IStreamlabsService>(), profiles);
         return (canvas, (RecordingDevice)(object)proxy, profiles);
     }
 
@@ -82,6 +82,55 @@ public sealed class BlankDeckStartupTests : IDisposable
                 if (Math.Max(c.Red, Math.Max(c.Green, c.Blue)) > 3) return false;
             }
         return true;
+    }
+
+    private static void AssertNothingBound(CanvasViewModel canvas)
+    {
+        Assert.All(canvas.Keys, k => Assert.Equal(DeckActionType.None, k.AssignedAction));
+        Assert.All(canvas.Sliders, s => Assert.Equal(AudioTargetType.None, s.TargetType));
+        Assert.All(canvas.Rollers, r => Assert.Equal(RollerActionType.None, r.AssignedAction));
+        Assert.All(canvas.Knobs, k => Assert.Equal((RollerActionType.None, DeckActionType.None), (k.RotateAction, k.PressAction)));
+        Assert.Equal((RollerActionType.None, DeckActionType.None), (canvas.Dial.RotateAction, canvas.Dial.PressAction));
+    }
+
+    [AvaloniaFact]
+    public void OnTheFirstStart_NothingIsBound()
+    {
+        var (canvas, _, profiles) = Create();
+        AssertNothingBound(canvas);                            // before any profile is on the deck
+
+        canvas.ApplyProfile(profiles.GetActiveProfile());
+        AssertNothingBound(canvas);
+    }
+
+    [AvaloniaFact]
+    public void AProfileThatSaysNothingAboutAControl_BindsNothingToIt()
+    {
+        var (canvas, _, _) = Create();
+
+        canvas.ApplyProfile(new ProfileModel { Id = "bare", Name = "Bare" });   // no faders, rollers or knobs listed
+
+        AssertNothingBound(canvas);
+    }
+
+    [AvaloniaFact]
+    public void SwitchingToAProfileThatSaysNothing_LeavesNothingOfTheOneBefore()
+    {
+        var (canvas, _, _) = Create();
+        var bound = ProfileModel.CreateEmpty("Bound");
+        bound.Sliders[0].TargetType = AudioTargetType.MasterPlayback;
+        bound.Sliders[0].DisplayTarget = "🔊 Master volume";
+        bound.Rollers[0].Action = RollerActionType.MasterVolume;
+        bound.Knobs[0].RotateAction = RollerActionType.MasterVolume;
+        bound.Knobs[0].PressAction = DeckActionType.MasterMute;
+        bound.Dial.RotateAction = RollerActionType.MediaTrack;
+        bound.Dial.PressAction = DeckActionType.MediaPlayPause;
+        canvas.ApplyProfile(bound, saveCurrent: false);
+        Assert.Equal(AudioTargetType.MasterPlayback, canvas.Sliders[0].TargetType);
+
+        canvas.ApplyProfile(new ProfileModel { Id = "bare", Name = "Bare", Dial = null! }, saveCurrent: false);
+
+        AssertNothingBound(canvas);
     }
 
     [AvaloniaFact]

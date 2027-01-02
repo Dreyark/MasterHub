@@ -204,7 +204,9 @@ public sealed class BackupService : IBackupService
     {
         try
         {
-            foreach (var old in List().Skip(MaxSnapshots))
+            var all = List();
+            var wayBack = all.Where(VersionBackup.Is).Take(VersionBackup.AlwaysKept).ToHashSet();
+            foreach (var old in all.Skip(MaxSnapshots).Where(b => !wayBack.Contains(b)))
             {
                 TryDeleteDirectory(old.FullPath);
             }

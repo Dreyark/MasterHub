@@ -26,6 +26,7 @@ LicenseFile=..\LICENSE
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\src\MasterHub.Avalonia\MasterHub.ico
 CloseApplications=yes
 ChangesAssociations=yes
 RestartApplications=no

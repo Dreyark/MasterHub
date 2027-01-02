@@ -21,7 +21,7 @@ public sealed class OpenFileChannel : IDisposable
     private readonly CancellationTokenSource _stop = new();
 
     /// <summary>One channel per Windows session, like the single-instance lock.</summary>
-    public static string DefaultName => $"MasterHub.OpenFile.{Process.GetCurrentProcess().SessionId}";
+    public static string DefaultName => $"MasterHub.OpenFile.{(TestCopy.IsOn ? "Test." : "")}{Process.GetCurrentProcess().SessionId}";
 
     private OpenFileChannel(string name, Action<string> open) => _ = Task.Run(() => ListenAsync(name, open, _stop.Token));
 

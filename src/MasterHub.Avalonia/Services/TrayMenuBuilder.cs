@@ -41,8 +41,7 @@ public sealed class TrayMenuBuilder
     }
 
     /// <summary>The folder with profiles, settings and media.</summary>
-    public static string DataFolder => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MasterHub");
+    public static string DataFolder => AppFolder.Path;
 
     /// <summary>Adds the profile submenu, the autostart switch and the data folder entry to <paramref name="menu"/>.</summary>
     public void AddTo(NativeMenu menu)

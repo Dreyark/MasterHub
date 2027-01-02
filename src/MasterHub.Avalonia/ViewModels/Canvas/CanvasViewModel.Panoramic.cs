@@ -56,10 +56,11 @@ public partial class CanvasViewModel
             SyncPanoramicWallpaperStateToKeys();
             RestartPanorama();
             ApplySceneLights();
+            UpdateMonitoringDemand();   // a scene that followed something is gone
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Błąd nakładania tapety panoramicznej: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"Drawing the wallpaper failed: {ex.Message}");
         }
     }
 
@@ -103,25 +104,25 @@ public partial class CanvasViewModel
         var profile = _profileService.GetActiveProfile();
         if (profile == null) return;
 
-        profile.WallpaperMode = WallpaperMode;
+        profile.WallpaperMode = SavedWallpaperMode;
         profile.PanoramicWallpaperPath = PanoramicWallpaperPath;
         profile.PanoramicWallpaperFitMode = PanoramicWallpaperFitMode;
         profile.PanoramicWallpaperScale = PanoramicWallpaperScale;
         profile.PanoramicWallpaperOffsetX = PanoramicWallpaperOffsetX;
         profile.PanoramicWallpaperOffsetY = PanoramicWallpaperOffsetY;
-        profile.Scene = _scene?.Clone();
+        profile.Scene = SavedScene;
 
         EnsurePagesInitialized(profile);
         if (CurrentPageIndex >= 0 && CurrentPageIndex < profile.Pages.Count)
         {
             var page = profile.Pages[CurrentPageIndex];
-            page.WallpaperMode = WallpaperMode;
+            page.WallpaperMode = SavedWallpaperMode;
             page.PanoramicWallpaperPath = PanoramicWallpaperPath;
             page.PanoramicWallpaperFitMode = PanoramicWallpaperFitMode;
             page.PanoramicWallpaperScale = PanoramicWallpaperScale;
             page.PanoramicWallpaperOffsetX = PanoramicWallpaperOffsetX;
             page.PanoramicWallpaperOffsetY = PanoramicWallpaperOffsetY;
-            page.Scene = _scene?.Clone();
+            page.Scene = SavedScene;
         }
 
         _profileService.SaveProfile(profile);
@@ -139,6 +140,7 @@ public partial class CanvasViewModel
         SyncPanoramicWallpaperStateToKeys();
         StopPanorama();
         BlankPanelAfterWallpaper();   // the gaps between the keys still show the last wallpaper frame
+        UpdateMonitoringDemand();
 
         for (int i = 0; i < Keys.Count; i++)
         {
@@ -211,8 +213,7 @@ public partial class CanvasViewModel
                        key.AppliedLook.Title != null || key.AppliedLook.Subtitle != null || key.TimerTitleOverride != null;
         if (!key.HasAction && !hasText && !key.HasKeyStyle) return null;
 
-        byte[] overlay = ButtonImageRenderer.RenderOverlayPng(renderCustom);
-        return key.TimerRing is { } ring ? ButtonImageRenderer.WithTimerRing(overlay, ring, key.RenderTextColorHex) : overlay;
+        return WithTimerMarks(ButtonImageRenderer.RenderOverlayPng(renderCustom), key);
     }
 
     private void OnStandbyForPanorama(bool standby)
@@ -247,6 +248,8 @@ public partial class CanvasViewModel
 
     private void DisposePanorama()
     {
+        _trialClock?.Stop();
+        DisposeSceneInputs();
         _panoramaTransformTimer?.Stop();
         _panorama?.Dispose();
         _panorama = null;

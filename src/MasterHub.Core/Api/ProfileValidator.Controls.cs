@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using MasterHub.Core.Actions;
 using MasterHub.Core.Audio;
+using MasterHub.Core.Integrations.HomeAssistant;
 using MasterHub.Core.Localization;
 using MasterHub.Core.Profiles;
 
@@ -77,18 +78,24 @@ public static partial class ProfileValidator
                 : $"{at}: 'color' and 'brightness' belong to '{c.Control.Split(':')[0]}', not to its click.");
         }
         ValidateColor(c.Color, $"{at}.color", result);
+
+        bool setsFace = SetsFace(c);
+        if (setsFace && target is not { Kind: ControlKind.Dial, Part: ControlPart.Main })
+            result.Errors.Add($"{at}: 'face', 'moreFaces', 'liveValue' and 'showTimers' are about the screen of the dial; use the control id 'dial' ('liveValue' also goes on keys.N).");
+        else if (setsFace) ValidateFaces(c, at, limits, result);
         int lowest = target.Kind == ControlKind.Dial ? 1 : 0;   // a dial without backlight would lock the module
         if (c.Brightness is { } b && (b < lowest || b > 100)) result.Errors.Add($"{at}.brightness must be {lowest} … 100.");
 
         if (c.Clear)
         {
-            if (!string.IsNullOrEmpty(c.Action) || setsLight) result.Errors.Add($"{at}: 'clear' cannot be combined with 'action', 'color' or 'brightness'.");
+            if (!string.IsNullOrEmpty(c.Action) || setsLight || setsFace)
+                result.Errors.Add($"{at}: 'clear' cannot be combined with 'action', 'color', 'brightness', 'face', 'moreFaces', 'liveValue' or 'showTimers'.");
             return;
         }
 
         if (string.IsNullOrWhiteSpace(c.Action))
         {
-            if (!setsLight) result.Errors.Add($"{at}.action is required (or set 'clear': true).");
+            if (!setsLight && !setsFace && c.Rules == null) result.Errors.Add($"{at}.action is required (or set 'clear': true).");
             else if (!string.IsNullOrEmpty(c.Parameter)) result.Errors.Add($"{at}.parameter needs an 'action'.");
             return;
         }
@@ -116,7 +123,7 @@ public static partial class ProfileValidator
         string? asks = type switch
         {
             AudioTargetType.Process => "a process name such as 'Spotify'",
-            AudioTargetType.HomeAssistantLight => "a light's entity id",
+            AudioTargetType.HomeAssistantLight => $"the entity id of a {HomeAssistantLevels.Kinds}",
             AudioTargetType.ObsSource or AudioTargetType.StreamlabsSource => "the name of an audio source in its mixer",
             _ => null
         };
@@ -124,6 +131,8 @@ public static partial class ProfileValidator
             result.Errors.Add($"{at}.parameter ({asks}) is required for {type}.");
         else if (asks == null && !string.IsNullOrEmpty(c.Parameter))
             result.Errors.Add($"{at}.parameter is not used by {type}.");
+        else if (type == AudioTargetType.HomeAssistantLight && !HomeAssistantLevels.Supports(c.Parameter))
+            result.Errors.Add($"{at}.parameter '{c.Parameter}' is not the entity id of a {HomeAssistantLevels.Kinds}.");
     }
 
     private static void ValidateTurnJob(ControlChange c, string at, ValidationResult result)
@@ -140,8 +149,10 @@ public static partial class ProfileValidator
             result.Errors.Add($"{at}.parameter must name 2–4 turn jobs for Modes, e.g. 'MasterVolume, ScrollVertical'.");
         else if (job.NeedsSource() && string.IsNullOrWhiteSpace(c.Parameter))
             result.Errors.Add($"{at}.parameter (the name of an audio source in its mixer) is required for {job}.");
-        else if (job != RollerActionType.Modes && !job.NeedsSource() && !string.IsNullOrEmpty(c.Parameter))
-            result.Errors.Add($"{at}.parameter is only used by Modes and by the volume of a mixer source.");
+        else if (job != RollerActionType.Modes && !job.TakesName() && !string.IsNullOrEmpty(c.Parameter))
+            result.Errors.Add($"{at}.parameter is only used by Modes, by the volume of a mixer source and by HomeAssistantLightBrightness.");
+        else if (job == RollerActionType.HomeAssistantLightBrightness && !string.IsNullOrEmpty(c.Parameter) && !HomeAssistantLevels.Supports(c.Parameter))
+            result.Errors.Add($"{at}.parameter '{c.Parameter}' is not the entity id of a {HomeAssistantLevels.Kinds}.");
     }
 
     private static void ValidateClick(ControlChange c, ControlRef target, string at, AssistantLimits? limits, ValidationResult result)
@@ -166,7 +177,7 @@ public static partial class ProfileValidator
             case ControlKind.Roller:
                 var roller = Entry(profile.Rollers ??= new(), r => r.Index == target.Index, () => new RollerAssignmentModel { Index = target.Index });
                 roller.Action = c.Clear ? RollerActionType.None : Enum.Parse<RollerActionType>(c.Action!, ignoreCase: true);
-                roller.Parameter = roller.Action.NeedsSource() ? c.Parameter ?? "" : "";
+                roller.Parameter = roller.Action.TakesName() ? c.Parameter ?? "" : "";
                 break;
             case ControlKind.Knob: ApplyKnob(profile, target, c); break;
             default: ApplyDial(profile.Dial ??= new(), target, c); break;
@@ -208,6 +219,9 @@ public static partial class ProfileValidator
             AudioTargetType.MasterRecording => loc.GetString("Fader_Mic", "Microphone"),
             AudioTargetType.ForegroundApp => loc.GetString("Fader_ForegroundApp", "Program on top"),
             AudioTargetType.EverythingElse => loc.GetString("Fader_EverythingElse", "Everything else"),
+            AudioTargetType.DiscordMicVolume => loc.GetString("Vol_DiscordMic", "Discord: microphone volume"),
+            AudioTargetType.DiscordVolume => loc.GetString("Vol_Discord", "Discord: volume of what you hear"),
+            AudioTargetType.SpotifyVolume => loc.GetString("Vol_Spotify", "Spotify: volume of the device it plays on"),
             AudioTargetType.None => loc.GetString("Slider_Unassigned", "Unassigned"),
             AudioTargetType.HomeAssistantLight => "💡 " + process,
             AudioTargetType.ObsSource => "OBS: " + process,
@@ -235,6 +249,7 @@ public static partial class ProfileValidator
                 if (knob.LedMode == KnobLedMode.Disable) knob.LedMode = KnobLedMode.Static;
             }
             knob.Brightness = LightLevel(c, knob.Brightness);
+            if (c.Rules != null) knob.LookRules = RulesOf(c.Rules);
             return;
         }
 
@@ -252,6 +267,8 @@ public static partial class ProfileValidator
 
             if (!string.IsNullOrEmpty(c.Color)) dial.ColorHex = c.Color;
             if (c.Brightness is { } level) dial.Brightness = (byte)level;
+            if (c.Rules != null) dial.LookRules = RulesOf(c.Rules);
+            ApplyFace(dial, c);
             return;
         }
 

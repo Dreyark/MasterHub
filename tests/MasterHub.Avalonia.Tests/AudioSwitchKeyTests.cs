@@ -66,6 +66,58 @@ public class AudioSwitchKeyTests
         Assert.Equal("My sound", key.CustomTitle);
     }
 
+    private static AudioDeviceInfo[] Devices(string now) =>
+        [.. new[] { "Speakers", "Headphones", "Monitor" }.Select(name => new AudioDeviceInfo(name, name, false, name == now))];
+
+    [AvaloniaFact]
+    public void TheKey_ShowsTheDeviceWindowsUses_AlsoWhenItWasChangedElsewhere()
+    {
+        var (service, windows) = LiveProxy<IAudioDeviceService>.Create();
+        windows.Values["GetAllDevices"] = Devices("Speakers");
+        using var rig = new DeckRig(audioDevices: service);
+        string both = new AudioSwitchParameter(false, new("Speakers", "Speakers"), new("Headphones", "Headphones")).Format();
+        var model = new Core.Profiles.KeyAssignmentModel { Action = DeckActionType.AudioOutputSwitch, ActionParameter = both, CustomSubtitle = "Headphones ⇄ Speakers" };
+        rig.Pick(rig.Save("Sound", new[] { model }));
+
+        Assert.True(DeckRig.PumpUntil(() => rig.Key(0).IsActiveToggleState), "the first device is the one in use");
+        Assert.Equal("Speakers ⇄ Headphones", rig.Key(0).DisplaySubtitle);
+        Assert.Equal("Speakers ⇄ Headphones", rig.Key(0).GetEffectiveSubtitle());
+
+        windows.Values["GetAllDevices"] = Devices("Headphones");
+        windows.Raise("DefaultDeviceChanged");
+        Assert.True(DeckRig.PumpUntil(() => !rig.Key(0).IsActiveToggleState), "changed in Windows");
+        Assert.Equal("Headphones ⇄ Speakers", rig.Key(0).DisplaySubtitle);
+
+        windows.Values["GetAllDevices"] = Devices("Monitor");   // neither of the two: the press goes to the first
+        windows.Values["SetDefault"] = true;
+        rig.Down(0);
+        Assert.True(DeckRig.PumpUntil(() => windows.Log("SetDefault").Count == 1));
+        Assert.StartsWith("SetDefault(Speakers", windows.Log("SetDefault")[0]);
+        Assert.False(rig.Key(0).IsActiveToggleState);   // Windows still says "Monitor"
+    }
+
+    [AvaloniaFact]
+    public void ASwitchThatDidNotWork_MarksTheKey()
+    {
+        var (service, windows) = LiveProxy<IAudioDeviceService>.Create();
+        windows.Values["GetAllDevices"] = Devices("Speakers");   // SetDefault answers "no"
+        using var rig = new DeckRig(audioDevices: service);
+        string both = new AudioSwitchParameter(false, new("Speakers", "Speakers"), new("Headphones", "Headphones")).Format();
+        string gone = new AudioSwitchParameter(false, new("Old", "Old"), new("Older", "Older")).Format();
+        rig.Pick(rig.Save("Sound", new[]
+        {
+            new Core.Profiles.KeyAssignmentModel { Action = DeckActionType.AudioOutputSwitch, ActionParameter = both },
+            new Core.Profiles.KeyAssignmentModel { Action = DeckActionType.AudioOutputSwitch, ActionParameter = gone }
+        }));
+
+        rig.Down(0);
+        rig.Down(1);
+
+        Assert.True(DeckRig.PumpUntil(() => rig.Key(0).LastActionFailed && rig.Key(1).LastActionFailed), "no failure mark");
+        Assert.Single(windows.Log("SetDefault"));
+        Assert.True(rig.Key(0).IsActiveToggleState);
+    }
+
     [AvaloniaFact]
     public void Inspector_Section_Renders()
     {

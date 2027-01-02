@@ -19,7 +19,6 @@ using MasterHub.Core.Integrations.Spotify;
 using MasterHub.Core.Integrations.Vlc;
 using MasterHub.Core.Integrations.Voicemod;
 using MasterHub.Core.Integrations.Twitch;
-using MasterHub.Core.Integrations.YouTube;
 using MasterHub.Core.Media;
 using MasterHub.Core.Models;
 using MasterHub.Core.Monitoring;
@@ -95,21 +94,6 @@ public partial class CanvasViewModel
         });
     }
 
-    private void OnObsReplayBufferChanged(bool isActive)
-    {
-        Dispatcher.UIThread.Post(() =>
-        {
-            foreach (var key in Keys)
-            {
-                if (key.AssignedAction == DeckActionType.ObsSaveReplayBuffer)
-                {
-                    key.IsActiveToggleState = isActive;
-                    RenderKeyVisual(key, sendToHardware: true);
-                }
-            }
-        });
-    }
-
     private void OnObsStudioModeChanged(bool isActive)
     {
         Dispatcher.UIThread.Post(() =>
@@ -138,6 +122,7 @@ public partial class CanvasViewModel
                 _ = _obsService.GetStudioModeEnabledAsync();
                 _ = _obsService.GetCurrentProgramSceneAsync();
             }
+            _ = RefreshObsSourceKeysAsync();
         });
     }
 
@@ -160,30 +145,6 @@ public partial class CanvasViewModel
                 }
             }
         });
-    }
-
-    private void OnYouTubeStatusUpdated(YouTubeStreamStatus status)
-    {
-        Dispatcher.UIThread.Post(() =>
-        {
-            foreach (var key in Keys)
-            {
-                if (key.AssignedAction == DeckActionType.YouTubeLiveViewers)
-                {
-                    key.LiveValueText = status.IsLive
-                        ? FormatViewerCount(status.ConcurrentViewers)
-                        : "OFFLINE";
-                    RenderKeyVisual(key, sendToHardware: true);
-                }
-            }
-        });
-    }
-
-    private static string FormatViewerCount(int count)
-    {
-        if (count >= 1_000_000) return $"{count / 1_000_000.0:0.#}M";
-        if (count >= 1_000) return $"{count / 1_000.0:0.#}K";
-        return count.ToString();
     }
 
     private void OnTwitchEmoteOnlyChanged(bool enabled)

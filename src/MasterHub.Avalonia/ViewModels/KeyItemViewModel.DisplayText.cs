@@ -62,7 +62,7 @@ public partial class KeyItemViewModel
     {
         get
         {
-            if (IsActiveToggleState && ActiveCustomTitle != null && !(IsStreamDeckAction && ActiveCustomTitle.Length == 0)) return ActiveCustomTitle;
+            if (IsActiveToggleState && !string.IsNullOrEmpty(ActiveCustomTitle)) return ActiveCustomTitle;
             if (IsMultiStateAction && string.IsNullOrEmpty(CustomTitle)) return ActionDisplayName;
             if (LabelTitle != null) return LabelTitle;
             return GetOriginalActionTitle();
@@ -156,7 +156,7 @@ public partial class KeyItemViewModel
                 DeckActionType.ObsStartRecord => $"{loc.GetString("Deck_Record", "REC")} ON",
                 DeckActionType.ObsStopRecord => $"{loc.GetString("Deck_Record", "REC")} OFF",
                 DeckActionType.ObsToggleVirtualCam => "VCAM",
-                DeckActionType.ObsSaveReplayBuffer => "REPLAY",
+                DeckActionType.ObsSaveReplayBuffer or DeckActionType.ObsReplayToggle => "REPLAY",
                 DeckActionType.ObsSceneSwitch => !string.IsNullOrWhiteSpace(ObsSceneName) ? ObsSceneName : (!string.IsNullOrWhiteSpace(ActionParameter) ? ActionParameter : loc.GetString("Deck_Scene", "SCENA")),
                 DeckActionType.ObsStudioModeToggle => "STUDIO",
                 DeckActionType.ObsTriggerTransition => loc.GetString("Deck_Transition", "PRZEJŚCIE"),
@@ -173,6 +173,8 @@ public partial class KeyItemViewModel
                 DeckActionType.TwitchChatEmoteOnly => "EMOTE",
                 DeckActionType.TwitchChatSlowMode => "SLOW",
                 DeckActionType.TwitchChatSubOnly => "SUBS",
+                DeckActionType.TwitchChatFollowersOnly => "FOLLOW",
+                DeckActionType.TwitchSnoozeAd => "SNOOZE",
                 DeckActionType.TwitchClearChat => "CLEAR",
                 DeckActionType.TwitchSendMessage => !string.IsNullOrWhiteSpace(ActionParameter) ? (ActionParameter.Length > 8 ? ActionParameter.Substring(0, 8) + ".." : ActionParameter) : "CHAT",
                 DeckActionType.TwitchCreateClip => "CLIP",
@@ -186,11 +188,16 @@ public partial class KeyItemViewModel
                 DeckActionType.KickClearChat => "CLEAR",
                 DeckActionType.KickSendMessage => !string.IsNullOrWhiteSpace(ActionParameter) ? (ActionParameter.Length > 8 ? ActionParameter.Substring(0, 8) + ".." : ActionParameter) : "CHAT",
                 DeckActionType.KickCreateClip => "CLIP",
+                DeckActionType.KickSetTitle => ShortParameter("TITLE"),
+                DeckActionType.KickSetCategory => ShortParameter("GAME"),
+                DeckActionType.KickAdBreak => !string.IsNullOrWhiteSpace(ActionParameter) ? $"{ActionParameter}S" : "ADS",
                 DeckActionType.SpotifyToggleShuffle => IsActiveToggleState ? "SHUF ON" : "SHUF OFF",
                 DeckActionType.SpotifyToggleRepeat => !string.IsNullOrWhiteSpace(ActionParameter) ? ActionParameter : (IsActiveToggleState ? "REPEAT" : "REP OFF"),
                 DeckActionType.SpotifyLikeTrack => IsActiveToggleState ? "LIKED" : "LIKE",
                 DeckActionType.SpotifyAddToQueue => "QUEUE",
                 DeckActionType.SpotifyPlayUri => "PLAY",
+                DeckActionType.SpotifyPlaylistAdd => "LIST +",
+                DeckActionType.SpotifyPlaylistRemove => "LIST -",
                 DeckActionType.VlcPlayPause => IsActiveToggleState ? "PAUSE" : "PLAY",
                 DeckActionType.VlcStop => "STOP",
                 DeckActionType.VlcNext => "NEXT",
@@ -223,6 +230,7 @@ public partial class KeyItemViewModel
                 DeckActionType.DiscordScreenShareToggle => "DC STREAM",
                 DeckActionType.DiscordPushToTalk => "DC PTT",
                 DeckActionType.DiscordJoinVoiceChannel => !string.IsNullOrWhiteSpace(ActionParameter) ? (ActionParameter.Length > 8 ? ActionParameter.Substring(0, 8) + ".." : ActionParameter.ToUpperInvariant()) : "DC VOICE",
+                DeckActionType.DiscordLeaveVoiceChannel => "DC LEAVE",
                 DeckActionType.TeamsMuteToggle => "TEAMS MUTE",
                 DeckActionType.TeamsCameraToggle => "TEAMS CAM",
                 DeckActionType.TeamsRaiseHand => "TEAMS HAND",
@@ -287,8 +295,9 @@ public partial class KeyItemViewModel
         get
         {
             if (IsMonitoringAction && !string.IsNullOrWhiteSpace(_liveValueText)) return _liveValueText;
-            if (IsActiveToggleState && ActiveCustomSubtitle != null) return ActiveCustomSubtitle;
-            if (CustomSubtitle != null) return CustomSubtitle;
+            if (IsActiveToggleState && !string.IsNullOrEmpty(ActiveCustomSubtitle)) return ActiveCustomSubtitle;
+            if (CountdownText != null) return CountdownText;
+            if (CustomSubtitle != null) return ShownSubtitle;
             if (!string.IsNullOrWhiteSpace(_liveValueText)) return _liveValueText;
             return GetOriginalActionSubtitle();
         }
@@ -362,30 +371,33 @@ public partial class KeyItemViewModel
                 DeckActionType.ObsStartRecord => loc.GetString("Sub_ObsStartRecord", "Włącz nagrywanie"),
                 DeckActionType.ObsStopRecord => loc.GetString("Sub_ObsStopRecord", "Wyłącz nagrywanie"),
                 DeckActionType.ObsToggleVirtualCam => IsActiveToggleState ? loc.GetString("Sub_ObsVirtualCamActive", "● VCAM WŁ") : loc.GetString("Sub_ObsVirtualCam", "Kamera wirtualna"),
+                DeckActionType.ObsReplayToggle => OnMark(loc.GetString("Sub_ObsReplayToggle")),
                 DeckActionType.ObsSaveReplayBuffer => loc.GetString("Sub_ObsReplay", "Zapisz powtórkę"),
                 DeckActionType.ObsSceneSwitch => loc.GetString("Sub_ObsScene", "Scena OBS"),
                 DeckActionType.ObsStudioModeToggle => IsActiveToggleState ? loc.GetString("Sub_ObsStudioActive", "● STUDIO WŁ") : loc.GetString("Sub_ObsStudio", "Tryb studyjny"),
                 DeckActionType.ObsTriggerTransition => loc.GetString("Sub_ObsTransition", "Wyzwalacz przejścia"),
-                DeckActionType.ObsPauseRecord => loc.GetString("Sub_ObsPauseRecord"),
+                DeckActionType.ObsPauseRecord => OnMark(loc.GetString("Sub_ObsPauseRecord")),
                 DeckActionType.ObsScreenshot => loc.GetString("Sub_ObsScreenshot"),
-                DeckActionType.ObsSourceMute => loc.GetString("Sub_ObsSourceMute"),
-                DeckActionType.ObsSourceVisibility => loc.GetString("Sub_ObsSourceVisibility"),
+                DeckActionType.ObsSourceMute => OnMark(loc.GetString("Sub_ObsSourceMute")),
+                DeckActionType.ObsSourceVisibility => OnMark(loc.GetString("Sub_ObsSourceVisibility")),
                 DeckActionType.ObsSceneCollection => loc.GetString("Sub_ObsSceneCollection"),
                 DeckActionType.ObsProfile => loc.GetString("Sub_ObsProfile"),
-                DeckActionType.ObsFilterToggle => loc.GetString("Sub_ObsFilterToggle"),
-                DeckActionType.TwitchShieldMode => IsActiveToggleState && AssignedAction == DeckActionType.TwitchShieldMode ? "● " + loc.GetString("Sub_TwitchShieldMode") : loc.GetString("Sub_TwitchShieldMode"),
-                DeckActionType.TwitchSetTitle => loc.GetString("Sub_TwitchSetTitle"),
-                DeckActionType.TwitchSetCategory => loc.GetString("Sub_TwitchSetCategory"),
+                DeckActionType.ObsFilterToggle => OnMark(loc.GetString("Sub_ObsFilterToggle")),
+                DeckActionType.TwitchShieldMode => OnMark(loc.GetString("Sub_TwitchShieldMode")),
+                DeckActionType.TwitchSetTitle or DeckActionType.KickSetTitle => loc.GetString("Sub_TwitchSetTitle"),
+                DeckActionType.TwitchSetCategory or DeckActionType.KickSetCategory => loc.GetString("Sub_TwitchSetCategory"),
                 DeckActionType.TwitchChatEmoteOnly => IsActiveToggleState ? loc.GetString("Sub_TwitchEmoteActive", "● TYLKO EMOTKI") : loc.GetString("Sub_TwitchEmote", "Tylko emotki"),
                 DeckActionType.TwitchChatSlowMode => IsActiveToggleState ? loc.GetString("Sub_TwitchSlowActive", "● TRYB POWOLNY") : loc.GetString("Sub_TwitchSlow", "Tryb powolny"),
                 DeckActionType.TwitchChatSubOnly => IsActiveToggleState ? loc.GetString("Sub_TwitchSubActive", "● DLA SUBÓW") : loc.GetString("Sub_TwitchSub", "Dla subów"),
+                DeckActionType.TwitchChatFollowersOnly => (IsActiveToggleState ? "● " : "") + loc.GetString("Sub_TwitchFollowers"),
+                DeckActionType.TwitchSnoozeAd => loc.GetString("Sub_TwitchSnoozeAd"),
                 DeckActionType.TwitchClearChat => loc.GetString("Sub_TwitchClear", "Wyczyść czat"),
                 DeckActionType.TwitchSendMessage => loc.GetString("Sub_TwitchSend", "Wyślij wiadomość"),
                 DeckActionType.TwitchCreateClip => loc.GetString("Sub_TwitchClip", "Utwórz klip"),
                 DeckActionType.TwitchCreateMarker => loc.GetString("Sub_TwitchMarker", "Znacznik streamu"),
                 DeckActionType.TwitchStartRaid => loc.GetString("Sub_TwitchRaid", "Rozpocznij Raid"),
                 DeckActionType.TwitchCancelRaid => loc.GetString("Sub_TwitchCancelRaid", "Anuluj Raid"),
-                DeckActionType.TwitchRunCommercial => loc.GetString("Sub_TwitchAd", "Przerwa reklamowa"),
+                DeckActionType.TwitchRunCommercial or DeckActionType.KickAdBreak => loc.GetString("Sub_TwitchAd", "Przerwa reklamowa"),
                 DeckActionType.KickChatEmoteOnly => IsActiveToggleState ? loc.GetString("Sub_KickEmoteActive", "● TYLKO EMOTKI") : loc.GetString("Sub_KickEmote", "Tylko emotki"),
                 DeckActionType.KickChatSlowMode => IsActiveToggleState ? loc.GetString("Sub_KickSlowActive", "● TRYB POWOLNY") : loc.GetString("Sub_KickSlow", "Tryb powolny"),
                 DeckActionType.KickChatSubOnly => IsActiveToggleState ? loc.GetString("Sub_KickSubActive", "● DLA SUBÓW") : loc.GetString("Sub_KickSub", "Dla subów"),
@@ -397,6 +409,8 @@ public partial class KeyItemViewModel
                 DeckActionType.SpotifyLikeTrack => IsActiveToggleState ? loc.GetString("Sub_SpotifyLiked", "💚 W ulubionych") : loc.GetString("Sub_SpotifyLike", "Polub utwór"),
                 DeckActionType.SpotifyAddToQueue => loc.GetString("Sub_SpotifyAddToQueue", "Dodaj do kolejki"),
                 DeckActionType.SpotifyPlayUri => loc.GetString("Sub_SpotifyPlayUri", "Uruchom playlistę"),
+                DeckActionType.SpotifyPlaylistAdd => loc.GetString("Sub_SpotifyPlaylistAdd"),
+                DeckActionType.SpotifyPlaylistRemove => loc.GetString("Sub_SpotifyPlaylistRemove"),
                 DeckActionType.VlcPlayPause => IsActiveToggleState ? loc.GetString("Sub_VlcPlaying", "● Odtwarzanie") : loc.GetString("Sub_VlcPaused", "Wstrzymano"),
                 DeckActionType.VlcStop => loc.GetString("Sub_VlcStop", "Zatrzymaj VLC"),
                 DeckActionType.VlcNext => loc.GetString("Sub_VlcNext", "Następny utwór"),
@@ -428,6 +442,7 @@ public partial class KeyItemViewModel
                 DeckActionType.DiscordCameraToggle => IsActiveToggleState ? loc.GetString("Sub_CamOn", "● KAMERA WŁ") : "Discord Video",
                 DeckActionType.DiscordScreenShareToggle => IsActiveToggleState ? loc.GetString("Sub_GoLive", "● EKRAN WŁ") : "Discord Screen",
                 DeckActionType.DiscordPushToTalk => IsActiveToggleState ? loc.GetString("Sub_Talk", "● NADAWANIE") : "Push-To-Talk",
+                DeckActionType.DiscordLeaveVoiceChannel => loc.GetString("Sub_LeaveVoice"),
                 DeckActionType.DiscordJoinVoiceChannel => IsActiveToggleState ? loc.GetString("Sub_Connected", "● POŁĄCZONO") : loc.GetString("Sub_JoinVoice", "Dołącz do kanału"),
                 DeckActionType.TeamsMuteToggle => IsActiveToggleState ? loc.GetString("Sub_Muted", "● WYCISZONY") : "Ctrl+Shift+M",
                 DeckActionType.TeamsCameraToggle => IsActiveToggleState ? loc.GetString("Sub_CamOn", "● KAMERA WŁ") : "Ctrl+Shift+O",
@@ -537,6 +552,7 @@ public partial class KeyItemViewModel
         DeckActionType.ObsToggleRecord or DeckActionType.ObsStartRecord or DeckActionType.ObsStopRecord => IsActiveToggleState ? "⏹️" : "🔴",
         DeckActionType.ObsToggleVirtualCam => IsActiveToggleState ? "🟢" : "📹",
         DeckActionType.ObsSaveReplayBuffer => "💾",
+        DeckActionType.ObsReplayToggle => IsActiveToggleState ? "🟢" : "🔁",
         DeckActionType.ObsSceneSwitch => "🎬",
         DeckActionType.ObsStudioModeToggle => IsActiveToggleState ? "🎬" : "🎭",
         DeckActionType.ObsTriggerTransition => "🔀",
@@ -553,6 +569,8 @@ public partial class KeyItemViewModel
         DeckActionType.TwitchChatEmoteOnly => IsActiveToggleState ? "🔒" : "😀",
         DeckActionType.TwitchChatSlowMode => IsActiveToggleState ? "⏱️" : "🐢",
         DeckActionType.TwitchChatSubOnly => IsActiveToggleState ? "🌟" : "⭐",
+        DeckActionType.TwitchChatFollowersOnly => "👥",
+        DeckActionType.TwitchSnoozeAd => "⏰",
         DeckActionType.TwitchClearChat => "🧹",
         DeckActionType.TwitchSendMessage => "💬",
         DeckActionType.TwitchCreateClip => "🎬",
@@ -566,11 +584,16 @@ public partial class KeyItemViewModel
         DeckActionType.KickClearChat => "🧹",
         DeckActionType.KickSendMessage => "💬",
         DeckActionType.KickCreateClip => "🎬",
+        DeckActionType.KickSetTitle => "✏️",
+        DeckActionType.KickSetCategory => "🎮",
+        DeckActionType.KickAdBreak => "📺",
         DeckActionType.SpotifyToggleShuffle => "🔀",
         DeckActionType.SpotifyToggleRepeat => "🔁",
         DeckActionType.SpotifyLikeTrack => IsActiveToggleState ? "💚" : "🤍",
         DeckActionType.SpotifyAddToQueue => "➕",
         DeckActionType.SpotifyPlayUri => "▶️",
+        DeckActionType.SpotifyPlaylistAdd => "🎶",
+        DeckActionType.SpotifyPlaylistRemove => "🗑️",
         DeckActionType.VlcPlayPause => IsActiveToggleState ? "⏸️" : "▶️",
         DeckActionType.VlcStop => "⏹️",
         DeckActionType.VlcNext => "⏭️",
@@ -603,6 +626,7 @@ public partial class KeyItemViewModel
         DeckActionType.DiscordScreenShareToggle => IsActiveToggleState ? "📡" : "🖥️",
         DeckActionType.DiscordPushToTalk => IsActiveToggleState ? "🗣️" : "🎙️",
         DeckActionType.DiscordJoinVoiceChannel => "🔊",
+        DeckActionType.DiscordLeaveVoiceChannel => "📴",
         DeckActionType.TeamsMuteToggle => IsActiveToggleState ? "🔇" : "🎙️",
         DeckActionType.TeamsCameraToggle => IsActiveToggleState ? "🚫" : "📷",
         DeckActionType.TeamsRaiseHand => IsActiveToggleState ? "🙋" : "✋",
@@ -672,7 +696,7 @@ public partial class KeyItemViewModel
         DeckActionType.GoToPage or DeckActionType.GoToProfile or DeckActionType.OpenFolder or DeckActionType.GoBack or DeckActionType.GoHome or DeckActionType.NextPage or DeckActionType.PreviousPage => LocalizationService.Instance.GetString("Cat_Nav", "Nawigacja"),
         DeckActionType.ObsToggleStream or DeckActionType.ObsStartStream or DeckActionType.ObsStopStream or
         DeckActionType.ObsToggleRecord or DeckActionType.ObsStartRecord or DeckActionType.ObsStopRecord or
-        DeckActionType.ObsToggleVirtualCam or DeckActionType.ObsSaveReplayBuffer or DeckActionType.ObsSceneSwitch or
+        DeckActionType.ObsToggleVirtualCam or DeckActionType.ObsSaveReplayBuffer or DeckActionType.ObsReplayToggle or DeckActionType.ObsSceneSwitch or
         DeckActionType.ObsStudioModeToggle or DeckActionType.ObsTriggerTransition or
         DeckActionType.ObsPauseRecord or DeckActionType.ObsScreenshot or DeckActionType.ObsSourceMute or DeckActionType.ObsSourceVisibility or
         DeckActionType.ObsSceneCollection or DeckActionType.ObsProfile or DeckActionType.ObsFilterToggle or
@@ -682,6 +706,8 @@ public partial class KeyItemViewModel
         DeckActionType.TwitchSendMessage or DeckActionType.TwitchCreateClip or
         DeckActionType.TwitchCreateMarker or DeckActionType.TwitchStartRaid or
         DeckActionType.TwitchCancelRaid or DeckActionType.TwitchRunCommercial or
+        DeckActionType.TwitchChatFollowersOnly or DeckActionType.TwitchSnoozeAd or
+        DeckActionType.KickSetTitle or DeckActionType.KickSetCategory or DeckActionType.KickAdBreak or
         DeckActionType.KickChatEmoteOnly or DeckActionType.KickChatSlowMode or
         DeckActionType.KickChatSubOnly or DeckActionType.KickClearChat or
         DeckActionType.KickSendMessage or DeckActionType.KickCreateClip or
@@ -691,7 +717,7 @@ public partial class KeyItemViewModel
         DeckActionType.DiscordMuteToggle or DeckActionType.DiscordDeafenToggle or
         DeckActionType.DiscordCameraToggle or DeckActionType.DiscordScreenShareToggle or
         DeckActionType.DiscordPushToTalk or
-        DeckActionType.DiscordJoinVoiceChannel or
+        DeckActionType.DiscordJoinVoiceChannel or DeckActionType.DiscordLeaveVoiceChannel or
         DeckActionType.TeamsMuteToggle or DeckActionType.TeamsCameraToggle or
         DeckActionType.TeamsRaiseHand or DeckActionType.TeamsLeaveMeeting => LocalizationService.Instance.GetString("Cat_Streaming", "Streaming"),
         DeckActionType.DisplayCpuUsage or DeckActionType.DisplayRamUsage or DeckActionType.DisplayGpuUsage or DeckActionType.DisplayCpuTemp or
@@ -714,6 +740,10 @@ public partial class KeyItemViewModel
         _ when AssignedAction.ToString().StartsWith("HomeAssistant") => LocalizationService.Instance.GetString("Cat_SmartHome", "Smart Home"),
         _ => LocalizationService.Instance.GetString("Cat_All", "Inne")
     };
+
+    /// <summary>What the key was given, cut to fit it, or a word for a key that has nothing yet.</summary>
+    private string ShortParameter(string empty) =>
+        string.IsNullOrWhiteSpace(ActionParameter) ? empty : ActionParameter.Length > 8 ? ActionParameter[..8] + ".." : ActionParameter;
 
     public bool RequiresActionParameter => NeedsParameter(AssignedAction);
 
@@ -746,6 +776,11 @@ public partial class KeyItemViewModel
         DeckActionType.TwitchCreateMarker or
         DeckActionType.TwitchStartRaid or
         DeckActionType.TwitchRunCommercial or
+        DeckActionType.TwitchChatSlowMode or
+        DeckActionType.TwitchChatFollowersOnly or
+        DeckActionType.KickSetTitle or
+        DeckActionType.KickSetCategory or
+        DeckActionType.KickAdBreak or
         DeckActionType.KickSendMessage or
         DeckActionType.YouTubeLiveViewers or
         DeckActionType.StreamlabsSceneSwitch or
@@ -754,6 +789,8 @@ public partial class KeyItemViewModel
         DeckActionType.DiscordJoinVoiceChannel or
         DeckActionType.SpotifyAddToQueue or
         DeckActionType.SpotifyPlayUri or
+        DeckActionType.SpotifyPlaylistAdd or
+        DeckActionType.SpotifyPlaylistRemove or
         DeckActionType.VoicemodVoiceSelect or
         DeckActionType.VoicemodPlaySound or
         DeckActionType.HomeAssistantToggle or
@@ -801,7 +838,11 @@ public partial class KeyItemViewModel
                 DeckActionType.ObsProfile => loc.GetString("ParamLabel_ObsProfile"),
                 DeckActionType.ObsFilterToggle => loc.GetString("ParamLabel_ObsFilterToggle"),
                 DeckActionType.TwitchSetTitle => loc.GetString("ParamLabel_TwitchSetTitle"),
-                DeckActionType.TwitchSetCategory => loc.GetString("ParamLabel_TwitchSetCategory"),
+                DeckActionType.TwitchSetCategory or DeckActionType.KickSetCategory => loc.GetString("ParamLabel_TwitchSetCategory"),
+                DeckActionType.TwitchChatSlowMode => loc.GetString("ParamLabel_TwitchSlow"),
+                DeckActionType.TwitchChatFollowersOnly => loc.GetString("ParamLabel_TwitchFollowers"),
+                DeckActionType.KickSetTitle => loc.GetString("ParamLabel_KickSetTitle"),
+                DeckActionType.KickAdBreak => loc.GetString("ParamLabel_KickAd"),
                 DeckActionType.TwitchSendMessage => loc.GetString("ParamLabel_TwitchMessage", "Treść wiadomości do wysłania na czat:"),
                 DeckActionType.TwitchCreateMarker => loc.GetString("ParamLabel_TwitchMarker", "Opis znacznika transmisji (opcjonalny, max 140 znaków):"),
                 DeckActionType.TwitchStartRaid => loc.GetString("ParamLabel_TwitchRaid", "Docelowy kanał Twitch do raidu:"),
@@ -814,6 +855,7 @@ public partial class KeyItemViewModel
                 DeckActionType.DiscordJoinVoiceChannel => loc.GetString("ParamLabel_DiscordVoice", "Link do kanału lub ID kanału Discord:"),
                 DeckActionType.SpotifyAddToQueue => loc.GetString("ParamLabel_SpotifyQueue", "URI lub URL utworu Spotify (spotify:track:...):"),
                 DeckActionType.SpotifyPlayUri => loc.GetString("ParamLabel_SpotifyPlayUri", "URI lub URL playlisty / albumu / utworu Spotify:"),
+                DeckActionType.SpotifyPlaylistAdd or DeckActionType.SpotifyPlaylistRemove => loc.GetString("ParamLabel_SpotifyPlaylist"),
                 DeckActionType.VoicemodVoiceSelect => loc.GetString("ParamLabel_VoicemodVoice", "ID lub nazwa głosu Voicemod (np. clean, robot, cave):"),
                 DeckActionType.VoicemodPlaySound => loc.GetString("ParamLabel_VoicemodSound", "Nazwa pliku lub ID mema/dźwięku Voicemod (FileName):"),
                 DeckActionType.HomeAssistantToggle => loc.GetString("ParamLabel_HomeAssistantToggle", "Identyfikator encji (np. light.living_room, switch.fan):"),
@@ -857,8 +899,10 @@ public partial class KeyItemViewModel
                 DeckActionType.ObsSceneCollection => loc.GetString("ParamWatermark_ObsSceneCollection"),
                 DeckActionType.ObsProfile => loc.GetString("ParamWatermark_ObsProfile"),
                 DeckActionType.ObsFilterToggle => loc.GetString("ParamWatermark_ObsFilterToggle"),
-                DeckActionType.TwitchSetTitle => loc.GetString("ParamWatermark_TwitchSetTitle"),
-                DeckActionType.TwitchSetCategory => loc.GetString("ParamWatermark_TwitchSetCategory"),
+                DeckActionType.TwitchSetTitle or DeckActionType.KickSetTitle => loc.GetString("ParamWatermark_TwitchSetTitle"),
+                DeckActionType.TwitchSetCategory or DeckActionType.KickSetCategory => loc.GetString("ParamWatermark_TwitchSetCategory"),
+                DeckActionType.TwitchChatSlowMode or DeckActionType.KickAdBreak => loc.GetString("ParamWatermark_Seconds30"),
+                DeckActionType.TwitchChatFollowersOnly => loc.GetString("ParamWatermark_TwitchFollowers"),
                 DeckActionType.TwitchSendMessage => loc.GetString("ParamWatermark_TwitchMessage", "np. GG WP!, !discord, Witajcie na streamie!"),
                 DeckActionType.TwitchCreateMarker => loc.GetString("ParamWatermark_TwitchMarker", "np. Epicki clutch, Śmieszna sytuacja, Boss pokonany..."),
                 DeckActionType.TwitchStartRaid => loc.GetString("ParamWatermark_TwitchRaid", "np. streamer_pl, shroud, ninja"),
@@ -871,6 +915,7 @@ public partial class KeyItemViewModel
                 DeckActionType.DiscordJoinVoiceChannel => loc.GetString("ParamWatermark_DiscordVoice", "np. https://discord.com/channels/... lub ID kanału"),
                 DeckActionType.SpotifyAddToQueue => loc.GetString("ParamWatermark_SpotifyQueue", "np. spotify:track:4cOdK2wGLETKBW3PvgPWqT lub link open.spotify.com"),
                 DeckActionType.SpotifyPlayUri => loc.GetString("ParamWatermark_SpotifyPlayUri", "np. spotify:playlist:37i9dQZF1DXcBWIGoYBM5M lub link open.spotify.com"),
+                DeckActionType.SpotifyPlaylistAdd or DeckActionType.SpotifyPlaylistRemove => loc.GetString("ParamWatermark_SpotifyPlaylist"),
                 DeckActionType.VoicemodVoiceSelect => loc.GetString("ParamWatermark_VoicemodVoice", "np. clean, robot, magic-chords, astronaut"),
                 DeckActionType.VoicemodPlaySound => loc.GetString("ParamWatermark_VoicemodSound", "np. Airhorn, Bruh lub wybierz z listy w Ustawieniach..."),
                 DeckActionType.HomeAssistantToggle => loc.GetString("ParamWatermark_HomeAssistantToggle", "np. light.salon, switch.gniazdko"),

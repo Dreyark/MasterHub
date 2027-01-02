@@ -65,7 +65,8 @@ public sealed class YouTubeService : IYouTubeService
         }
         else
         {
-            _httpClient = new HttpClient
+            // No cookies: with them YouTube sends a new visitor from the EU to its consent page instead of the channel.
+            _httpClient = new HttpClient(new HttpClientHandler { UseCookies = false })
             {
                 Timeout = TimeSpan.FromSeconds(10)
             };
@@ -87,6 +88,21 @@ public sealed class YouTubeService : IYouTubeService
         {
             _apiKey = apiKey.Trim();
         }
+    }
+
+    private Task<YouTubeStreamStatus> ReadStatusAsync(string target, string apiKey, CancellationToken ct)
+    {
+        var parsed = ParseTargetIdentifier(target);
+        return string.IsNullOrWhiteSpace(apiKey) ? FetchViaPublicPageAsync(parsed, ct) : FetchViaDataApiV3Async(parsed, apiKey, ct);
+    }
+
+    /// <summary>Leaves the state of the service alone: the keys that show it may follow another channel.</summary>
+    public async Task<MasterHub.Core.Integrations.StreamAudience?> GetAudienceAsync(string channel, CancellationToken cancellationToken = default)
+    {
+        string target = string.IsNullOrWhiteSpace(channel) ? _targetIdentifier : channel.Trim();
+        if (target.Length == 0) return null;
+        var status = await ReadStatusAsync(target, _apiKey, cancellationToken).ConfigureAwait(false);
+        return status.Success && (!status.IsLive || status.ViewersKnown) ? new(status.IsLive, status.ConcurrentViewers) : null;   // the owner of a stream can hide the number
     }
 
     public async Task<YouTubeStreamStatus> FetchStreamStatusAsync(
@@ -119,18 +135,7 @@ public sealed class YouTubeService : IYouTubeService
 
         try
         {
-            var parsed = ParseTargetIdentifier(rawTarget);
-            YouTubeStreamStatus status;
-
-            if (!string.IsNullOrWhiteSpace(effectiveApiKey))
-            {
-                status = await FetchViaDataApiV3Async(parsed, effectiveApiKey, cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                status = await FetchViaPublicPageAsync(parsed, cancellationToken).ConfigureAwait(false);
-            }
-
+            var status = await ReadStatusAsync(rawTarget, effectiveApiKey, cancellationToken).ConfigureAwait(false);
             ApplyStatus(status);
             return status;
         }
@@ -455,7 +460,8 @@ public sealed class YouTubeService : IYouTubeService
             StreamTitle: streamTitle,
             ChannelTitle: channelTitle,
             VideoId: videoId,
-            ErrorMessage: null);
+            ErrorMessage: null,
+            ViewersKnown: hasConcurrentViewersField);
     }
 
     private async Task<YouTubeStreamStatus> FetchViaPublicPageAsync(
@@ -478,7 +484,8 @@ public sealed class YouTubeService : IYouTubeService
         }
 
         using var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
+        bool consentPage = response.RequestMessage?.RequestUri?.Host.StartsWith("consent.", StringComparison.OrdinalIgnoreCase) == true;
+        if (!response.IsSuccessStatusCode || consentPage)
         {
             return new YouTubeStreamStatus(
                 Success: false,
@@ -488,7 +495,7 @@ public sealed class YouTubeService : IYouTubeService
                 StreamTitle: string.Empty,
                 ChannelTitle: string.Empty,
                 VideoId: target.IsVideoId ? target.Identifier : null,
-                ErrorMessage: $"Kod odpowiedzi HTTP {(int)response.StatusCode}");
+                ErrorMessage: consentPage ? ServiceText.Of("YouTubeConsent") : ServiceText.Of("YouTubeStatus", (int)response.StatusCode));
         }
 
         string html = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
@@ -497,18 +504,14 @@ public sealed class YouTubeService : IYouTubeService
                       Regex.IsMatch(html, @"""isLiveNow""\s*:\s*true", RegexOptions.CultureInvariant);
 
         int viewers = 0;
+        // On a live page "originalViewCount" is the number watching now; "viewCount" counts every view the stream ever had.
         var concurrentMatch = Regex.Match(html, @"""concurrentViewers""\s*:\s*""?(\d+)""?", RegexOptions.CultureInvariant);
-        if (concurrentMatch.Success && int.TryParse(concurrentMatch.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int cv))
+        if (!concurrentMatch.Success) concurrentMatch = Regex.Match(html, @"""originalViewCount""\s*:\s*""(\d+)""", RegexOptions.CultureInvariant);
+        bool viewersKnown = false;
+        if (isLive && concurrentMatch.Success && int.TryParse(concurrentMatch.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int cv))
         {
             viewers = cv;
-        }
-        else if (isLive)
-        {
-            var viewCountMatch = Regex.Match(html, @"""viewCount""\s*:\s*""(\d+)""", RegexOptions.CultureInvariant);
-            if (viewCountMatch.Success && int.TryParse(viewCountMatch.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int vc))
-            {
-                viewers = vc;
-            }
+            viewersKnown = true;
         }
 
         string? videoId = target.IsVideoId ? target.Identifier : null;
@@ -532,11 +535,6 @@ public sealed class YouTubeService : IYouTubeService
             author = Regex.Unescape(authorMatch.Groups[1].Value);
         }
 
-        if (!isLive)
-        {
-            viewers = 0;
-        }
-
         return new YouTubeStreamStatus(
             Success: true,
             IsLive: isLive,
@@ -545,7 +543,8 @@ public sealed class YouTubeService : IYouTubeService
             StreamTitle: title,
             ChannelTitle: author,
             VideoId: videoId,
-            ErrorMessage: null);
+            ErrorMessage: null,
+            ViewersKnown: viewersKnown);
     }
 
     private void ApplyStatus(YouTubeStreamStatus status)
@@ -578,11 +577,11 @@ public sealed class YouTubeService : IYouTubeService
             LiveStateChanged?.Invoke(_isLive);
             if (_isLive)
             {
-                LogMessage?.Invoke($"[YOUTUBE] 🔴 Transmisja NA ŻYWO! Widzowie: {_concurrentViewers} ({_channelTitle})");
+                LogMessage?.Invoke($"[YOUTUBE] 🔴 LIVE now. Viewers: {_concurrentViewers} ({_channelTitle})");
             }
             else if (previousLive)
             {
-                LogMessage?.Invoke("[YOUTUBE] ⚫ Transmisja YouTube zakończona (OFFLINE).");
+                LogMessage?.Invoke("[YOUTUBE] ⚫ The YouTube stream ended (OFFLINE).");
             }
         }
 

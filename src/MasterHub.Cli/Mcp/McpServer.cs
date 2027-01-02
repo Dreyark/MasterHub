@@ -175,6 +175,9 @@ public sealed partial class McpServer
                     ["background"] = Str("#rrggbb"),
                     ["text_color"] = Str("#rrggbb"),
                     ["image"] = Str("A picture from add_image or add_animation (or 'none' to take it off). Give title and subtitle \"\" to show the picture alone."),
+                    ["icon"] = IconSchema(),
+                    ["icon_color"] = IconColorSchema(),
+                    ["live_value"] = LiveValueSchema(),
                     ["style"] = StyleSchema()
                 })),
             ("set_control", Schema("Change one control: a key, a fader, a roller, a knob or the dial. A change without 'action' only changes how it looks and keeps what it does. All or nothing: a refused change says why.",
@@ -188,9 +191,17 @@ public sealed partial class McpServer
                     ["background"] = Str("#rrggbb"),
                     ["text_color"] = Str("#rrggbb"),
                     ["image"] = Str("A picture from add_image or add_animation (or 'none' to take it off). Give title and subtitle \"\" to show the picture alone."),
+                    ["icon"] = IconSchema(),
+                    ["icon_color"] = IconColorSchema(),
                     ["style"] = StyleSchema(),
                     ["color"] = Str("#rrggbb light of a fader, knob or the dial."),
                     ["brightness"] = new JsonObject { ["type"] = "integer", ["description"] = "0–100, fader, knob or dial (dial from 1)." },
+                    ["face"] = FaceSchema(),
+                    ["live_value"] = LiveValueSchema(),
+                    ["more_faces"] = MoreFacesSchema(),
+                    ["show_timers"] = ShowTimersSchema(),
+                    ["rules"] = RulesSchema(),
+                    ["timer"] = TimerSchema(),
                     ["page"] = new JsonObject { ["type"] = "integer", ["description"] = "Page of the profile, from 1." },
                     ["profile"] = Profile()
                 }, "control")),
@@ -202,7 +213,9 @@ public sealed partial class McpServer
                     ["profile"] = Profile()
                 }, "control")),
             ("set_lights", Schema("Set the deck's lights for now (not saved; they stay until another profile is applied).",
-                new JsonObject { ["mode"] = Str("profile, off, color or rainbow."), ["color"] = Str("#rrggbb, only with mode 'color'.") }, "mode"))
+                new JsonObject { ["mode"] = Str("profile, off, color or rainbow."), ["color"] = Str("#rrggbb, only with mode 'color'.") }, "mode")),
+            SceneTool(),
+            IconTool()
         };
 
         var all = tools.Concat(DesignTools()).Concat(DialTools());
@@ -230,6 +243,7 @@ public sealed partial class McpServer
             {
                 "design_guide" => DesignGuide.Text,
                 "read_controls" or "notify" or "show_status" or "ask_physical" => await CallDialToolAsync(name, arguments, ct),
+                "list_icons" => ListIcons(Text(arguments, "search")),
                 "list_actions" => ListActions(Text(arguments, "search")),
                 _ => await CallApiToolAsync(name, arguments, ct)
             };
@@ -300,9 +314,17 @@ public sealed partial class McpServer
                     BackgroundColorHex = clear ? null : Text(a, "background"),
                     TextColorHex = clear ? null : Text(a, "text_color"),
                     Image = clear ? null : Text(a, "image"),
+                    Icon = clear ? null : Text(a, "icon"),
+                    IconColor = clear ? null : Text(a, "icon_color"),
                     Style = clear ? null : Style(a),
                     Color = clear ? null : Text(a, "color"),
                     Brightness = !clear && a["brightness"] is JsonValue b && b.TryGetValue<int>(out int level) ? level : null,
+                    Face = clear ? null : Face(a),
+                    LiveValue = clear ? null : LiveValue(a),
+                    MoreFaces = clear ? null : MoreFaces(a),
+                    ShowTimers = clear ? null : ShowTimers(a),
+                    Rules = clear ? null : Rules(a),
+                    Timer = clear ? null : Timer(a),
                     Page = a["page"] is JsonValue v && v.TryGetValue<int>(out int page) ? page : null
                 };
 
@@ -310,6 +332,9 @@ public sealed partial class McpServer
                 string warnings = result.Warnings is { Count: > 0 } ? " Warnings: " + string.Join(" ", result.Warnings) : "";
                 return $"Changed {change.Control} in \"{target.Name}\"." + warnings;
             }
+
+            case "set_scene":
+                return await SetSceneAsync(client, a, ct);
 
             case "set_lights":
                 await client.SetLightsAsync(Text(a, "mode") ?? "", Text(a, "color"), ct);
@@ -334,6 +359,9 @@ public sealed partial class McpServer
             BackgroundColorHex = Text(a, "background"),
             TextColorHex = Text(a, "text_color"),
             Image = Text(a, "image"),
+            Icon = Text(a, "icon"),
+            IconColor = Text(a, "icon_color"),
+            LiveValue = LiveValue(a),
             Style = Style(a)
         };
 
