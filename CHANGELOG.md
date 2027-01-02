@@ -44,6 +44,11 @@ All notable changes to MasterHub. Format: [Keep a Changelog](https://keepachange
 - MasterHub has its own icon: on the program, its shortcuts, `.mhdeck` files and the installer.
 - Image tab → **Effect**: an old film, a glitch or a neon tube over the whole key, also on a wallpaper or a living deck. From outside: `masterhub-cli key 3 --effect neon` and `effect` in the MCP tools and the local API.
 
+### Security
+- The JetKVM keys that force a server off or reset it now work like shutting down this PC: on the deck they need a hold of 1.5 s, a click in the window asks first. Before, one touch was enough. **If you have such a key, a short press no longer runs it**; the inspector of the key has a switch to run it on a single press again. An AI assistant may put them only on a hold. They can no longer be a state of a multi-state key; one that is already there asks first.
+- The question before an import also names the keys that shut down, restart or suspend a computer, those of JetKVM, and those that call any service of Home Assistant. An imported profile can no longer switch off the hold before a shutdown: you decide that on your own PC.
+- An AI assistant without "more power" could put a script on a key by writing its name another way ("run.bat.", "run" without the ending, `%ComSpec%`, a `file:` address) or by choosing a kind that was not on the list (Windows Terminal, Python, `.msix`, `.url` and others). These are refused now.
+
 ### Changed
 - The search for modules, which runs every two seconds, no longer asks WMI. On the PC it was measured on, that question took about 115 ms each time; the one in its place takes under 1 ms.
 - Log lines and module names in the diagnostics report are in English in every language.
@@ -89,6 +94,14 @@ All notable changes to MasterHub. Format: [Keep a Changelog](https://keepachange
 - Spotify: what is playing is shown also on devices whose volume Spotify cannot set. Links with a page language (`open.spotify.com/intl-de/…`) work.
 - Keys put back on the base get the brightness you set, not 100 %. A key held while the module is taken off no longer stays pressed, so push-to-talk ends.
 - While Windows falls asleep or shuts down, the modules that were just handed back are no longer taken again, and closing the app waits for a module that is just being connected.
+- Restoring the oldest backup while 30 were kept deleted that backup first and then all profiles. The backup you restore is never cleared away now, and nothing is changed when the copy of the current state cannot be saved.
+- With "one brightness for all" on, picking a profile wrote the brightness of its last module over all its others. The profile keeps what was saved; moving a slider still sets them all.
+- Going to the first page, to the page already shown, back to a page, removing a folder, or a key that goes to the profile already on the deck, within a moment after changing a key lost that change.
+- A module that was taken off and put back stayed without its colours until they were changed.
+- Live values: one address or command that did not answer held up all the others for up to 10 seconds. Each is fetched on its own now.
+- Live values: a command that writes a lot of error messages never finished and showed "–".
+- Live values: a calendar event that was moved far from its usual date was missed, and a moved or cancelled date written in another time zone than its series was not recognised.
+- Local API and MCP: changing the same key on two pages in one request was refused as a duplicate, and an empty entry in the list gave an error 500 instead of a reason.
 
 ## [0.4.0] - 2026-12-23
 

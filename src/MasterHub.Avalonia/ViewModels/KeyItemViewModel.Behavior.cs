@@ -65,7 +65,7 @@ public partial class KeyItemViewModel
 
     private bool _skipPowerConfirmation;
 
-    /// <summary>Opt-out of hold-to-confirm for shutdown/restart/sleep (T-03). Default: confirmation required.</summary>
+    /// <summary>Opt-out of hold-to-confirm for shutdown/restart/sleep and the power cut and reset of a server (T-03). Default: confirmation required.</summary>
     public bool SkipPowerConfirmation
     {
         get => _skipPowerConfirmation;
@@ -104,7 +104,7 @@ public partial class KeyItemViewModel
     /// <summary>Mute keys that can be push-to-talk / push-to-mute.</summary>
     public bool IsMuteAction => AssignedAction is DeckActionType.MicMute or DeckActionType.DiscordMuteToggle or DeckActionType.TeamsMuteToggle;
 
-    /// <summary>True for keys that shut down, restart or suspend the PC (the inspector shows the opt-out only for them).</summary>
+    /// <summary>True for keys that shut down, restart or suspend the PC or a server (the inspector shows the opt-out only for them).</summary>
     public bool IsPowerConfirmAction => PowerActionGuard.IsDestructive(AssignedAction);
 
     public string PressModeDisplay => PressMode switch

@@ -123,6 +123,18 @@ public partial class CanvasViewModel
         OnPropertyChanged(nameof(CanDeleteCurrentPage));
     }
 
+    /// <summary>
+    /// Saves what the deck shows and reads the profile after that. The profile service hands out a fresh copy read from disk on every call, so a
+    /// copy taken before the save lacks the last edits, and putting it on the deck would take them back.
+    /// </summary>
+    private ProfileModel? SaveAndReadProfile()
+    {
+        SaveCurrentStateToActiveProfile();
+        var prof = _profileService.GetActiveProfile();
+        if (prof != null) EnsurePagesInitialized(prof);
+        return prof;
+    }
+
     [RelayCommand]
     public void NextPage()
     {
@@ -134,7 +146,7 @@ public partial class CanvasViewModel
 
         _animatedKeyRenderer.StopAllAnimations();
         DeselectAll();
-        SaveCurrentStateToActiveProfile();
+        prof = SaveAndReadProfile() ?? prof;
         if (CurrentPageIndex < prof.Pages.Count - 1)
         {
             CurrentPageIndex++;
@@ -158,7 +170,7 @@ public partial class CanvasViewModel
 
         _animatedKeyRenderer.StopAllAnimations();
         DeselectAll();
-        SaveCurrentStateToActiveProfile();
+        prof = SaveAndReadProfile() ?? prof;
         if (CurrentPageIndex > 0)
         {
             CurrentPageIndex--;
@@ -176,14 +188,9 @@ public partial class CanvasViewModel
     {
         if (IsInsideFolder) return;
 
-        // Save first and read the profile afterwards: the profile service hands out a fresh copy read from disk on every call,
-        // so a copy taken before the save would not have the keys just saved and writing it back would drop them.
         DeselectAll();
-        SaveCurrentStateToActiveProfile();
-
-        var prof = _profileService.GetActiveProfile();
+        var prof = SaveAndReadProfile();
         if (prof == null) return;
-        EnsurePagesInitialized(prof);
 
         int newIdx = prof.Pages.Count;
         var newPage = KeyPageModel.Create(newIdx, DefaultNames.Page(newIdx + 1));
@@ -200,8 +207,8 @@ public partial class CanvasViewModel
     {
         if (IsInsideFolder) return;
         if (!await _confirmDialog.ConfirmAsync(MasterHub.Avalonia.Services.ConfirmRequests.DeletePage())) return;
-        var prof = _profileService.GetActiveProfile();
-        if (prof == null || prof.Pages == null || prof.Pages.Count <= 1) return;
+        var prof = SaveAndReadProfile();   // the faders and knobs belong to every page: their last edits stay
+        if (prof == null || prof.Pages.Count <= 1) return;
 
         DeselectAll();
         int toRemove = CurrentPageIndex;
@@ -227,7 +234,7 @@ public partial class CanvasViewModel
         DeselectAll();
         if (_navStack.Count > 0)
         {
-            SaveCurrentStateToActiveProfile();
+            prof = SaveAndReadProfile() ?? prof;
             var prev = _navStack.Pop();
             CurrentPageIndex = prev.PageIndex;
             CurrentFolderId = prev.FolderId;
@@ -248,11 +255,9 @@ public partial class CanvasViewModel
     [RelayCommand]
     public void NavigateHome()
     {
-        var prof = _profileService.GetActiveProfile();
-        if (prof == null) return;
-
         DeselectAll();
-        SaveCurrentStateToActiveProfile();
+        var prof = SaveAndReadProfile();
+        if (prof == null) return;
         _navStack.Clear();
         CurrentFolderId = null;
         CurrentFolderName = "";
@@ -271,7 +276,7 @@ public partial class CanvasViewModel
 
         _animatedKeyRenderer.StopAllAnimations();
         DeselectAll();
-        SaveCurrentStateToActiveProfile();
+        prof = SaveAndReadProfile() ?? prof;
         _navStack.Push((CurrentPageIndex, CurrentFolderId, CurrentFolderName));
         CurrentFolderId = null;
         CurrentFolderName = "";
@@ -286,7 +291,8 @@ public partial class CanvasViewModel
         {
             folderNameOrId = MasterHub.Core.Localization.LocalizationService.Instance.GetString("Default_FolderName", "New folder");
         }
-        var prof = _profileService.GetActiveProfile();
+        DeselectAll();
+        var prof = SaveAndReadProfile();
         if (prof == null) return;
 
         prof.Folders ??= new List<KeyFolderModel>();
@@ -303,8 +309,6 @@ public partial class CanvasViewModel
 
         EnsureFolderKeysInitialized(folder);
 
-        DeselectAll();
-        SaveCurrentStateToActiveProfile();
         _navStack.Push((CurrentPageIndex, CurrentFolderId, CurrentFolderName));
         CurrentFolderId = folder.Id;
         CurrentFolderName = folder.Name;
@@ -323,7 +327,7 @@ public partial class CanvasViewModel
     public void DeleteFolder(string folderNameOrId)
     {
         if (string.IsNullOrWhiteSpace(folderNameOrId)) return;
-        var prof = _profileService.GetActiveProfile();
+        var prof = SaveAndReadProfile();
         if (prof == null || prof.Folders == null) return;
 
         var folder = prof.Folders.FirstOrDefault(f =>

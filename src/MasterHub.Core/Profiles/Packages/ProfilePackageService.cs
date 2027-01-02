@@ -76,13 +76,21 @@ public static class ProfilePaths
     /// <summary>Forgets which stored token each live value (of a key or of the dial) sends: the name in somebody else's profile may be the name of a token on this PC.</summary>
     public static void ClearTokenNames(ProfileModel profile)
     {
-        var keys = (profile.Keys ?? new())
-            .Concat((profile.Pages ?? new()).SelectMany(p => p.Keys ?? new()))
-            .Concat((profile.Folders ?? new()).SelectMany(f => f.Keys ?? new()));
-        foreach (var key in keys)
+        foreach (var key in AllKeys(profile))
             if (key.LiveValue != null) key.LiveValue.TokenName = "";
         foreach (var onDial in profile.Dial?.AllLiveValues() ?? []) onDial.TokenName = "";
     }
+
+    /// <summary>A key that shuts something down asks for a hold again: only the owner of this PC may switch that off.</summary>
+    public static void AskBeforePowerActions(ProfileModel profile)
+    {
+        foreach (var key in AllKeys(profile)) key.SkipPowerConfirmation = false;
+    }
+
+    private static IEnumerable<KeyAssignmentModel> AllKeys(ProfileModel profile) =>
+        (profile.Keys ?? new())
+            .Concat((profile.Pages ?? new()).SelectMany(p => p.Keys ?? new()))
+            .Concat((profile.Folders ?? new()).SelectMany(f => f.Keys ?? new()));
 
     /// <summary>Every distinct non-empty picture path of the profile.</summary>
     public static IReadOnlyList<string> Collect(ProfileModel profile)
@@ -93,7 +101,7 @@ public static class ProfilePaths
     }
 }
 
-/// <summary>Something in an imported profile that can run a program, open a file or a web page, or type text.</summary>
+/// <summary>Something in an imported profile that can run a program, open a file or a web page, type text, or switch a computer off.</summary>
 /// <param name="Page">1-based page number, or the folder name.</param>
 /// <param name="Key">1-based key number.</param>
 /// <param name="Action">What the key does.</param>
@@ -371,7 +379,10 @@ public static class ProgramScanner
         DeckActionType.OpenApplication, DeckActionType.OpenFile, DeckActionType.OpenWebsite, DeckActionType.CloseApplication,
         DeckActionType.TextPaste, DeckActionType.Hotkey, DeckActionType.HotkeySwitch, DeckActionType.MacroPlay,
         DeckActionType.StreamDeckPluginAction, DeckActionType.MultiAction, DeckActionType.ConditionalAction, DeckActionType.MultiState,
-        DeckActionType.TypeText, DeckActionType.HttpRequest   // T-17: types text / calls an address
+        DeckActionType.TypeText, DeckActionType.HttpRequest,   // T-17: types text / calls an address
+        DeckActionType.HomeAssistantCallService,               // any service of the house
+        DeckActionType.SystemShutdown, DeckActionType.SystemRestart, DeckActionType.SystemSleep,
+        DeckActionType.JetKvmPowerShort, DeckActionType.JetKvmPowerLong, DeckActionType.JetKvmReset
     };
 
     public static IReadOnlyList<ProgramRisk> Scan(ProfileModel profile)

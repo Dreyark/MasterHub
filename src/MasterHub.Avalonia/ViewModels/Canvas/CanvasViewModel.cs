@@ -189,7 +189,7 @@ public partial class CanvasViewModel : ObservableObject, IDisposable
 
     public void SyncAllBrightness(byte brightness, string source)
     {
-        if (_isSyncing) return;
+        if (_isSyncing || _isApplyingProfile) return;   // a profile brings a brightness for each module
         _isSyncing = true;
         try
         {

@@ -8,13 +8,13 @@ namespace MasterHub.Avalonia.ViewModels.Canvas;
 public partial class CanvasViewModel
 {
     /// <summary>
-    /// Shutdown / restart / sleep (ROADMAP B-02). Runs at once when the hardware key was held for
+    /// Shutdown / restart / sleep, and the power cut and reset of a server (ROADMAP B-02). Runs at once when the hardware key was held for
     /// <c>PowerActionGuard.HoldToConfirmMs</c> or the key opted out; every other trigger (a click in the Studio,
     /// a rotary push, a multi-action step) asks first through the in-app confirmation overlay.
     /// </summary>
     /// <param name="key">The key that carries the action.</param>
-    /// <param name="kind"><c>Shutdown</c>, <c>Restart</c> or <c>Sleep</c> (selects the localised texts).</param>
-    /// <param name="action">The system call.</param>
+    /// <param name="kind"><c>Shutdown</c>, <c>Restart</c>, <c>Sleep</c>, <c>KvmOff</c> or <c>KvmReset</c> (selects the localised texts).</param>
+    /// <param name="action">What runs then.</param>
     private void RunPowerAction(KeyItemViewModel key, string kind, Action action)
     {
         if (key.SkipPowerConfirmation || ReferenceEquals(_holdConfirmedKey, key))

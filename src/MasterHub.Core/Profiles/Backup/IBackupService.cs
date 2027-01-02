@@ -34,7 +34,7 @@ public interface IBackupService
     /// <summary>
     /// Restores a snapshot: first takes a <c>before-restore</c> snapshot (so a restore can itself be undone), then
     /// replaces the whole profile set and <c>settings.json</c>. Profiles created after the snapshot disappear.
-    /// Returns <c>false</c> for an unknown or unsafe name.
+    /// Returns <c>false</c> for an unknown or unsafe name, and when the first snapshot could not be taken; nothing was changed then.
     /// </summary>
     bool Restore(string name);
 

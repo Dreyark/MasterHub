@@ -259,7 +259,7 @@ public partial class CanvasViewModel
                         {
                             DeselectAll();
                             _profileService.SetActiveProfile(targetProf.Id);
-                            ApplyProfile(targetProf);
+                            SwitchToProfile(targetProf);   // saves first and reads the profile after that: the key may name the one on the deck
                         });
                     }
                 }

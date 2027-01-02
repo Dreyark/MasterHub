@@ -74,7 +74,7 @@ public static class ConfirmRequests
         };
         var lines = risks.Take(Shown).Select(r => $"• {Where(r)}: {r.Action} {r.Detail}".TrimEnd());
         string list = string.Join("\n", lines) + (risks.Count > Shown ? $"\n… +{risks.Count - Shown}" : "");
-        return Create("ImportPrograms", "This profile can run programs", "Importing it will not run anything, but these keys can start programs, open files or web pages, or type text when pressed:\n\n{0}\n\nImport only profiles from people you trust.", "Import profile", list);
+        return Create("ImportPrograms", "This profile can run programs", "Importing it will not run anything, but these keys can start programs, open files or web pages, type text, or switch a computer off when pressed:\n\n{0}\n\nImport only profiles from people you trust.", "Import profile", list);
     }
 
     public static ConfirmRequest AllowCommand(string commandLine) =>

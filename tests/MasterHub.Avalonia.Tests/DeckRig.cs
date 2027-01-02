@@ -93,6 +93,7 @@ public sealed class DeckRig : IDisposable
     public LiveProxy<IObsService> Obs { get; }
     public LiveProxy<ITwitchService> Twitch { get; }
     public LiveProxy<IKickService> Kick { get; }
+    public LiveProxy<IJetKvmService> Kvm { get; }
     public LiveProxy<ISpotifyService> Spotify { get; }
     public LiveProxy<IStreamDeckPluginHost> Plugins { get; }
     public LiveProxy<ISystemMonitorService> Monitor { get; }
@@ -103,7 +104,7 @@ public sealed class DeckRig : IDisposable
 
     public DeckRig(IKeyInteractionEngine? engine = null, MasterHub.Core.Timers.ITimerService? timers = null,
         MasterHub.Core.LiveValues.ILiveValueService? liveValues = null, MasterHub.Core.Devices.IMasterHubManager? driver = null,
-        MasterHub.Core.Audio.IAudioDeviceService? audioDevices = null)
+        MasterHub.Core.Audio.IAudioDeviceService? audioDevices = null, MasterHub.Core.Dialogs.IConfirmDialogService? confirm = null)
     {
         static T F<T>() where T : class => EmptyProxy<T>.Create();
         Profiles = new ProfileService(_dir, new SecretProtectionService());
@@ -117,6 +118,7 @@ public sealed class DeckRig : IDisposable
         (var obs, Obs) = LiveProxy<IObsService>.Create();
         (var twitch, Twitch) = LiveProxy<ITwitchService>.Create();
         (var kick, Kick) = LiveProxy<IKickService>.Create();
+        (var kvm, Kvm) = LiveProxy<IJetKvmService>.Create();
         (var spotify, Spotify) = LiveProxy<ISpotifyService>.Create();
         (var plugins, Plugins) = LiveProxy<IStreamDeckPluginHost>.Create();
         (var monitor, Monitor) = LiveProxy<ISystemMonitorService>.Create();
@@ -131,9 +133,9 @@ public sealed class DeckRig : IDisposable
         IKeyRenderer keys = driver == null ? F<IKeyRenderer>() : new KeyRenderer(driver);
         Canvas = new CanvasViewModel(deck, keys, driver == null ? F<IAnimatedKeyRenderer>() : new AnimatedKeyRenderer(keys), system,
             audio, razer, wooting, monitor, F<INowPlayingService>(),
-            obs, discord, F<ITeamsService>(), twitch, kick, F<IJetKvmService>(),
+            obs, discord, F<ITeamsService>(), twitch, kick, kvm,
             spotify, F<IVlcService>(), F<IVoicemodService>(), F<IStreamlabsService>(), Profiles,
-            homeAssistantService: home, keyInteractionEngine: engine, streamDeckPluginHost: plugins, timers: timers, albumCover: cover, liveValues: liveValues, audioDevices: audioDevices)
+            homeAssistantService: home, keyInteractionEngine: engine, streamDeckPluginHost: plugins, timers: timers, albumCover: cover, liveValues: liveValues, audioDevices: audioDevices, confirmDialog: confirm)
         {
             SuppressAudioOnStartup = false,
             Notices = new NoticeCenter()

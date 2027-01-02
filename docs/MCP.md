@@ -86,7 +86,7 @@ Every request of the MCP server is marked as coming from an assistant, and the a
 
 - no `HomeAssistantCallService` (use `HomeAssistantToggle`, `HomeAssistantTurnOn`, `HomeAssistantTurnOff` with an entity id);
 - no scripts, installers or shells (`.bat`, `.ps1`, `.vbs`, `.msi`, `cmd`, `powershell` …) as the target of `OpenApplication` / `OpenFile`;
-- anything that closes, quits, deletes or shuts down (`SystemShutdown`, `SystemRestart`, `SystemSleep`, `CloseApplication`, shortcuts like Alt+F4 or Ctrl+W) only on a **hold** (`keys.N:hold`), never on a plain press.
+- anything that closes, quits, deletes or shuts down (`SystemShutdown`, `SystemRestart`, `SystemSleep`, `JetKvmPowerLong`, `JetKvmReset`, `CloseApplication`, shortcuts like Alt+F4 or Ctrl+W) only on a **hold** (`keys.N:hold`), never on a plain press.
 
 The first two can be lifted by **you**, by starting the server with the environment variable `MASTERHUB_MCP_MORE_POWER=1` ("more power"). The hold rule is never lifted. The model cannot set the variable.
 

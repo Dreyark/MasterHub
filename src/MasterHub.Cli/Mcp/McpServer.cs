@@ -390,20 +390,18 @@ public sealed partial class McpServer
 
     private static string ListActions(string? search)
     {
-        var holdOnly = new[] { DeckActionType.SystemShutdown, DeckActionType.SystemRestart, DeckActionType.SystemSleep, DeckActionType.CloseApplication, DeckActionType.SystemVirtualDesktopClose };
-
         var actions = Enum.GetValues<DeckActionType>()
             .Where(x => x is not (DeckActionType.None or DeckActionType.DefaultNumber or DeckActionType.StreamDeckPluginAction))
-            .Select(x => x.ToString())
-            .Where(n => string.IsNullOrWhiteSpace(search) || n.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))
-            .OrderBy(n => n, StringComparer.Ordinal)
-            .Select(n => new
+            .Select(x => (Action: x, Name: x.ToString()))
+            .Where(x => string.IsNullOrWhiteSpace(search) || x.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))
+            .OrderBy(x => x.Name, StringComparer.Ordinal)
+            .Select(x => new
             {
-                name = n,
-                limit = n == nameof(DeckActionType.HomeAssistantCallService) ? "not allowed for an assistant"
-                    : holdOnly.Any(h => h.ToString() == n) ? "only on a hold (keys.N:hold)"
-                    : n == nameof(DeckActionType.Hotkey) ? "closing shortcuts (Alt+F4, Ctrl+W …) only on a hold"
-                    : n is nameof(DeckActionType.OpenApplication) or nameof(DeckActionType.OpenFile) ? "no scripts, installers or shells"
+                name = x.Name,
+                limit = AssistantGuard.NeedsMorePower(x.Action) ? "not allowed for an assistant"
+                    : AssistantGuard.IsHoldOnly(x.Action) ? "only on a hold (keys.N:hold)"
+                    : x.Action is DeckActionType.Hotkey or DeckActionType.HotkeySwitch ? "closing shortcuts (Alt+F4, Ctrl+W …) only on a hold"
+                    : x.Action is DeckActionType.OpenApplication or DeckActionType.OpenFile ? "no scripts, installers or shells"
                     : null
             });
 

@@ -52,7 +52,7 @@ internal static class DesignGuide
         These rules are enforced by the app, not by this text. A refused change tells you why:
         - No action that calls an arbitrary service (`HomeAssistantCallService`): use `HomeAssistantToggle`, `HomeAssistantTurnOn` or `HomeAssistantTurnOff` with an entity id.
         - No scripts, installers or shells (`.bat`, `.ps1`, `.vbs`, `cmd`, `powershell` …) as the target of `OpenApplication` or `OpenFile`.
-        - Anything that closes, quits, deletes or shuts down (`SystemShutdown`, `SystemRestart`, `SystemSleep`, `CloseApplication`, shortcuts such as Alt+F4 or Ctrl+W) is accepted **only on a hold**: use the control id `keys.N:hold` (or `knobs.N:hold`, `dial:hold`).
+        - Anything that closes, quits, deletes or shuts down (`SystemShutdown`, `SystemRestart`, `SystemSleep`, `JetKvmPowerLong`, `JetKvmReset`, `CloseApplication`, shortcuts such as Alt+F4 or Ctrl+W) is accepted **only on a hold**: use the control id `keys.N:hold` (or `knobs.N:hold`, `dial:hold`).
 
         ## Working method
         1. `list_profiles`, then `get_profile` to see what is there. Do not replace what the user built.

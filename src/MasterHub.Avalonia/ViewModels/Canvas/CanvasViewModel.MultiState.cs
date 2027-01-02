@@ -37,7 +37,9 @@ public partial class CanvasViewModel
 
         // the next state is shown first: the action may leave the page
         ShowKeyState(key, key.StateIndex + 1);
-        if (MultiStateModel.CanBeStateAction(step.Action)) ExecuteGestureBinding(key, step.Action, step.Parameter, confirmedByHold: false);
+        // a power action cannot be put into a state any more, but an older profile may hold one (JetKVM): then it always asks
+        if (MultiStateModel.CanBeStateAction(step.Action) || PowerActionGuard.IsDestructive(step.Action))
+            ExecuteGestureBinding(key, step.Action, step.Parameter, confirmedByHold: false, alwaysAsk: true);
         return true;
     }
 }

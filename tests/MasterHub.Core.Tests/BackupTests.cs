@@ -123,6 +123,48 @@ public sealed class BackupTests : IDisposable
     }
 
     [Fact]
+    public void RestoringTheOldestOfThirty_BringsItBack_AndKeepsIt()
+    {
+        var (backups, file) = Thirty();
+        var oldest = backups.List()[^1];
+
+        Assert.True(backups.Restore(oldest.Name));
+
+        Assert.Equal("{\"v\":0}", File.ReadAllText(file));
+        Assert.True(Directory.Exists(oldest.FullPath));
+        Assert.Equal("before-restore", backups.List()[0].Reason);
+        Assert.Equal("{\"v\":29}", File.ReadAllText(Path.Combine(backups.List()[0].FullPath, "profiles", "mine.json")));
+    }
+
+    [Fact]
+    public void Restore_WithoutASafetyCopy_ChangesNothing()
+    {
+        var (backups, file) = Thirty();
+        string target = backups.List()[3].Name;
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None))   // another program holds the profile: it cannot be copied
+            Assert.False(backups.Restore(target));
+
+        Assert.Equal("{\"v\":29}", File.ReadAllText(file));
+        Assert.DoesNotContain(backups.List(), b => b.Reason == "before-restore");
+    }
+
+    /// <summary>A full set of daily backups of one profile whose text counts up from 0 to 29.</summary>
+    private (BackupService Backups, string File) Thirty()
+    {
+        string file = ProfilePath("mine");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        var now = new DateTime(2026, 11, 1, 12, 0, 0);
+        var backups = new BackupService(_dir, () => now);
+        for (int i = 0; i < BackupService.MaxSnapshots; i++)
+        {
+            File.WriteAllText(file, $"{{\"v\":{i}}}");
+            backups.CreateSnapshot("daily");
+            now = now.AddDays(1);
+        }
+        return (backups, file);
+    }
+
+    [Fact]
     public void DailySnapshot_OnlyWhenNewestIsOlderThan24Hours()
     {
         var clock = new DateTime(2026, 11, 13, 9, 0, 0);

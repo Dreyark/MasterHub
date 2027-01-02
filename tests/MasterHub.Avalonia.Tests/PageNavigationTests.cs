@@ -65,6 +65,50 @@ public sealed class PageNavigationTests : IDisposable
         Assert.Equal("Edited", canvas.Keys[3].CustomTitle);
     }
 
+    [AvaloniaTheory]
+    [InlineData("home")]
+    [InlineData("same page")]
+    [InlineData("and back")]
+    [InlineData("delete folder")]
+    public void ComingBackToTheSamePage_RightAfterAnEdit_KeepsTheEditedKeys(string way)
+    {
+        var (canvas, profiles) = CreateWithProfiles();
+        canvas.OpenFolder("Games");
+        canvas.NavigateHome();
+        canvas.Keys[3].CustomTitle = "Edited";     // the auto-save has not run yet
+        canvas.Sliders[2].Brightness = 37;
+
+        switch (way)
+        {
+            case "home": canvas.NavigateHome(); break;
+            case "same page": canvas.SwitchToPage(0); break;
+            case "and back": canvas.SwitchToPage(0); canvas.Keys[4].CustomTitle = "Later"; canvas.NavigateBack(); Assert.Equal("Later", canvas.Keys[4].CustomTitle); break;
+            default: canvas.DeleteFolder("Games"); break;
+        }
+
+        Assert.Equal("Edited", canvas.Keys[3].CustomTitle);
+        var saved = profiles.GetActiveProfile();
+        Assert.Equal("Edited", saved.Pages[0].Keys.Single(k => k.Index == 3).CustomTitle);
+        Assert.Equal(37, saved.Sliders.Single(s => s.Index == 2).Brightness);
+        Assert.Equal(way != "delete folder", saved.Folders.Any(f => f.Name == "Games"));
+    }
+
+    [AvaloniaFact]
+    public void AKeyThatGoesToTheProfileOnTheDeck_KeepsWhatWasJustEdited()
+    {
+        using var rig = new DeckRig();
+        var profile = rig.Save("Work", new[] { new KeyAssignmentModel { Action = DeckActionType.GoToProfile, ActionParameter = "Work" } });
+        rig.Pick(profile);
+        rig.Key(3).CustomTitle = "Edited";   // the auto-save has not run yet
+
+        rig.Canvas.ExecuteKeyAction(rig.Key(0));
+        DeckRig.Pump();
+
+        Assert.Equal("Edited", rig.Key(3).CustomTitle);
+        rig.Canvas.SaveCurrentStateToActiveProfile();
+        Assert.Equal("Edited", rig.Profiles.GetActiveProfile().Pages[0].Keys.Single(k => k.Index == 3).CustomTitle);
+    }
+
     [AvaloniaFact]
     public async Task DeletingAPage_RenumbersPagesNamedInAnotherLanguage_AndLeavesTypedNames()
     {

@@ -301,6 +301,24 @@ public sealed class DeckConnectionTests : IDisposable
     }
 
     [Fact]
+    public void AModuleThatComesBack_GetsTheColourItHadBefore()
+    {
+        static bool IsColour(byte[] r) => r.AsSpan().IndexOf(new byte[] { 201, 102, 33 }) >= 0;
+        _deck.DiscoverAndConnect();
+        _deck.SetLedColor(201, 102, 33);
+        Until(() => _deck.Faders.Current.Writes.Any(IsColour), "the faders never got their colour");
+
+        _deck.TakeOff(_deck.Faders);
+        _deck.SyncConnectedDevices();
+        _deck.PutBack(_deck.Faders);
+        _deck.DevicesDiscovered += _ => _deck.SetLedColor(201, 102, 33);   // the app sends the colours of the profile again
+        _deck.SyncConnectedDevices();
+
+        Assert.Equal(2, _deck.Faders.TimesOpened);
+        Until(() => _deck.Faders.Current.Writes.Any(IsColour), "the faders stayed without a colour");
+    }
+
+    [Fact]
     public void AModulePutOnASleepingDeck_StaysDark()
     {
         _deck.TakeOff(_deck.Keys);
@@ -420,6 +438,44 @@ public sealed class DeckConnectionTests : IDisposable
         _deck.OnPowerModeChanged(PowerModes.Resume);
         Until(() => !_deck.IsStandby && _deck.IsKeypadConnected && _deck.IsDialConnected, "the deck did not come back");
         Assert.Equal(2, _deck.Keys.TimesOpened);
+    }
+
+    [Fact]
+    public void AShutdownThatWasCalledOff_BringsTheDeckBack()
+    {
+        var standby = new List<bool>();
+        _deck.DiscoverAndConnect();
+        _deck.StandbyStateChanged += standby.Add;
+        _deck.OnSessionEnding();
+
+        _deck.SyncConnectedDevices();   // Windows may still be closing programs
+        Assert.False(_deck.IsKeypadConnected);
+
+        _deck.LeaveModulesAlone(TimeSpan.Zero);   // the minute is over and the app is still here
+        _deck.SyncConnectedDevices();
+
+        Assert.True(_deck.IsKeypadConnected && _deck.IsDialConnected);
+        Assert.False(_deck.IsStandby);
+        Assert.True(standby[0]);
+        Assert.False(standby[^1]);   // the app draws everything again
+
+        _deck.SyncConnectedDevices();
+        Assert.Equal(2, _deck.Keys.TimesOpened);   // taken back once
+    }
+
+    [Fact]
+    public void AShutdownThatWasCalledOffOnALockedPc_LeavesTheDeckDark()
+    {
+        _deck.DiscoverAndConnect();
+        _deck.OnSessionSwitch(SessionSwitchReason.SessionLock);
+        _deck.OnSessionEnding();
+        _deck.LeaveModulesAlone(TimeSpan.Zero);
+        _deck.SyncConnectedDevices();
+
+        Assert.True(_deck.IsStandby);
+        _deck.OnSessionSwitch(SessionSwitchReason.SessionUnlock);
+        Assert.False(_deck.IsStandby);
+        Assert.True(_deck.IsKeypadConnected);
     }
 
     [Fact]

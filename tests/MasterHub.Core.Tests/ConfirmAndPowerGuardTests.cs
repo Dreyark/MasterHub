@@ -113,10 +113,14 @@ public class ConfirmAndPowerGuardTests
     [InlineData(DeckActionType.SystemShutdown, true)]
     [InlineData(DeckActionType.SystemRestart, true)]
     [InlineData(DeckActionType.SystemSleep, true)]
+    [InlineData(DeckActionType.JetKvmPowerLong, true)]
+    [InlineData(DeckActionType.JetKvmReset, true)]
+    [InlineData(DeckActionType.JetKvmPowerShort, false)]
+    [InlineData(DeckActionType.JetKvmPowerStatus, false)]
     [InlineData(DeckActionType.SystemLockScreen, false)]
     [InlineData(DeckActionType.MediaPlayPause, false)]
     [InlineData(DeckActionType.None, false)]
-    public void OnlyShutdownRestartSleep_AreDestructive(DeckActionType action, bool expected)
+    public void OnlyWhatCutsThePowerOfAComputer_IsDestructive(DeckActionType action, bool expected)
     {
         Assert.Equal(expected, PowerActionGuard.IsDestructive(action));
     }

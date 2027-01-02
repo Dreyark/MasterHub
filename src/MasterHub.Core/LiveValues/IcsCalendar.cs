@@ -16,10 +16,11 @@ public sealed class IcsEvent
     public bool AllDay { get; set; }
     public bool Cancelled { get; set; }
     public string? RRule { get; set; }
-    public List<DateTime> ExDates { get; } = new();
+    /// <summary>The dates taken out of the series. Moments, because they may be written in another time zone than the series.</summary>
+    public List<DateTimeOffset> ExDates { get; } = new();
 
     /// <summary>For an override of one occurrence: the original start of the occurrence it replaces.</summary>
-    public DateTime? RecurrenceId { get; set; }
+    public DateTimeOffset? RecurrenceId { get; set; }
 
     public TimeSpan Duration => End > Start ? End - Start : TimeSpan.Zero;
     public DateTimeOffset StartAt => ToOffset(Start);
@@ -69,9 +70,10 @@ public static class IcsParser
                     break;
                 case "DURATION": duration = ParseDuration(value); break;
                 case "EXDATE":
-                    foreach (string part in value.Split(',')) current.ExDates.Add(ParseDate(part, parameters).Wall);
+                    foreach (string part in value.Split(','))
+                        if (ParseMoment(part, parameters) is { } off) current.ExDates.Add(off);
                     break;
-                case "RECURRENCE-ID": current.RecurrenceId = ParseDate(value, parameters).Wall; break;
+                case "RECURRENCE-ID": current.RecurrenceId = ParseMoment(value, parameters); break;
             }
         }
 
@@ -130,6 +132,12 @@ public static class IcsParser
         return (wall, zone, false);
     }
 
+    private static DateTimeOffset? ParseMoment(string value, Dictionary<string, string> parameters)
+    {
+        var (wall, zone, _) = ParseDate(value, parameters);
+        return wall == default ? null : new DateTimeOffset(wall, zone.GetUtcOffset(wall));
+    }
+
     private static TimeSpan? ParseDuration(string value)
     {
         // PT1H30M, P1D, PT45M
@@ -158,37 +166,27 @@ public static class IcsSchedule
         IcsNext? best = null;
         var overrides = events.Where(e => e.RecurrenceId != null).ToList();
 
-        foreach (var master in events.Where(e => e.RecurrenceId == null && !e.AllDay))
+        void Consider(IcsEvent source, DateTimeOffset start)
         {
+            var end = start + source.Duration;
+            if (end <= now || start > now + horizon) return;   // already over, or too far away
+            if (best == null || start < best.Start) best = new IcsNext(source, start, end);
+        }
+
+        foreach (var master in events.Where(e => e.RecurrenceId == null && !e.AllDay && !e.Cancelled))
+        {
+            var replaced = overrides.Where(o => o.Uid == master.Uid).Select(o => o.RecurrenceId!.Value).ToHashSet();
             foreach (var wall in Occurrences(master, now - master.Duration - TimeSpan.FromDays(1), now + horizon))
             {
-                if (master.ExDates.Contains(wall)) continue;
-
-                var source = master;
-                var replaced = overrides.FirstOrDefault(o => o.Uid == master.Uid && o.RecurrenceId == wall);
-                if (replaced != null)
-                {
-                    if (replaced.Cancelled || replaced.AllDay) continue;
-                    source = replaced; // a moved / renamed occurrence
-                }
-                else if (master.Cancelled)
-                {
-                    continue;
-                }
-
-                var start = source == master ? master.ToOffset(wall) : source.StartAt;
-                var end = start + source.Duration;
-                if (end <= now) continue; // already over
-
-                if (best == null || start < best.Start) best = new IcsNext(source, start, end);
+                var start = master.ToOffset(wall);
+                if (!master.ExDates.Contains(start) && !replaced.Contains(start)) Consider(master, start);
             }
         }
 
-        // an override that moved an occurrence into the window although its original start lies outside of it
-        foreach (var o in overrides.Where(o => !o.Cancelled && !o.AllDay && !events.Any(m => m.RecurrenceId == null && m.Uid == o.Uid)))
+        // A moved or renamed occurrence counts by its own time: the date it replaces may be long over or far ahead.
+        foreach (var o in overrides.Where(o => !o.Cancelled && !o.AllDay))
         {
-            var start = o.StartAt;
-            if (start + o.Duration > now && start <= now + horizon && (best == null || start < best.Start)) best = new IcsNext(o, start, start + o.Duration);
+            if (!events.Any(m => m.RecurrenceId == null && m.Uid == o.Uid && m.ExDates.Contains(o.RecurrenceId!.Value))) Consider(o, o.StartAt);
         }
 
         return best;

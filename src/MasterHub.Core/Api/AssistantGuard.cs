@@ -40,18 +40,33 @@ public static class AssistantGuard
     private static readonly HashSet<DeckActionType> HoldOnly = new()
     {
         DeckActionType.SystemShutdown, DeckActionType.SystemRestart, DeckActionType.SystemSleep,
+        DeckActionType.JetKvmPowerLong, DeckActionType.JetKvmReset,
         DeckActionType.CloseApplication, DeckActionType.SystemVirtualDesktopClose
     };
 
+    /// <summary>Accepted from an assistant only on a hold.</summary>
+    public static bool IsHoldOnly(DeckActionType action) => HoldOnly.Contains(action);
+
+    /// <summary>Accepted from an assistant only with "more power".</summary>
+    public static bool NeedsMorePower(DeckActionType action) => PowerOnly.Contains(action);
+
     private static readonly HashSet<string> RiskyExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".bat", ".cmd", ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".msi", ".reg", ".scr", ".com", ".hta", ".cpl", ".jar", ".dll", ".lnk"
+        ".bat", ".cmd", ".ps1", ".psm1", ".psd1", ".ps1xml", ".vbs", ".vbe", ".js", ".jse", ".ws", ".wsf", ".wsh", ".wsc", ".sct", ".hta",
+        ".py", ".pyw", ".pyz", ".pyzw", ".rb", ".pl", ".sh", ".ahk", ".au3", ".jar",
+        ".msi", ".msp", ".mst", ".msix", ".msixbundle", ".appx", ".appxbundle", ".appinstaller", ".application", ".appref-ms", ".xbap",
+        ".reg", ".inf", ".scr", ".com", ".pif", ".cpl", ".msc", ".chm", ".dll", ".lnk", ".url", ".website", ".settingcontent-ms"
     };
 
     private static readonly HashSet<string> RiskyPrograms = new(StringComparer.OrdinalIgnoreCase)
     {
-        "cmd", "powershell", "pwsh", "wscript", "cscript", "mshta", "regedit", "rundll32", "regsvr32", "msiexec", "bash", "wsl"
+        "cmd", "powershell", "powershell_ise", "pwsh", "wt", "windowsterminal", "conhost", "openconsole", "bash", "sh", "wsl", "git-bash", "git-cmd",
+        "wscript", "cscript", "mshta", "python", "python3", "pythonw", "py", "pyw", "node",
+        "regedit", "regedt32", "rundll32", "regsvr32", "msiexec", "msbuild", "installutil", "mmc"
     };
+
+    /// <summary>Shells from the Microsoft Store: in <c>shell:AppsFolder\…</c> they go by the name of their package.</summary>
+    private static readonly string[] RiskyPackages = { "Microsoft.WindowsTerminal", "Microsoft.PowerShell", "PythonSoftwareFoundation.Python", "CanonicalGroupLimited.Ubuntu" };
 
     /// <summary>Shortcuts that close or delete things, as the keys that are really pressed (one key has several names: Del, Delete).</summary>
     private static readonly HashSet<string> DestructiveHotkeys = new[]
@@ -91,17 +106,47 @@ public static class AssistantGuard
 
     public static bool IsRiskyTarget(string? target)
     {
-        string t = (target ?? "").Trim().Trim('"');
+        string t = (target ?? "").Trim().Trim('"').Trim();
         if (t.Length == 0) return false;
+        if (StartsWith(t, "http://") || StartsWith(t, "https://")) return false;   // the browser shows it, as with OpenWebsite
+        if (StartsWith(t, "ms-appinstaller:")) return true;
+
+        // Windows opens the same file by more than one spelling
+        var spellings = new List<string> { t, Environment.ExpandEnvironmentVariables(t) };
+        if (StartsWith(t, "file:"))
+        {
+            string address = t.Split('?', '#')[0];
+            spellings.Add(Uri.UnescapeDataString(t));
+            spellings.Add(Uri.UnescapeDataString(address));
+            if (Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.IsFile) spellings.Add(uri.LocalPath);
+        }
 
         // The target may carry arguments ("cmd.exe /c del *") or have spaces inside a path: look at the whole text and at its first word.
-        return IsRiskyFile(t) || IsRiskyFile(t.Split(' ', 2)[0]);
+        return spellings.Any(s => IsRiskyFile(s) || (FirstWord(s) is { } word && IsRiskyFile(word)));
     }
+
+    /// <summary>The program of a command line; <c>null</c> when the first word is only the beginning of a path ("C:\My" of "C:\My files\a.pdf").</summary>
+    private static string? FirstWord(string text)
+    {
+        string word = text.Split([' ', '\t', '"'], 2)[0];
+        return word.IndexOfAny(['\\', '/']) < 0 || Path.HasExtension(word) ? word : null;
+    }
+
+    private static bool StartsWith(string text, string start) => text.StartsWith(start, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsRiskyFile(string file)
     {
-        string name = Path.GetFileName(file.TrimEnd('\\', '/'));
-        return RiskyExtensions.Contains(Path.GetExtension(name)) || RiskyPrograms.Contains(Path.GetFileNameWithoutExtension(name));
+        file = file.TrimEnd('\\', '/', ' ', '\t', '.', '"');   // dots and spaces at the end do not count: "run.bat." runs run.bat
+        string name = Path.GetFileName(file), extension = Path.GetExtension(name);
+        if (RiskyExtensions.Contains(extension) || RiskyPackages.Any(p => StartsWith(name, p))) return true;
+
+        if (extension.Length == 0 && file.Length > 2 && file[1] == ':')
+        {
+            if (RiskyExtensions.Any(e => File.Exists(file + e))) return true;   // "C:\tools\run" runs C:\tools\run.bat
+            if (Directory.Exists(file)) return false;                           // a folder called "python"
+        }
+        return (extension.Length == 0 || extension.Equals(".exe", StringComparison.OrdinalIgnoreCase))   // "Python.pdf" is a book
+            && RiskyPrograms.Contains(Path.GetFileNameWithoutExtension(name));
     }
 
     /// <summary>Whether a shortcut, or either of the two of a switch (<c>Ctrl+M|Alt+F4</c>), closes or deletes something.</summary>

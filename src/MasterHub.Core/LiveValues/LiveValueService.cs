@@ -65,6 +65,8 @@ public sealed class LiveValueService : ILiveValueService
         public DateTimeOffset NextDue { get; set; }
         public DateTimeOffset LastDemand { get; set; }
         public bool Demanded { get; set; }
+        /// <summary>A pass fetches it right now; the next one leaves it alone.</summary>
+        public bool Fetching { get; set; }
         public WeatherPlace? Place { get; set; }
         public List<IcsEvent>? Calendar { get; set; }
         public DateTimeOffset CalendarFetched { get; set; }
@@ -86,7 +88,7 @@ public sealed class LiveValueService : ILiveValueService
     private bool _timerArmed;
     private bool _paused;
     private bool _disposed;
-    private int _ticking;
+    private int _fetchCount;
 
     public LiveValueService(
         LiveTokenStore? tokens = null,
@@ -127,7 +129,7 @@ public sealed class LiveValueService : ILiveValueService
     }
 
     /// <summary>How many fetches ran so far (for tests: shows that unseen sources are never fetched).</summary>
-    public int FetchCount { get; private set; }
+    public int FetchCount => Volatile.Read(ref _fetchCount);
 
     public bool Paused
     {
@@ -186,7 +188,7 @@ public sealed class LiveValueService : ILiveValueService
         await FetchEntryAsync(entry, cancellationToken).ConfigureAwait(false);
     }
 
-    // ── the single worker ───────────────────────────────────────────────────────────────────
+    // ── the timer ───────────────────────────────────────────────────────────────────
 
     private void Rearm()
     {
@@ -197,30 +199,28 @@ public sealed class LiveValueService : ILiveValueService
         _timer.Change(wanted ? 1000 : Timeout.Infinite, wanted ? 1000 : Timeout.Infinite);
     }
 
-    /// <summary>One pass over the sources that are on screen and due. Public so tests can drive it without waiting for the timer.</summary>
+    /// <summary>
+    /// One pass over the sources that are on screen and due; it ends when all it started have answered. They are fetched side by side, so a
+    /// server that does not answer holds up nobody else. Public so tests can drive it without waiting for the timer.
+    /// </summary>
     public async Task TickAsync(CancellationToken cancellationToken = default)
     {
-        if (Interlocked.CompareExchange(ref _ticking, 1, 0) != 0) return; // never two passes at once
-        try
+        List<Entry> due;
+        lock (_lock)
         {
-            List<Entry> due;
-            lock (_lock)
-            {
-                if (_paused || _disposed) return;
-                var now = _now();
-                due = _entries.Values.Where(e => e.Demanded && e.NextDue - now <= TickSlack).ToList();
-            }
+            if (_paused || _disposed || cancellationToken.IsCancellationRequested) return;
+            var now = _now();
+            due = _entries.Values.Where(e => e.Demanded && !e.Fetching && e.NextDue - now <= TickSlack).ToList();
+            foreach (var entry in due) entry.Fetching = true;   // never the same source twice at once
+        }
 
-            foreach (var entry in due)
-            {
-                if (cancellationToken.IsCancellationRequested) break;
-                await FetchEntryAsync(entry, cancellationToken).ConfigureAwait(false);
-            }
-        }
-        finally
-        {
-            Interlocked.Exchange(ref _ticking, 0);
-        }
+        await Task.WhenAll(due.Select(entry => FetchDueAsync(entry, cancellationToken))).ConfigureAwait(false);
+    }
+
+    private async Task FetchDueAsync(Entry entry, CancellationToken ct)
+    {
+        try { await FetchEntryAsync(entry, ct).ConfigureAwait(false); }
+        finally { lock (_lock) { entry.Fetching = false; } }
     }
 
     private async Task FetchEntryAsync(Entry entry, CancellationToken ct)
@@ -229,7 +229,7 @@ public sealed class LiveValueService : ILiveValueService
         var settings = entry.Settings;
         try
         {
-            FetchCount++;
+            Interlocked.Increment(ref _fetchCount);
             reading = await FetchAsync(entry, settings, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -400,6 +400,7 @@ public sealed class LiveValueService : ILiveValueService
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(CommandTimeout);
+        _ = DrainAsync(process.StandardError.BaseStream, cts.Token);   // nobody shows it, but a full pipe would stop the command
         try
         {
             string output = await process.StandardOutput.ReadToEndAsync(cts.Token).ConfigureAwait(false);
@@ -411,6 +412,16 @@ public sealed class LiveValueService : ILiveValueService
             try { process.Kill(entireProcessTree: true); } catch (System.Exception swallowed) { AppLog.Ignored(swallowed); }
             return null;
         }
+        finally
+        {
+            cts.Cancel();   // a program the command left running keeps the pipe open: stop reading
+        }
+    }
+
+    private static async Task DrainAsync(Stream stream, CancellationToken ct)
+    {
+        try { await stream.CopyToAsync(Stream.Null, ct).ConfigureAwait(false); }
+        catch (Exception) { /* cancelled, or the command is gone */ }
     }
 
     public void Dispose()

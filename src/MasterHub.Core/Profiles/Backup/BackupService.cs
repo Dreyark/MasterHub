@@ -31,14 +31,18 @@ public sealed class BackupService : IBackupService
 
     public string BackupsDirectory { get; }
 
-    public BackupInfo? CreateSnapshot(string reason)
+    public BackupInfo? CreateSnapshot(string reason) => CreateSnapshot(reason, keep: null);
+
+    private string[] ProfileFiles() =>
+        Directory.Exists(_profilesDirectory) ? Directory.GetFiles(_profilesDirectory, "*.json") : Array.Empty<string>();
+
+    /// <param name="keep">Folder of a snapshot that is being restored: it is not pruned, however old it is.</param>
+    private BackupInfo? CreateSnapshot(string reason, string? keep)
     {
         lock (_lock)
         {
             bool hasSettings = File.Exists(_settingsFilePath);
-            string[] profileFiles = Directory.Exists(_profilesDirectory)
-                ? Directory.GetFiles(_profilesDirectory, "*.json")
-                : Array.Empty<string>();
+            string[] profileFiles = ProfileFiles();
             if (!hasSettings && profileFiles.Length == 0) return null;
 
             string cleanReason = SanitizeReason(reason);
@@ -62,7 +66,7 @@ public sealed class BackupService : IBackupService
             }
 
             Mirror(target, folderName);
-            Prune();
+            Prune(keep);
             return ToInfo(target);
         }
     }
@@ -97,15 +101,14 @@ public sealed class BackupService : IBackupService
 
         lock (_lock)
         {
-            // A restore can itself be undone.
-            CreateSnapshot("before-restore");
+            // A restore can itself be undone. Without that copy nothing is touched.
+            bool somethingToLose = File.Exists(_settingsFilePath) || ProfileFiles().Length > 0;
+            if (CreateSnapshot("before-restore", keep: source) == null && somethingToLose) return false;
+            if (!Directory.Exists(source)) return false;
 
+            // The files of the snapshot first, the others go afterwards: a copy that fails half-way leaves too much, never too little.
             Directory.CreateDirectory(_profilesDirectory);
-            foreach (string existing in Directory.GetFiles(_profilesDirectory, "*.json"))
-            {
-                File.Delete(existing);
-            }
-
+            var restored = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             string profilesSource = Path.Combine(source, "profiles");
             if (Directory.Exists(profilesSource))
             {
@@ -115,7 +118,12 @@ public sealed class BackupService : IBackupService
                     string fileName = Path.GetFileName(file);
                     if (!ProfileService.IsSafeProfileId(Path.GetFileNameWithoutExtension(fileName))) continue;
                     File.Copy(file, Path.Combine(_profilesDirectory, fileName), overwrite: true);
+                    restored.Add(fileName);
                 }
+            }
+            foreach (string existing in ProfileFiles())
+            {
+                if (!restored.Contains(Path.GetFileName(existing))) File.Delete(existing);
             }
 
             string settingsSource = Path.Combine(source, "settings.json");
@@ -200,13 +208,13 @@ public sealed class BackupService : IBackupService
         return new BackupInfo(name, dir, created, reason, count);
     }
 
-    private void Prune()
+    private void Prune(string? keep)
     {
         try
         {
             var all = List();
             var wayBack = all.Where(VersionBackup.Is).Take(VersionBackup.AlwaysKept).ToHashSet();
-            foreach (var old in all.Skip(MaxSnapshots).Where(b => !wayBack.Contains(b)))
+            foreach (var old in all.Skip(MaxSnapshots).Where(b => !wayBack.Contains(b) && !string.Equals(b.FullPath, keep, StringComparison.OrdinalIgnoreCase)))
             {
                 TryDeleteDirectory(old.FullPath);
             }

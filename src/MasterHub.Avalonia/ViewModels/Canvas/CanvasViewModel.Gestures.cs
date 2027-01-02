@@ -58,7 +58,8 @@ public partial class CanvasViewModel
     /// technique as conditional actions). A destructive Hold was held for <c>PowerActionGuard.HoldToConfirmMs</c> (the
     /// engine was told so), which already is the confirmation; a destructive Double still asks.
     /// </summary>
-    private void ExecuteGestureBinding(KeyItemViewModel key, DeckActionType action, string parameter, bool confirmedByHold)
+    /// <param name="alwaysAsk">A power action asks even on a key that opted out of the hold.</param>
+    private void ExecuteGestureBinding(KeyItemViewModel key, DeckActionType action, string parameter, bool confirmedByHold, bool alwaysAsk = false)
     {
         if (action == DeckActionType.None) return;
 
@@ -67,7 +68,7 @@ public partial class CanvasViewModel
             Index = key.Index,
             AssignedAction = action,
             ActionParameter = parameter,
-            SkipPowerConfirmation = key.SkipPowerConfirmation,
+            SkipPowerConfirmation = key.SkipPowerConfirmation && !alwaysAsk,
             IsActiveToggleState = key.IsActiveToggleState
         };
 

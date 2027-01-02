@@ -808,6 +808,7 @@ public partial class ProfileService : IProfileService
         imported.StreamlabsApiToken = null;
         imported.DiscordAccessToken = null;
         Packages.ProfilePaths.ClearTokenNames(imported);   // a token stored on this PC is never sent to an address somebody else chose
+        Packages.ProfilePaths.AskBeforePowerActions(imported);
 
         var existing = GetAllProfiles();
         bool idCollision = existing.Any(p => p.Id == imported.Id);

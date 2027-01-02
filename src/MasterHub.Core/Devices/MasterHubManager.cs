@@ -219,6 +219,7 @@ public partial class MasterHubManager : IMasterHubManager
         if (mode == PowerModes.Suspend)
         {
             Log("Windows is going to sleep -> modules to standby");
+            _sessionEnding = false;   // the message that it woke up brings the deck back now
             LetGoOfTheModules();
         }
         else if (mode == PowerModes.Resume)
@@ -254,11 +255,17 @@ public partial class MasterHubManager : IMasterHubManager
         }
     }
 
-    private void OnSessionEnding(object sender, SessionEndingEventArgs e)
+    private void OnSessionEnding(object sender, SessionEndingEventArgs e) => OnSessionEnding();
+
+    internal void OnSessionEnding()
     {
         Log("Windows is signing out or shutting down -> turning the modules off");
         LetGoOfTheModules();
+        _sessionEnding = true;
     }
+
+    /// <summary>Windows said it is ending. If the app is still here when the time to leave the modules alone is over, the shutdown was called off.</summary>
+    private volatile bool _sessionEnding;
 
     private long _leaveModulesUntil;
 
@@ -266,7 +273,7 @@ public partial class MasterHubManager : IMasterHubManager
     /// Until then the search for modules takes nothing. It has an end, because a shutdown can be called off and the message that Windows woke
     /// up can be missing.
     /// </summary>
-    private void LeaveModulesAlone(TimeSpan time) => Volatile.Write(ref _leaveModulesUntil, Environment.TickCount64 + (long)time.TotalMilliseconds);
+    internal void LeaveModulesAlone(TimeSpan time) => Volatile.Write(ref _leaveModulesUntil, Environment.TickCount64 + (long)time.TotalMilliseconds);
 
     /// <summary>The modules are given away or being given away: the search must not take them back.</summary>
     private bool MustLeaveModules => _paused || _disposed || Environment.TickCount64 < Volatile.Read(ref _leaveModulesUntil);
@@ -306,6 +313,7 @@ public partial class MasterHubManager : IMasterHubManager
     {
         if (_paused || _disposed) return;   // the deck was given away: a resume from sleep must not take it back
         LeaveModulesAlone(TimeSpan.Zero);
+        _sessionEnding = false;
 
         // Bezpieczne rozłączenie poprzednich sesji
         DisconnectAll();
@@ -1248,7 +1256,15 @@ public partial class MasterHubManager : IMasterHubManager
             if (MustLeaveModules) return;
             try
             {
+                if (_sessionEnding)
+                {
+                    Log("Windows did not shut down after all -> taking the modules back");
+                    TakeAllModules();   // not only connected: they were put to sleep as well
+                    return;
+                }
+
                 var currentUsb = ScanUsbDevices();
+                bool attached = false;
                 bool stateChanged = _silent.KeepOnly(currentUsb.Select(d => d.SerialNumber));   // a stuck module was taken off
 
                 // 1. Sprawdź, czy któreś z aktualnie połączonych urządzeń zostało fizycznie odłączone
@@ -1297,7 +1313,7 @@ public partial class MasterHubManager : IMasterHubManager
                 if (baseDev != null && (_hBase == null || !_hBase.IsValid))
                 {
                     ConnectBase(baseDev);
-                    stateChanged = true;
+                    stateChanged = attached = true;
                 }
 
                 foreach (var dev in currentUsb)
@@ -1317,7 +1333,7 @@ public partial class MasterHubManager : IMasterHubManager
 
                     if (needConnect && _silent.MayTry(dev.SerialNumber))
                     {
-                        stateChanged = true;
+                        stateChanged = attached = true;
                         Log($"[Hot-Plug] Module attached: {dev.Name} (SN: {dev.SerialNumber})");
                         switch (dev.ModuleType)
                         {
@@ -1340,6 +1356,7 @@ public partial class MasterHubManager : IMasterHubManager
                     }
                 }
 
+                if (attached) _leds.Invalidate();   // a module that was off has lost its colours: the app sends the same ones again, and they must go out
                 if (stateChanged)
                 {
                     DevicesDiscovered?.Invoke(new List<DeviceInfo>(ConnectedDevices));

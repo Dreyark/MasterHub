@@ -108,6 +108,64 @@ public sealed class HoldConfirmUiTests : IDisposable
         Assert.True(canvas.HoldProgress.IsRunning(2));
     }
 
+    [AvaloniaTheory]
+    [InlineData(DeckActionType.JetKvmPowerLong, "PowerLongPressAsync")]
+    [InlineData(DeckActionType.JetKvmReset, "ResetAsync")]
+    public void CuttingThePowerOfAServer_NeedsAHold_OrAYes(DeckActionType action, string call)
+    {
+        long ms = 0;
+        using var engine = new KeyInteractionEngine(() => ms) { HoldDurationMs = 30 };
+        var confirm = new ConfirmDialogService();
+        using var rig = new DeckRig(engine, confirm: confirm);
+        rig.Pick(rig.Save("Server", new[] { new KeyAssignmentModel { Action = action }, new KeyAssignmentModel { Action = DeckActionType.JetKvmPowerShort } }));
+        rig.Kvm.Clear();
+
+        rig.Down(0);   // a tap on the deck
+        ms += 100;
+        rig.Up(0);
+        Assert.Empty(rig.Kvm.Log(call));
+        Assert.Null(confirm.Current);
+
+        rig.Canvas.ExecuteKeyAction(rig.Key(0));   // a click in the window
+        Assert.NotNull(confirm.Current);
+        Assert.DoesNotContain("Kvm", confirm.Current!.Title + confirm.Current.ConfirmLabel);   // a text, not the name of a key
+        confirm.Cancel();
+        DeckRig.Pump();
+        Assert.Empty(rig.Kvm.Log(call));
+
+        rig.Canvas.ExecuteKeyAction(rig.Key(0));
+        confirm.Accept();
+        Assert.True(DeckRig.PumpUntil(() => rig.Kvm.Log(call).Count == 1), "the yes did nothing");
+
+        rig.Down(0);
+        ms += PowerActionGuard.HoldToConfirmMs + 100;
+        Assert.True(DeckRig.PumpUntil(() => rig.Kvm.Log(call).Count == 2), "the hold did nothing");
+        rig.Up(0);
+        Assert.Null(confirm.Current);
+
+        rig.Canvas.ExecuteKeyAction(rig.Key(1));   // switching on needs neither
+        Assert.Single(rig.Kvm.Log("PowerShortPressAsync"));
+    }
+
+    [AvaloniaFact]
+    public void AStateOfAnOlderProfile_ThatResetsAServer_Asks()
+    {
+        var confirm = new ConfirmDialogService();
+        using var rig = new DeckRig(confirm: confirm);
+        var states = new MultiStateModel();
+        states.States.Add(new KeyStateStep { Title = "Reset", Action = DeckActionType.JetKvmReset });
+        states.States.Add(new KeyStateStep { Title = "Other" });
+        rig.Pick(rig.Save("Old", new[] { new KeyAssignmentModel { Action = DeckActionType.MultiState, ActionParameter = states.ToParameterString(), SkipPowerConfirmation = true } }));
+        rig.Kvm.Clear();
+
+        rig.Canvas.ExecuteKeyAction(rig.Key(0));
+        Assert.NotNull(confirm.Current);
+        Assert.Empty(rig.Kvm.Log("ResetAsync"));
+
+        confirm.Accept();
+        Assert.True(DeckRig.PumpUntil(() => rig.Kvm.Log("ResetAsync").Count == 1), "the yes did nothing");
+    }
+
     [AvaloniaFact]
     public async Task ClearAllKeys_AsksFirst_AndOneUndoBringsThemBack()
     {

@@ -25,7 +25,56 @@ public class AssistantGuardTests
     [InlineData(@"C:\Users\me\Documents\notes.txt", false)]
     [InlineData("notepad", false)]
     [InlineData("", false)]
+    // the same file by another spelling
+    [InlineData(@"C:\tools\run.bat.", true)]
+    [InlineData(@"C:\tools\run.bat . .", true)]
+    [InlineData(@"""C:\my tools\run.bat"" ", true)]
+    [InlineData("cmd.exe\t/c del *", true)]
+    [InlineData("%ComSpec%", true)]
+    [InlineData("file:///C:/tools/run%2Ebat", true)]
+    [InlineData("file:///C:/tools/run.bat?x", true)]
+    [InlineData(@"shell:AppsFolder\{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\cmd.exe", true)]
+    [InlineData(@"shell:AppsFolder\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App", true)]
+    // more kinds of scripts, installers and shells
+    [InlineData(@"C:\x\setup.msix", true)]
+    [InlineData(@"C:\x\setup.appinstaller", true)]
+    [InlineData("ms-appinstaller:?source=https://host.test/a", true)]
+    [InlineData(@"C:\x\tool.py", true)]
+    [InlineData(@"C:\x\link.url", true)]
+    [InlineData("wt", true)]
+    // what people really put on a key
+    [InlineData("steam://rungameid/570", false)]
+    [InlineData("ms-settings:display", false)]
+    [InlineData("https://example.com", false)]
+    [InlineData("https://example.pl/", false)]
+    [InlineData(@"shell:AppsFolder\SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", false)]
+    [InlineData(@"%ProgramFiles%\App\app.exe", false)]
+    [InlineData(@"C:\Users\me\My Files\report 2.docx", false)]
+    [InlineData("file:///C:/Users/me/notes%20a.txt", false)]
+    [InlineData(@"C:\Users\me\Documents\", false)]
+    [InlineData(@"C:\Users\me\Python.pdf", false)]
+    [InlineData(@"C:\Users\me\Python course\intro.pdf", false)]
+    [InlineData(@"C:\Python312\python.exe", true)]
+    [InlineData(@"C:\Python312\PYTHON.EXE -c x", true)]
     public void RiskyTargets_AreRecognised(string target, bool risky) => Assert.Equal(risky, AssistantGuard.IsRiskyTarget(target));
+
+    [Fact]
+    public void AScriptNamedWithoutItsEnding_IsRecognised_AFolderIsNot()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "mh_risky_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(dir, "python"));
+            File.WriteAllText(Path.Combine(dir, "run.bat"), "");
+            File.WriteAllText(Path.Combine(dir, "notes.txt"), "");
+
+            Assert.True(AssistantGuard.IsRiskyTarget(Path.Combine(dir, "run")));   // Windows runs run.bat
+            Assert.True(AssistantGuard.IsRiskyTarget("file:///" + dir.Replace('\\', '/') + "/run"));
+            Assert.False(AssistantGuard.IsRiskyTarget(Path.Combine(dir, "notes")));
+            Assert.False(AssistantGuard.IsRiskyTarget(Path.Combine(dir, "python")));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 
     [Theory]
     [InlineData("Alt+F4", true)]
@@ -64,6 +113,8 @@ public class AssistantGuardTests
     [InlineData("SystemShutdown")]
     [InlineData("SystemRestart")]
     [InlineData("SystemSleep")]
+    [InlineData("JetKvmPowerLong")]
+    [InlineData("JetKvmReset")]
     [InlineData("CloseApplication")]
     public void ClosingActions_AreRefusedOnAPress_AndSayWhatToUse(string action)
     {
@@ -75,6 +126,7 @@ public class AssistantGuardTests
 
     [Theory]
     [InlineData("SystemShutdown")]
+    [InlineData("JetKvmReset")]
     [InlineData("CloseApplication")]
     public void ClosingActions_AreAcceptedOnAHold_EvenWithMorePower(string action)
     {
@@ -109,6 +161,18 @@ public class AssistantGuardTests
         Assert.False(Check("keys.0", "OpenFile", "powershell").IsValid);
         Assert.True(Check("keys.0", "OpenApplication", @"C:\x\clean.bat", power: true).IsValid);
         Assert.True(Check("keys.0", "OpenApplication", @"C:\Program Files\App\app.exe").IsValid);
+    }
+
+    [Fact]
+    public void OneRequest_MayChangeTheSameKeyOnTwoPages_ButNotTwiceOnOne()
+    {
+        static string Errors(params ControlChange?[] changes) => string.Join("\n", ProfileValidator.Validate(changes!, pageCount: 2).Errors);
+        static ControlChange Key(string control, int? page) => new() { Control = control, Page = page, Title = "Hi" };
+
+        Assert.Equal("", Errors(Key("keys.3", 1), Key("keys.3", 2)));
+        Assert.Contains("more than once", Errors(Key("keys.3", null), Key("keys.3", 1)));   // no page is page 1
+        Assert.Contains("more than once", Errors(Key("keys.3", 2), Key("keys.03", 2)));
+        Assert.Contains("controls[1]", Errors(Key("keys.3", 1), null));
     }
 
     [Fact]
@@ -592,9 +656,11 @@ public sealed class McpTests : IDisposable
     {
         var (_, all) = await Call(Server(), "list_actions");
         var (_, some) = await Call(Server(), "list_actions", new { search = "shutdown" });
+        var (_, server) = await Call(Server(), "list_actions", new { search = "JetKvmReset" });
 
         Assert.Contains("HomeAssistantCallService", all);
         Assert.Contains("only on a hold", some);
+        Assert.Contains("only on a hold", server);
         Assert.DoesNotContain("MediaNext", some);
         Assert.DoesNotContain("StreamDeckPluginAction", all);
     }

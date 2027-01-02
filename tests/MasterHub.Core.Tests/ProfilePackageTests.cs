@@ -380,6 +380,53 @@ public sealed class ProfilePackageTests : IDisposable
     }
 
     [Fact]
+    public void ProgramScan_NamesTheKeysThatSwitchAComputerOff_OrCallAnyService()
+    {
+        var profile = ProfileModel.CreateEmpty("Scan");
+        DeckActionType[] risky = [DeckActionType.SystemShutdown, DeckActionType.SystemRestart, DeckActionType.SystemSleep,
+            DeckActionType.JetKvmPowerShort, DeckActionType.JetKvmPowerLong, DeckActionType.JetKvmReset, DeckActionType.HomeAssistantCallService];
+        for (int i = 0; i < risky.Length; i++) profile.Pages[0].Keys[i] = new KeyAssignmentModel { Index = i, Action = risky[i] };
+        profile.Pages[0].Keys[10] = new KeyAssignmentModel { Index = 10, Action = DeckActionType.SystemLockScreen };
+        profile.Pages[0].Keys[11] = new KeyAssignmentModel { Index = 11, Action = DeckActionType.MediaNext, Gestures = new KeyGestures
+            { Hold = new KeyGestureBinding { Action = DeckActionType.SystemShutdown } } };
+
+        var found = ProgramScanner.Scan(profile).Select(r => (r.Key, r.Action)).ToHashSet();
+
+        Assert.True(found.SetEquals(risky.Select((a, i) => (i + 1, a)).Append((12, DeckActionType.SystemShutdown))), string.Join("\n", found));
+    }
+
+    [Fact]
+    public void EveryImport_AsksForAHoldAgain_BeforeAPowerAction()
+    {
+        static KeyAssignmentModel Key() => new() { Index = 0, Action = DeckActionType.SystemShutdown, SkipPowerConfirmation = true };
+        var a = Machine("a");
+        var profile = a.Profiles.CreateProfile("Power", setAsActive: false);
+        profile.Keys[0] = Key();
+        profile.Pages[0].Keys = new List<KeyAssignmentModel> { Key() };
+        profile.Folders = new List<KeyFolderModel> { new() { Name = "F", Keys = new List<KeyAssignmentModel> { Key() } } };
+        a.Profiles.SaveProfile(profile);
+        string package = Path.Combine(_root, "power.mhdeck"), json = Path.Combine(_root, "power.json");
+        a.Packages.Export(profile.Id, package);
+        a.Profiles.ExportProfileToFile(profile.Id, json);
+
+        var b = Machine("b");
+        var imported = new[]
+        {
+            b.Packages.Commit(b.Packages.Inspect(package)),
+            b.Packages.Prepare(b.Packages.Inspect(package)),
+            b.Profiles.ImportProfiles(b.Profiles.ReadProfileFile(json)),
+            b.Profiles.ImportProfileFromJson(File.ReadAllText(json))
+        };
+
+        Assert.All(imported, p =>
+        {
+            var power = p.Keys.Concat(p.Pages.SelectMany(x => x.Keys)).Concat(p.Folders!.SelectMany(x => x.Keys)).Where(k => k.Action == DeckActionType.SystemShutdown).ToList();
+            Assert.Equal(3, power.Count);
+            Assert.All(power, k => Assert.False(k.SkipPowerConfirmation));
+        });
+    }
+
+    [Fact]
     public void EveryImport_ForgetsTheTokenAKeyWouldSend()
     {
         static KeyAssignmentModel Key() => new() { Index = 0, Action = DeckActionType.LiveValue,

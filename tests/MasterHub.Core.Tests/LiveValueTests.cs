@@ -251,6 +251,37 @@ public sealed class LiveValueTests : IDisposable
         Assert.Equal(first.StartAt.AddDays(21), later.Start);
     }
 
+    [Theory]
+    [InlineData("20261129T100000Z")]   // brought forward: its own date is further away than the window
+    [InlineData("20261101T100000Z")]   // put off: its own date is long over
+    public void Ics_AnOccurrenceMovedFarFromItsDate_IsFound(string replaces)
+    {
+        var ics = IcsParser.Parse(Ics(
+            Event("m", "20261101T100000Z", "20261101T110000Z", "Weekly", "RRULE:FREQ=WEEKLY"),
+            Event("m", "20261110T140000Z", "20261110T150000Z", "Moved", "RECURRENCE-ID:" + replaces)));
+        var now = new DateTimeOffset(2026, 11, 9, 12, 0, 0, TimeSpan.Zero);
+
+        var next = IcsSchedule.Next(ics, now, TimeSpan.FromDays(7))!;
+        Assert.Equal(("Moved", new DateTimeOffset(2026, 11, 10, 14, 0, 0, TimeSpan.Zero)), (next.Event.Summary, next.Start.ToUniversalTime()));
+
+        Assert.Equal("Weekly", IcsSchedule.Next(ics, now.AddDays(2), TimeSpan.FromDays(7))!.Event.Summary);
+    }
+
+    [Fact]
+    public void Ics_MovedAndRemovedDates_MayBeWrittenInAnotherTimeZoneThanTheSeries()
+    {
+        // every Sunday 19:00 in Tokyo = 10:00 UTC
+        string series = "BEGIN:VEVENT\r\nUID:z\r\nSUMMARY:Weekly\r\nDTSTART;TZID=Asia/Tokyo:20261101T190000\r\nDTEND;TZID=Asia/Tokyo:20261101T200000\r\n" +
+                        "RRULE:FREQ=WEEKLY\r\nEXDATE:20261115T100000Z\r\nEND:VEVENT";
+        var ics = IcsParser.Parse(Ics(series, Event("z", "20261109T140000Z", "20261109T150000Z", "Moved", "RECURRENCE-ID:20261108T100000Z")));
+
+        var moved = IcsSchedule.Next(ics, Utc(2026, 11, 7), TimeSpan.FromDays(14))!;
+        Assert.Equal(("Moved", Utc(2026, 11, 9, 14)), (moved.Event.Summary, moved.Start.ToUniversalTime()));
+
+        var later = IcsSchedule.Next(ics, Utc(2026, 11, 10), TimeSpan.FromDays(14))!;
+        Assert.Equal(("Weekly", Utc(2026, 11, 22, 10)), (later.Event.Summary, later.Start.ToUniversalTime()));
+    }
+
     [Fact]
     public void Ics_FoldedLinesAndDuration_AreRead()
     {
@@ -429,6 +460,57 @@ public sealed class LiveValueTests : IDisposable
 
         await service.RefreshNowAsync(key);           // a press does not wait
         Assert.Equal(3, http.Requests.Count);
+    }
+
+    [Fact]
+    public async Task ASourceThatDoesNotAnswer_HoldsUpNobodyElse_AndIsNotAskedTwice()
+    {
+        var never = new TaskCompletionSource<string?>();
+        int asked = 0;
+        var (service, http, _, advance) = Create(command: (_, _) => { asked++; return never.Task; });
+        http.Body = _ => "7";
+        var slow = new LiveValueSettings { Kind = LiveValueSourceKind.Command, Command = "slow.exe", RefreshSeconds = 60 };
+        var fast = Web(path: "", refresh: 60);
+        service.ApproveCommand("slow.exe");
+        service.SetDemand(new[] { slow, fast });
+
+        var first = service.TickAsync();
+        Assert.Equal("7", service.GetReading(fast).Raw);
+        Assert.False(first.IsCompleted);
+
+        http.Body = _ => "8";
+        advance(TimeSpan.FromSeconds(61));
+        await service.TickAsync();   // the next pass does not wait for the slow one
+        Assert.Equal("8", service.GetReading(fast).Raw);
+        Assert.Equal(1, asked);
+
+        never.SetResult("done");
+        await first;
+        Assert.Equal("done", service.GetReading(slow).Raw);
+
+        advance(TimeSpan.FromSeconds(61));
+        await service.TickAsync();
+        Assert.Equal(2, asked);
+    }
+
+    [Fact]
+    public async Task ACommandThatWritesManyErrors_StillAnswers()
+    {
+        string report = Path.Combine(Path.GetTempPath(), "mh_errors_" + Guid.NewGuid().ToString("N") + ".txt");
+        File.WriteAllText(report, string.Concat(Enumerable.Repeat("a line of an error report that nobody reads\r\n", 1500)));   // far more than a pipe holds
+        try
+        {
+            string command = $"type \"{report}\" 1>&2 & echo done";
+            var (service, _, _, _) = Create();
+            var key = new LiveValueSettings { Kind = LiveValueSourceKind.Command, Command = command };
+            service.ApproveCommand(command);
+            service.SetDemand(new[] { key });
+
+            await service.TickAsync();
+
+            Assert.Equal("done", service.GetReading(key).Raw);
+        }
+        finally { File.Delete(report); }
     }
 
     [Fact]

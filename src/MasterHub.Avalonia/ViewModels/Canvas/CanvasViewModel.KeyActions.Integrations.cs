@@ -42,10 +42,10 @@ public partial class CanvasViewModel
                 Track(key, _jetKvmService.PowerShortPressAsync());
                 break;
             case DeckActionType.JetKvmPowerLong:
-                Track(key, _jetKvmService.PowerLongPressAsync());
+                RunPowerAction(key, "KvmOff", () => Track(key, _jetKvmService.PowerLongPressAsync()));
                 break;
             case DeckActionType.JetKvmReset:
-                Track(key, _jetKvmService.ResetAsync());
+                RunPowerAction(key, "KvmReset", () => Track(key, _jetKvmService.ResetAsync()));
                 break;
             case DeckActionType.JetKvmPowerStatus:
                 Track(key, _jetKvmService.RefreshStateAsync());

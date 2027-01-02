@@ -82,6 +82,7 @@ public partial class CanvasViewModel
         }
 
         _autoSaveTimer.Stop();
+        bool applyingProfile = _isApplyingProfile;   // a whole profile is being put on the deck: its faders, knobs and brightness come after the keys
         _isApplyingProfile = true;
 
         _animatedKeyRenderer.StopAllAnimations();
@@ -320,7 +321,7 @@ public partial class CanvasViewModel
         }
         finally
         {
-            _isApplyingProfile = false;
+            _isApplyingProfile = applyingProfile;
         }
 
         UpdateMonitoringDemand();   // nowy widok decka = nowy zestaw wyświetlanych metryk

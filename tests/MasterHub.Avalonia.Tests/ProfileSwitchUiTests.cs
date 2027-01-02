@@ -53,6 +53,28 @@ public sealed class ProfileSwitchUiTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void WithSyncedBrightness_AProfileKeepsTheBrightnessOfEachModule()
+    {
+        using var rig = new DeckRig();
+        var other = rig.Save("Other", Array.Empty<KeyAssignmentModel>());
+        other.Sliders = Enumerable.Range(0, 5).Select(i => new SliderAssignmentModel { Index = i, Brightness = 20 }).ToList();
+        (other.BaseBrightness, other.KeypadBrightness) = (50, 90);
+        rig.Profiles.SaveProfile(other);
+        rig.Canvas.IsSyncBrightness = true;
+
+        rig.Pick(other);
+        rig.Canvas.SaveCurrentStateToActiveProfile();
+
+        var saved = rig.Profiles.GetAllProfiles().Single(p => p.Id == other.Id);
+        Assert.All(saved.Sliders, s => Assert.Equal(20, s.Brightness));
+        Assert.Equal((50, 90), (saved.BaseBrightness, saved.KeypadBrightness));
+
+        rig.Canvas.KeypadBrightness = 70;   // the user moves it: now it goes to every module
+        Assert.Equal(70, rig.Canvas.BaseStation.Brightness);
+        Assert.All(rig.Canvas.Sliders, s => Assert.Equal(70, s.Brightness));
+    }
+
+    [AvaloniaFact]
     public void ClickingTheProfileThatIsOnTheDeck_KeepsWhatWasJustEdited()
     {
         var main = Open();

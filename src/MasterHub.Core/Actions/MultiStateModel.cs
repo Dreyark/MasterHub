@@ -60,7 +60,7 @@ public sealed class MultiStateModel
 
     /// <summary>
     /// False for what a state cannot run: actions that need settings of their own on the key (timers, live value, sound, plugin), the ones
-    /// that hold states themselves, and shutting the PC down, which a key that changes under the finger must not do.
+    /// that hold states themselves, and shutting the PC or a server down, which a key that changes under the finger must not do.
     /// </summary>
     public static bool CanBeStateAction(DeckActionType action) =>
         !PowerActionGuard.IsDestructive(action) && action is not (

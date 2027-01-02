@@ -59,8 +59,12 @@ public static partial class ProfileValidator
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < changes.Count; i++)
         {
-            var c = changes[i];
             string at = $"controls[{i}]";
+            if (changes[i] is not { } c)   // "controls": [null]
+            {
+                result.Errors.Add($"{at} is empty: a change with a 'control' is required.");
+                continue;
+            }
 
             if (string.IsNullOrWhiteSpace(c.Control))
             {
@@ -80,8 +84,8 @@ public static partial class ProfileValidator
                 continue;
             }
 
-            // two spellings of one control (sliders/faders, dial/dial.0) are still one control
-            if (!seen.Add(other?.ToString() ?? c.Control))
+            // two spellings of one control (sliders/faders, dial/dial.0, keys.3/keys.03) are still one control; the same key of another page is another one
+            if (!seen.Add(other?.ToString() ?? $"{ParseControl(c.Control)} page {c.Page ?? 1}"))
                 result.Errors.Add($"{at}.control '{c.Control}' appears more than once.");
 
             ValidateRules(c, at, result);

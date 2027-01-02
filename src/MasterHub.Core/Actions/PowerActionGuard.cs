@@ -4,7 +4,8 @@ namespace MasterHub.Core.Actions;
 
 /// <summary>
 /// Policy for destructive power keys (ROADMAP B-02): shutdown, restart and sleep must never fire on a single accidental
-/// press. A hardware key needs a deliberate hold; a click in the Studio asks for confirmation instead.
+/// press. A hardware key needs a deliberate hold; a click in the Studio asks for confirmation instead. The same goes for
+/// cutting the power of a server or resetting it through JetKVM: whatever runs there is gone at once.
 /// </summary>
 public static class PowerActionGuard
 {
@@ -13,7 +14,8 @@ public static class PowerActionGuard
 
     /// <summary>Whether <paramref name="action"/> needs hold-to-confirm / confirmation.</summary>
     public static bool IsDestructive(DeckActionType action) =>
-        action is DeckActionType.SystemShutdown or DeckActionType.SystemRestart or DeckActionType.SystemSleep;
+        action is DeckActionType.SystemShutdown or DeckActionType.SystemRestart or DeckActionType.SystemSleep
+            or DeckActionType.JetKvmPowerLong or DeckActionType.JetKvmReset;
 
     /// <summary>
     /// The press mode and hold time the key engine must use for a key. Destructive keys are forced to
